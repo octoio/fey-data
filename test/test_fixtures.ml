@@ -1092,6 +1092,7 @@ let minimal_stage =
   { Data.Stage_t.metadata = minimal_metadata;
     scene_name = "Scenes/Minimal/Minimal";
     theme_color = minimal_color;
+    theme = `Forest;
     thumbnail_reference = None;
     anchors = [ minimal_anchor_reference ];
     quest = None;

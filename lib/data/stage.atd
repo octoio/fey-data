@@ -12,6 +12,17 @@ type stage_type =
   | TheFarm
   ]
 
+(* The look a stage is drawn with: its ground, its light, its props and its sounds come from the theme's packs and
+   rows on the client. Every stage names one. *)
+type stage_theme =
+  [ Forest
+  | Village
+  | Farm
+  | Crypt
+  | Swamp
+  | Sewer
+  ]
+
 type portal_type =
   [ Primary
   ]
@@ -127,6 +138,8 @@ type stage = {
   metadata: metadata;
   scene_name: string;
   theme_color: color;
+  (* The stage's look, see [stage_theme] *)
+  theme: stage_theme;
   ?thumbnail_reference: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Image">;
   anchors: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Anchor">;
   ?quest: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Quest">;
