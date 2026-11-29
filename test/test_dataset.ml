@@ -249,6 +249,24 @@ let test_extract_entity_reference_from_stage () =
     (List.exists (fun ref -> ref.Data.Common_t.entity_type = `Anchor) stage_refs)
 ;;
 
+(* #500: a stage names its look in its data; a stage without a theme, or with one the client has no
+   look for, does not parse. *)
+let test_a_stage_names_its_theme () =
+  let stage theme =
+    Printf.sprintf
+      {|{"metadata":{"title":"t","description":""},"scene_name":"s","theme_color":{"r":1,"g":1,"b":1,"a":1},%s"anchors":[]}|}
+      theme
+  in
+  let parses json =
+    match Data.Stage_j.stage_of_string json with
+    | _ -> true
+    | exception _ -> false
+  in
+  check bool "a stage with a theme parses" true (parses (stage {|"theme":"Farm",|}));
+  check bool "a stage without a theme is refused" false (parses (stage ""));
+  check bool "a theme the client has no look for is refused" false (parses (stage {|"theme":"Desert",|}))
+;;
+
 let test_stage_ground_effect_status_is_a_reference () =
   let status : Data.Common_t.entity_reference =
     { id = "Octoio:Status:Poison:1"; owner = "Octoio"; entity_type = `Status; key = "Poison"; version = 1 }
@@ -2385,6 +2403,7 @@ let dataset_tests =
       `Quick
       test_status_full_stack_rule_round_trips_and_defaults_to_absent;
     test_case "Stage ground effect reference" `Quick test_stage_ground_effect_status_is_a_reference;
+    test_case "A stage names its theme" `Quick test_a_stage_names_its_theme;
     test_case "Status accumulate round trip" `Quick test_status_accumulate_round_trips;
     test_case "Status ramp and decay round trip" `Quick test_status_ramp_and_decay_round_trip;
     test_case "Index deterministic generation" `Quick test_index_deterministic_generation;
