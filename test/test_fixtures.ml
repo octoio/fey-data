@@ -258,7 +258,8 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
     categories = [ `OneHandSword ];
-    animation_set = [ { slot = `BasicAttack; cue = `AttackSlash; variant = 0 } ]
+    animation_set = [ { slot = `BasicAttack; cue = `AttackSlash; variant = 0 } ];
+    models = None
   }
 ;;
 

@@ -1372,6 +1372,69 @@ let test_a_category_is_in_one_weapon_class () =
     (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])
 ;;
 
+let pair_models : Data.Weapon_class_t.weapon_class_model list =
+  [ { held = `MainHandAnchor; sheathed = `HipRightAnchor };
+    { held = `OffHandAnchor; sheathed = `HipLeftAnchor }
+  ]
+;;
+
+let pair_hand_errors ~hand =
+  let knives =
+    ( "data/json/knives.weaponclass.json",
+      `WeaponClass
+        ({ owner = "ownr";
+           entity_type = `WeaponClass;
+           key = "Knives";
+           version = 1;
+           id = "ownr:WeaponClass:Knives:1";
+           entity = { minimal_weapon_class with categories = [ `Dagger ]; models = Some pair_models }
+         }
+          : Data.Entity_t.weapon_class_entity_definition) )
+  in
+  let dagger =
+    ( "data/json/knife.weapon.json",
+      `Weapon
+        ({ owner = "ownr";
+           entity_type = `Weapon;
+           key = "Knife";
+           version = 1;
+           id = "ownr:Weapon:Knife:1";
+           entity = { minimal_weapon with category = `Dagger; hand; off_hands = [] }
+         }
+          : Data.Entity_t.weapon_entity_definition) )
+  in
+  let validated =
+    Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions [ knives; dagger ])
+  in
+  List.length
+    (List.filter
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         match error with
+         | Some e ->
+           Base.String.is_substring
+             (Atdgen_runtime.Util.Validation.string_of_error e)
+             ~substring:"so it takes both hands"
+         | None -> false)
+       validated.errors)
+;;
+
+let test_a_weapon_of_a_pair_class_takes_both_hands () =
+  check int "a one-hand dagger of a pair class" 1 (pair_hand_errors ~hand:`MainHand);
+  check int "a two-hand dagger of a pair class" 0 (pair_hand_errors ~hand:`TwoHand)
+;;
+
+let test_the_models_of_a_weapon_class_are_one_per_hand_and_place () =
+  let valid = Data.Validation.validate_weapon_class_models in
+  check bool "the pair" true (valid pair_models);
+  check bool "no model" false (valid []);
+  check bool "two in one hand" false
+    (valid
+       [ { held = `MainHandAnchor; sheathed = `HipRightAnchor };
+         { held = `MainHandAnchor; sheathed = `HipLeftAnchor }
+       ]);
+  check bool "held on the hip" false (valid [ { held = `HipLeftAnchor; sheathed = `HipRightAnchor } ])
+;;
+
 let conversion_errors defs =
   let validated =
     Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
@@ -2325,6 +2388,9 @@ let dataset_tests =
       `Quick
       test_kill_objective_concurrent_with_spawn_is_completable;
     test_case "A category is in one weapon class" `Quick test_a_category_is_in_one_weapon_class;
+    test_case "A weapon of a pair class takes both hands" `Quick test_a_weapon_of_a_pair_class_takes_both_hands;
+    test_case "The models of a weapon class are one per hand and place" `Quick
+      test_the_models_of_a_weapon_class_are_one_per_hand_and_place;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;

@@ -873,6 +873,34 @@ let run_ending_error_messages definitions =
       endings
 ;;
 
+(* A weapon class with a model in each hand (a pair of daggers) takes both hands: each weapon of its categories is
+   [TwoHand] *)
+let weapon_pair_hand_error_messages definitions =
+  let pairs =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `WeaponClass { key; entity = { Data.Weapon_class_t.models = Some models; categories; _ }; _ }
+          when List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `MainHandAnchor) models
+               && List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `OffHandAnchor) models
+          -> List.map (fun c -> c, key) categories
+        | _ -> [])
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Weapon { key; entity; _ } when entity.Data.Weapon_t.hand <> `TwoHand ->
+        List.assoc_opt entity.category pairs
+        |> Option.map (fun cls ->
+          Printf.sprintf
+            "Weapon %s: its class %s holds a model in each hand, so it takes both hands (hand TwoHand)"
+            key
+            cls)
+      | _ -> None)
+    definitions
+;;
+
 (* A weapon category belongs to at most one weapon class, so a weapon finds its animation set without a tie *)
 let weapon_class_error_messages definitions =
   let classes =
@@ -1416,6 +1444,7 @@ let validate_entity_definitions dataset =
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
   let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
+  let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let skill_description_errors = skill_description_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
@@ -1445,6 +1474,7 @@ let validate_entity_definitions dataset =
        @ drop_table_errors
        @ tier_errors
        @ weapon_class_errors
+       @ weapon_pair_errors
        @ basic_attack_swing_errors
        @ skill_description_errors
        @ generator_errors

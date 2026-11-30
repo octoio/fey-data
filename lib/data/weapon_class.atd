@@ -1,6 +1,7 @@
 type metadata <ocaml from="Common"> = abstract
 type weapon_category <ocaml from="Weapon"> = abstract
 type animation_cue <ocaml from="Animation"> = abstract
+type model_anchor_position <ocaml from="Model"> = abstract
 
 (* Which presentation an entry of a class's animation set stands for *)
 type animation_slot =
@@ -20,13 +21,24 @@ type animation_set_entry = {
   variant: int <ocaml valid="Validation.int_min 0">;
 }
 
+(* One model a weapon of the class shows: the socket it is held in when drawn and the socket it hangs on when put
+   away. *)
+type weapon_class_model = {
+  held: model_anchor_position;
+  sheathed: model_anchor_position;
+}
+
 (* A weapon class groups weapon categories that share one animation set: the cue a basic attack plays follows the
    weapon in hand, and idle, walk and run may differ per class (a bow stance). A weapon belongs to the class
    listing its category (a weapon names another class itself to override it); a category is in at most one class.
    [animation_set] holds one entry per slot at most; a missing slot falls back to the class named Unarmed
-   (every character without a weapon uses its set). *)
+   (every character without a weapon uses its set). [models] is how a weapon of the class is worn, one entry per
+   model shown (daggers are a pair: one in each hand, one on each hip); absent = one model, in the socket of the
+   weapon's [hand], put away on its [sheathe_location]. A class with a model in each hand takes both hands: its
+   weapons are [TwoHand]. *)
 type weapon_class = {
   metadata: metadata;
   categories: weapon_category list <ocaml valid="Validation.validate_weapon_class_categories">;
   animation_set: animation_set_entry list <ocaml valid="Validation.validate_animation_set">;
+  ?models: weapon_class_model list option <ocaml valid="Validation.validate_weapon_class_models_if_some">;
 }
