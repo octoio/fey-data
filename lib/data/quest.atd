@@ -70,6 +70,7 @@ type quest_assignee =
 
 type quest_condition_type =
   [ KillSpecific
+  | RemainingAtMost
   | PickQuest
   | Teleport
   | Channel
@@ -81,6 +82,12 @@ type quest_condition_kill_specific = {
   (* when set, only kills of this character definition count (the type must still match) *)
   ?character: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
   amount: int <ocaml valid="Validation.int_min 1">;
+}
+
+type quest_condition_remaining_at_most = {
+  condition_type <json name="type">: quest_condition_type;
+  characters: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Character">;
+  at_most: int <ocaml valid="Validation.int_min 0">;
 }
 
 (* Completes when any quest is picked on the board. *)
@@ -110,6 +117,7 @@ type quest_condition_channel = {
 
 type quest_condition_internal =
   [ KillSpecific of quest_condition_kill_specific
+  | RemainingAtMost of quest_condition_remaining_at_most
   | PickQuest of quest_condition_pick_quest
   | Teleport of quest_condition_teleport
   | Channel of quest_condition_channel
