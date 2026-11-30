@@ -379,7 +379,6 @@ type quest = {
   difficulty: entity_reference <ocaml valid="Validation.entity_reference_of_type `QuestDifficulty">;
   stage: entity_reference <ocaml valid="Validation.entity_reference_of_type `Stage">;
   root: quest_node_internal;
-  is_repeatable: bool;
   achievement_on_complete: achievement_type;
   (* the board offers the quest to a party whose every member owns ANY ONE of these (None is no requirement).
      The flags are run state: they are granted by clearing a quest and start over with the run (fey-rs
