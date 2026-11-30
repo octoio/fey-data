@@ -20,8 +20,7 @@ type anchor_type =
   ]
 
 type zone_detection_type =
-  [ Overlap
-  | Trigger
+  [ Trigger
   ]
 
 (* Gameplay markers owned by a stage; transforms are world space *)

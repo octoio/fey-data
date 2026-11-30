@@ -273,18 +273,6 @@ let spawn_node id anchor : Data.Quest_t.quest_node_internal =
     }
 ;;
 
-let objective_node id ~optional anchor : Data.Quest_t.quest_node_internal =
-  `Objective
-    { Data.Quest_t.node_type = `Objective;
-      id;
-      name = "enter";
-      metadata = minimal_metadata;
-      is_optional = optional;
-      bonus_achievement = None;
-      condition = `EnterAnchor { Data.Quest_t.condition_type = `EnterAnchor; anchor; amount = 1. }
-    }
-;;
-
 let quest_of children : Data.Quest_t.quest =
   { minimal_quest with
     stage = reference `Stage "GenStage";
@@ -341,24 +329,6 @@ let test_unbound_anchors_are_reported () =
   match Mapgen_check.demands quest [] with
   | Error [ id ] -> check string "the unbound anchor" (id_of "Loose") id
   | _ -> fail "expected one unbound anchor"
-;;
-
-let test_optional_objectives_ask_for_a_branch () =
-  let quest =
-    quest_of
-      [ spawn_node 1 (anchor_ref "Boss");
-        objective_node 2 ~optional:true (anchor_ref "Vault");
-        objective_node 3 ~optional:false (anchor_ref "Boss")
-      ]
-  in
-  let bindings = [ id_of "Boss", binding `BossSpawn 0; id_of "Vault", binding `Chest 0 ] in
-  match Mapgen_check.demands quest bindings with
-  | Error _ -> fail "bound"
-  | Ok demands ->
-    let chest = List.find (fun (d : Mapgen_check.slot_demand) -> d.slot = `Chest) demands in
-    let boss = List.find (fun (d : Mapgen_check.slot_demand) -> d.slot = `BossSpawn) demands in
-    check bool "only optional objectives name the chest" true chest.optional;
-    check bool "the boss is also named by a required one" false boss.optional
 ;;
 
 let test_demands_raise_the_requirements () =
@@ -1032,7 +1002,6 @@ let () =
       ( "Quest demands",
         [ test_case "Demands count slots by ordinal" `Quick test_demands_count_slots_by_ordinal;
           test_case "Unbound anchors are reported" `Quick test_unbound_anchors_are_reported;
-          test_case "Optional objectives ask for a branch" `Quick test_optional_objectives_ask_for_a_branch;
           test_case "Demands raise the requirements" `Quick test_demands_raise_the_requirements;
           test_case "A forest nest guards a pack" `Quick test_a_forest_nest_guards_a_pack;
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;

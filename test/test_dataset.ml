@@ -225,16 +225,16 @@ let test_extract_entity_reference_from_quest () =
     Dataset.extract_entity_reference_from_entity_definition
       quest_with_spawns_entity_definition
   in
-  (* difficulty + stage + spawn action (character + anchor) + spawn sequence (character + anchor) *)
-  check int "Quest has expected reference count" 6 (List.length quest_refs);
+  (* difficulty + stage + spawn action (character + anchor) *)
+  check int "Quest has expected reference count" 4 (List.length quest_refs);
   let count entity_type =
     List.length
       (List.filter (fun ref -> ref.Data.Common_t.entity_type = entity_type) quest_refs)
   in
   check int "Quest contains difficulty entity reference" 1 (count `QuestDifficulty);
   check int "Quest contains stage entity reference" 1 (count `Stage);
-  check int "Quest contains spawn character references" 2 (count `Character);
-  check int "Quest contains spawn anchor references" 2 (count `Anchor)
+  check int "Quest contains spawn character references" 1 (count `Character);
+  check int "Quest contains spawn anchor references" 1 (count `Anchor)
 ;;
 
 let test_extract_entity_reference_from_stage () =
@@ -770,7 +770,7 @@ let test_an_animal_area_holds_nothing_the_party_uses () =
       check int (at ^ ": a zone counts by its own radius (4 + 3)") 1
         (errors ~rehome
            (area_anchor_json
-              {|"type":"Zone","detection":"Overlap","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0},"show_vfx":false|}
+              {|"type":"Zone","detection":"Trigger","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0},"show_vfx":false|}
               "6.5"));
       check int (at ^ ": an anchor of another stage is not in the way") 0
         (errors ~stage_has_it:false ~rehome (party_anchor "Portal" "1.0")))

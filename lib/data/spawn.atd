@@ -12,13 +12,3 @@ type spawn = {
   target_adventurer_on_spawn: bool;
   ?assault: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
 } <ocaml valid="Validation.validate_spawn">
-
-type spawn_sequence_step = {
-  timing: float <ocaml valid="Validation.float_between 0. 1.">;
-  spawns: spawn list <ocaml valid="Validation.list_min_length 1">;
-}
-
-type spawn_sequence = {
-  duration: float <ocaml valid="Validation.float_between 1. 300.">;
-  steps: spawn_sequence_step list <ocaml valid="Validation.validate_spawn_sequence_steps">;
-}

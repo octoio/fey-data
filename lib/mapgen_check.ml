@@ -231,7 +231,6 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
     | `Objective { condition; is_optional; _ } ->
       let opt = optional || is_optional in
       (match condition with
-       | `EnterAnchor { anchor; _ } | `StayInAnchor { anchor; _ } -> note anchor.id opt
        | `Channel { anchors; spawns; _ } ->
          List.iter (fun (a : Data.Common_t.entity_reference) -> note a.id opt) anchors;
          List.iter (fun (s : Data.Spawn_t.spawn) -> note s.anchor.id opt) spawns
@@ -239,13 +238,6 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
     | `Action { action; _ } ->
       (match action with
        | `Spawn { spawn; _ } -> note spawn.anchor.id optional
-       | `StartSpawnSequence { spawn_sequence; _ } ->
-         List.iter
-           (fun (step : Data.Spawn_t.spawn_sequence_step) ->
-             List.iter
-               (fun (s : Data.Spawn_t.spawn) -> note s.anchor.id optional)
-               step.spawns)
-           spawn_sequence.steps
        | `ActivateAnchor { anchor; _ }
        | `DeactivateAnchor { anchor; _ }
        | `ActivatePortalToStage { anchor; _ }

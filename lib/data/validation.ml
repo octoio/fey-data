@@ -353,21 +353,6 @@ let validate_character_body (c : Character_t.character) =
 let validate_spawn (s : Spawn_t.spawn) = not (s.target_adventurer_on_spawn && Option.is_some s.assault)
 ;;
 
-(* Steps must be non-empty, strictly ordered by timing, and end at timing 1.0 *)
-let validate_spawn_sequence_steps (steps : Spawn_t.spawn_sequence_step list) =
-  let rec strictly_increasing = function
-    | ({ Spawn_t.timing = a; _ } : Spawn_t.spawn_sequence_step)
-      :: ({ Spawn_t.timing = b; _ } as second) :: tl ->
-      a < b && strictly_increasing (second :: tl)
-    | _ -> true
-  in
-  let last_is_one steps =
-    match List.rev steps with
-    | ({ Spawn_t.timing; _ } : Spawn_t.spawn_sequence_step) :: _ -> timing = 1.0
-    | [] -> false
-  in
-  list_min_length 1 steps && strictly_increasing steps && last_is_one steps
-;;
 let common_regex = Re.Perl.compile_pat "^[a-zA-Z0-9_]{3,64}$"
 
 let create_id_from ~owner ~entity_type ~key ~version =
