@@ -8,7 +8,6 @@ type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
-type spawn_sequence <ocaml from="Spawn"> = abstract
 
 (* Normal, Hard and Nightmare are the run tiers the lobby offers. Custom is the lobby's own: its [tier] record is
    where the knobs start, and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
@@ -81,8 +80,6 @@ type quest_assignee =
 
 type quest_condition_type =
   [ KillSpecific
-  | EnterAnchor
-  | StayInAnchor
   | PickQuest
   | Teleport
   | Interact
@@ -102,18 +99,6 @@ type quest_condition_kill_specific = {
 }
 
 (* amount: characters required inside the anchor; negative means all players *)
-type quest_condition_enter_anchor = {
-  condition_type <json name="type">: quest_condition_type;
-  anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
-  amount: float;
-}
-
-type quest_condition_stay_in_anchor = {
-  condition_type <json name="type">: quest_condition_type;
-  anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
-  duration: float <ocaml valid="Validation.float_min 0.1">;
-}
-
 (* [quest]: only picking that quest completes the objective; absent = any pick *)
 type quest_condition_pick_quest = {
   condition_type <json name="type">: quest_condition_type;
@@ -144,8 +129,6 @@ type quest_condition_channel = {
 
 type quest_condition_internal =
   [ KillSpecific of quest_condition_kill_specific
-  | EnterAnchor of quest_condition_enter_anchor
-  | StayInAnchor of quest_condition_stay_in_anchor
   | PickQuest of quest_condition_pick_quest
   | Teleport of quest_condition_teleport
   | Channel of quest_condition_channel
@@ -155,7 +138,6 @@ type quest_condition_internal =
 
 type quest_action_type =
   [ Spawn
-  | StartSpawnSequence
   | ActivateAnchor
   | DeactivateAnchor
   | ActivatePortalToStage
@@ -179,11 +161,6 @@ type quest_action = {
 type quest_action_spawn = {
   action_type <json name="type">: quest_action_type;
   spawn: spawn;
-}
-
-type quest_action_start_spawn_sequence = {
-  action_type <json name="type">: quest_action_type;
-  spawn_sequence: spawn_sequence;
 }
 
 type quest_action_activate_anchor = {
@@ -306,7 +283,6 @@ type quest_action_rehome = {
 
 type quest_action_internal =
   [ Spawn of quest_action_spawn
-  | StartSpawnSequence of quest_action_start_spawn_sequence
   | ActivateAnchor of quest_action_activate_anchor
   | DeactivateAnchor of quest_action_deactivate_anchor
   | ActivatePortalToStage of quest_action_activate_portal_to_stage

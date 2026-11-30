@@ -199,20 +199,10 @@ let extract_entity_reference_from_spawn (spawn : Data.Spawn_t.spawn) =
   [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault
 ;;
 
-let extract_entity_reference_from_spawn_sequence
-  (spawn_sequence : Data.Spawn_t.spawn_sequence)
-  =
-  List.concat_map
-    (fun (step : Data.Spawn_t.spawn_sequence_step) ->
-      List.concat_map extract_entity_reference_from_spawn step.spawns)
-    spawn_sequence.steps
-;;
-
 let extract_entity_reference_from_quest_condition
   (condition : Data.Quest_t.quest_condition_internal)
   =
   match condition with
-  | `EnterAnchor { anchor; _ } | `StayInAnchor { anchor; _ } -> [ anchor ]
   | `KillSpecific { character; _ } -> Option.fold ~none:[] ~some:(fun x -> [ x ]) character
   | `PickQuest { quest; _ } -> Option.to_list quest
   | `Teleport { stage; _ } -> Option.to_list stage
@@ -225,8 +215,6 @@ let extract_entity_reference_from_quest_action
   =
   match action with
   | `Spawn { spawn; _ } -> extract_entity_reference_from_spawn spawn
-  | `StartSpawnSequence { spawn_sequence; _ } ->
-    extract_entity_reference_from_spawn_sequence spawn_sequence
   | `ActivateAnchor { anchor; _ }
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]

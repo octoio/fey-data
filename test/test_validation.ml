@@ -470,45 +470,6 @@ let list_validation_tests =
   [ ("list_min_length", `Quick, ListValidationTests.test_list_min_length) ]
 ;;
 
-module SpawnSequenceValidationTests = struct
-  let make_step timing =
-    { Data.Spawn_t.timing;
-      spawns =
-        [ { Data.Spawn_t.spawn_count = 1;
-            character = make_entity_reference ~entity_type:`Character ();
-            anchor = make_entity_reference ~entity_type:`Anchor ();
-            target_adventurer_on_spawn = false;
-            assault = None
-          }
-        ]
-    }
-  ;;
-
-  let test_validate_spawn_sequence_steps () =
-    check
-      bool
-      "single step ending at 1.0 is valid"
-      true
-      (validate_spawn_sequence_steps [ make_step 1.0 ]);
-    check
-      bool
-      "increasing timings ending at 1.0 are valid"
-      true
-      (validate_spawn_sequence_steps [ make_step 0.0; make_step 0.5; make_step 1.0 ]);
-    check bool "empty steps are invalid" false (validate_spawn_sequence_steps []);
-    check
-      bool
-      "last step must be at 1.0"
-      false
-      (validate_spawn_sequence_steps [ make_step 0.0; make_step 0.5 ]);
-    check
-      bool
-      "timings must strictly increase"
-      false
-      (validate_spawn_sequence_steps [ make_step 0.5; make_step 0.5; make_step 1.0 ])
-  ;;
-end
-
 let test_a_spawn_cannot_assault_and_target_the_adventurers () =
   let spawn adventurer assault =
     { Data.Spawn_t.spawn_count = 1;
@@ -546,12 +507,9 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
          skills = [ Test_fixtures.minimal_entity_reference ] })
 ;;
 
-let spawn_sequence_validation_tests =
+let spawn_validation_tests =
   [ ("validate_spawn assault", `Quick, test_a_spawn_cannot_assault_and_target_the_adventurers);
     ("validate_character_body", `Quick, test_ambient_and_skittish_need_the_right_kind_of_character);
-    ( "validate_spawn_sequence_steps",
-      `Quick,
-      SpawnSequenceValidationTests.test_validate_spawn_sequence_steps )
   ]
 ;;
 
@@ -2001,7 +1959,7 @@ let () =
       ("Geometry Validation", geometry_validation_tests);
       ("Range Validation", range_validation_tests);
       ("List Validation", list_validation_tests);
-      ("Spawn Sequence Validation", spawn_sequence_validation_tests);
+      ("Spawn Validation", spawn_validation_tests);
       ("Quest Node Id Validation", quest_node_id_validation_tests);
       ("Summon Control Validation", summon_control_validation_tests);
       ("Projectile Kind Validation", projectile_kind_validation_tests);

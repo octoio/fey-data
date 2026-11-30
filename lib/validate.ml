@@ -173,10 +173,6 @@ let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
     List.concat_map quest_spawns children
   | `Timer { child; _ } | `Protect { child; _ } -> quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
-  | `Action { action = `StartSpawnSequence { spawn_sequence; _ }; _ } ->
-    List.concat_map
-      (fun (step : Data.Spawn_t.spawn_sequence_step) -> step.spawns)
-      spawn_sequence.steps
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
 
@@ -554,11 +550,6 @@ let quest_completability_error_messages definitions =
   let action_spawn_counts (action : Data.Quest_t.quest_action_internal) =
     match action with
     | `Spawn { spawn; _ } -> spawn_counts spawn
-    | `StartSpawnSequence { spawn_sequence; _ } ->
-      List.concat_map
-        (fun (step : Data.Spawn_t.spawn_sequence_step) ->
-          List.concat_map spawn_counts step.spawns)
-        spawn_sequence.steps
     (* the least a drain pours: its fewest batches of the smallest size *)
     | `StartDrains { spawn; anchor; batch; batches; _ } ->
       counts_at spawn anchor (batch.min * batches.min)

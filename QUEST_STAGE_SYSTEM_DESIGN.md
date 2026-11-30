@@ -157,7 +157,7 @@ type quest_objective_node = {
 (* Leaf: fire-and-continue world mutation = today's "completion result" *)
 type quest_action_node = {
   action: quest_action_internal;         (* Spawn | ActivateAnchor | DeactivateAnchor |
-                                            ActivatePortal | Message | StartSpawnSequence |
+                                            ActivatePortal | Message |
                                             EnableQuestBoardQuest | GrantAchievement ... *)
 }
 
@@ -170,8 +170,7 @@ type quest = {
 ```
 
 Notes:
-- **Conditions** replace requirement variants: `KillSpecific`, `EnterAnchor(anchor_ref)`,
-  `StayInAnchor(anchor_ref, seconds)`, `PickQuest`, `Teleport`, `Interact`. Each condition is ONE
+- **Conditions** replace requirement variants: `KillSpecific`, `PickQuest`, `Teleport`, `Interact`. Each condition is ONE
   event-driven check; combining checks is the tree's job (Parallel/Any/Sequence) — see Decisions.
   The existing requirement *modules* survive almost intact — they become condition evaluators
   keyed by condition type, still driven by `ZoneStateChange`/`DeathReport`/etc. events.

@@ -937,7 +937,7 @@ let minimal_quest_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Quest exercising spawn actions and spawn sequences - for reference extraction tests *)
+(* Quest exercising spawn actions for reference extraction tests *)
 let minimal_character_reference =
   { Data.Common_t.owner = "ownr";
     entity_type = `Character;
@@ -975,21 +975,6 @@ let quest_with_spawns =
       }
   in
   let objective = `Objective { minimal_quest_objective_node with Data.Quest_t.id = 2 } in
-  let spawn_sequence_action =
-    `Action
-      { Data.Quest_t.node_type = `Action;
-        id = 3;
-        name = "wave";
-        action =
-          `StartSpawnSequence
-            { Data.Quest_t.action_type = `StartSpawnSequence;
-              spawn_sequence =
-                { Data.Spawn_t.duration = 10.0;
-                  steps = [ { Data.Spawn_t.timing = 1.0; spawns = [ minimal_spawn ] } ]
-                }
-            }
-      }
-  in
   let root =
     `Sequence
       { Data.Quest_t.node_type = `Sequence;
@@ -997,7 +982,7 @@ let quest_with_spawns =
         name = "root";
         optional = None;
         bonus_achievement = None;
-        children = [ spawn_action; objective; spawn_sequence_action ]
+        children = [ spawn_action; objective ]
       }
   in
   { minimal_quest with root }
@@ -1028,7 +1013,7 @@ let minimal_anchor_zone =
     transform = minimal_transform;
     binding = None;
     models = None;
-    detection = `Overlap;
+    detection = `Trigger;
     radius = 3.0;
     color = minimal_color;
     show_vfx = true
