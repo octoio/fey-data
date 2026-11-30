@@ -89,7 +89,8 @@ let quest_node_flags (node : Quest_t.quest_node_internal) =
   match node with
   | `Protect { optional; bonus_achievement; _ }
   | `Wait { optional; bonus_achievement; _ } -> optional = Some true, bonus_achievement <> None
-  | `Sequence _ | `Parallel _ | `Timer _ | `Objective { is_optional = _; _ } -> false, false
+  | `Objective { is_optional; _ } -> is_optional, false
+  | `Sequence _ | `Parallel _ | `Timer _ -> false, false
   | `Action _ -> false, false
 ;;
 

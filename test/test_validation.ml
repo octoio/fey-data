@@ -508,15 +508,27 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
 ;;
 
 module QuestNodeIdValidationTests = struct
-  let objective id =
+  let objective ?(optional = false) id =
     `Objective
       { Data.Quest_t.node_type = `Objective;
         id;
         name = "objective";
         metadata = { Data.Common_t.title = "t"; description = "d" };
-        is_optional = false;
+        is_optional = optional;
         condition = `Teleport { Data.Quest_t.condition_type = `Teleport }
       }
+  ;;
+
+  let sequence id children : Data.Quest_t.quest_node_internal =
+    `Sequence
+      ({ Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
+       : Data.Quest_t.quest_sequence_node)
+  ;;
+
+  let parallel id children : Data.Quest_t.quest_node_internal =
+    `Parallel
+      ({ Data.Quest_t.node_type = `Parallel; id; name = "par"; children }
+       : Data.Quest_t.quest_parallel_node)
   ;;
 
   let quest_with_root root =
@@ -534,18 +546,32 @@ module QuestNodeIdValidationTests = struct
     }
   ;;
 
-  let test_duplicate_node_ids_are_rejected () =
-    let root =
-      `Sequence
-        { Data.Quest_t.node_type = `Sequence; id = 0; name = "root";
-          children = [ objective 1; objective 1 ] }
-    in
-    check bool "duplicate ids are rejected" false (validate_quest (quest_with_root root))
+  let test_validate_quest_node_ids () =
+    check bool "unique ids are valid" true
+      (validate_quest_node_ids (quest_with_root (sequence 0 [ objective 1; objective 2 ])));
+    check bool "duplicate leaf ids are invalid" false
+      (validate_quest_node_ids (quest_with_root (sequence 0 [ objective 1; objective 1 ])));
+    check bool "root id colliding with child is invalid" false
+      (validate_quest_node_ids (quest_with_root (sequence 1 [ objective 1 ])))
+  ;;
+
+  let test_validate_quest_optional_placement () =
+    let ok root = validate_quest (quest_with_root root) in
+    check bool "an optional objective in a parallel" true
+      (ok (parallel 0 [ objective 1; objective ~optional:true 2 ]));
+    check bool "an optional objective under a sequence is rejected" false
+      (ok (sequence 0 [ objective ~optional:true 1 ]));
+    check bool "an optional objective at the root is rejected" false
+      (ok (objective ~optional:true 0));
+    check bool "an optional grandchild of a parallel is rejected" false
+      (ok (parallel 0 [ sequence 1 [ objective ~optional:true 2 ] ]))
   ;;
 end
 
 let quest_node_id_validation_tests =
-  [ ("duplicate quest node ids", `Quick, QuestNodeIdValidationTests.test_duplicate_node_ids_are_rejected) ]
+  [ ("validate_quest_node_ids", `Quick, QuestNodeIdValidationTests.test_validate_quest_node_ids);
+    ("validate_quest optional placement", `Quick, QuestNodeIdValidationTests.test_validate_quest_optional_placement)
+  ]
 ;;
 
 let spawn_validation_tests =
