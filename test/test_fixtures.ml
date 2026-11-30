@@ -918,7 +918,6 @@ let minimal_quest =
     difficulty = minimal_quest_difficulty_reference;
     stage = minimal_stage_reference;
     root = `Objective minimal_quest_objective_node;
-    is_repeatable = false;
     achievement_on_complete = `None;
     required_achievements = [ `None ];
     ends_run = None;

@@ -575,7 +575,6 @@ module QuestNodeIdValidationTests = struct
       difficulty = make_entity_reference ~entity_type:`QuestDifficulty ();
       stage = make_entity_reference ~entity_type:`Stage ();
       root;
-      is_repeatable = false;
       achievement_on_complete = `None;
       required_achievements = [ `None ];
       ends_run = None;
