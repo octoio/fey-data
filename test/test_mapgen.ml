@@ -281,8 +281,6 @@ let quest_of children : Data.Quest_t.quest =
         { Data.Quest_t.node_type = `Parallel;
           id = 100;
           name = "all";
-          optional = None;
-          bonus_achievement = None;
           children
         }
   }

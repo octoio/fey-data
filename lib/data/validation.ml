@@ -72,7 +72,7 @@ let list_min_length min l = List.length l >= min
 (* Node ids name tree nodes in network records and must be unique within a quest *)
 let rec collect_quest_node_ids (node : Quest_t.quest_node_internal) =
   match node with
-  | `Sequence { id; children; _ } | `Parallel { id; children; _ } | `Any { id; children; _ }
+  | `Sequence { id; children; _ } | `Parallel { id; children; _ }
     -> id :: List.concat_map collect_quest_node_ids children
   | `Timer { id; child; _ } | `Protect { id; child; _ } -> id :: collect_quest_node_ids child
   | `Objective { id; _ } | `Action { id; _ } | `Wait { id; _ } -> [ id ]
@@ -84,17 +84,13 @@ let validate_quest_node_ids (quest : Quest_t.quest) =
 ;;
 
 (* Optional means "not needed for the Parallel above to complete", so a node may be optional only as a direct child
-   of a Parallel (never the root, never under a Sequence, Any or Timer), and a bonus achievement needs an optional
-   node to hang on. [optional] on an Objective is its [is_optional]. *)
+   of a Parallel. [optional] on an Objective is its [is_optional]. *)
 let quest_node_flags (node : Quest_t.quest_node_internal) =
   match node with
-  | `Sequence { optional; bonus_achievement; _ }
-  | `Parallel { optional; bonus_achievement; _ }
-  | `Any { optional; bonus_achievement; _ }
-  | `Timer { optional; bonus_achievement; _ }
   | `Protect { optional; bonus_achievement; _ }
   | `Wait { optional; bonus_achievement; _ } -> optional = Some true, bonus_achievement <> None
-  | `Objective { is_optional; bonus_achievement; _ } -> is_optional, bonus_achievement <> None
+  | `Objective { is_optional; _ } -> is_optional, false
+  | `Sequence _ | `Parallel _ | `Timer _ -> false, false
   | `Action _ -> false, false
 ;;
 
@@ -106,7 +102,7 @@ let rec quest_optional_placement_ok ~in_parallel (node : Quest_t.quest_node_inte
   match node with
   | `Parallel { children; _ } ->
     List.for_all (quest_optional_placement_ok ~in_parallel:true) children
-  | `Sequence { children; _ } | `Any { children; _ } ->
+  | `Sequence { children; _ } ->
     List.for_all (quest_optional_placement_ok ~in_parallel:false) children
   | `Timer { child; _ } | `Protect { child; _ } ->
     quest_optional_placement_ok ~in_parallel:false child

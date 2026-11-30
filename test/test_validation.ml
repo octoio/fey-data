@@ -507,23 +507,28 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
          skills = [ Test_fixtures.minimal_entity_reference ] })
 ;;
 
-let spawn_validation_tests =
-  [ ("validate_spawn assault", `Quick, test_a_spawn_cannot_assault_and_target_the_adventurers);
-    ("validate_character_body", `Quick, test_ambient_and_skittish_need_the_right_kind_of_character);
-  ]
-;;
-
 module QuestNodeIdValidationTests = struct
-  let objective id =
+  let objective ?(optional = false) id =
     `Objective
       { Data.Quest_t.node_type = `Objective;
         id;
         name = "objective";
         metadata = { Data.Common_t.title = "t"; description = "d" };
-        is_optional = false;
-        bonus_achievement = None;
-        condition = `Teleport { Data.Quest_t.condition_type = `Teleport; stage = None }
+        is_optional = optional;
+        condition = `Teleport { Data.Quest_t.condition_type = `Teleport }
       }
+  ;;
+
+  let sequence id children : Data.Quest_t.quest_node_internal =
+    `Sequence
+      ({ Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
+       : Data.Quest_t.quest_sequence_node)
+  ;;
+
+  let parallel id children : Data.Quest_t.quest_node_internal =
+    `Parallel
+      ({ Data.Quest_t.node_type = `Parallel; id; name = "par"; children }
+       : Data.Quest_t.quest_parallel_node)
   ;;
 
   let quest_with_root root =
@@ -541,85 +546,40 @@ module QuestNodeIdValidationTests = struct
     }
   ;;
 
-  let sequence ?optional ?bonus_achievement id children =
-    `Sequence
-      ({ Data.Quest_t.node_type = `Sequence;
-        id;
-        name = "seq";
-        optional;
-        bonus_achievement;
-        children
-      } : Data.Quest_t.quest_sequence_node)
-  ;;
-
-  let parallel id children =
-    `Parallel
-      ({ Data.Quest_t.node_type = `Parallel;
-        id;
-        name = "par";
-        optional = None;
-        bonus_achievement = None;
-        children
-      } : Data.Quest_t.quest_parallel_node)
-  ;;
-
-  let optional_objective ?bonus_achievement id =
-    match objective id with
-    | `Objective o -> `Objective { o with Data.Quest_t.is_optional = true; bonus_achievement }
-    | other -> other
-  ;;
-
-  let test_validate_quest_optional () =
-    let ok root = validate_quest (quest_with_root root) in
-    check bool "an optional sequence in a parallel" true
-      (ok (parallel 0 [ objective 1; sequence ~optional:true 2 [ objective 3 ] ]));
-    check bool "an optional objective in a parallel" true
-      (ok (parallel 0 [ objective 1; optional_objective 2 ]));
-    check bool "a bonus on an optional sequence" true
-      (ok (parallel 0 [ objective 1; sequence ~optional:true ~bonus_achievement:`None 2 [ objective 3 ] ]));
-    check bool "an optional sequence under a sequence" false
-      (ok (sequence 0 [ sequence ~optional:true 1 [ objective 2 ] ]));
-    check bool "an optional root" false (ok (sequence ~optional:true 0 [ objective 1 ]));
-    check bool "an optional objective under a sequence" false
-      (ok (sequence 0 [ optional_objective 1 ]));
-    check bool "an optional grandchild of a parallel" false
-      (ok (parallel 0 [ sequence 1 [ optional_objective 2 ] ]));
-    check bool "a bonus on a required node" false
-      (ok (parallel 0 [ objective 1; sequence ~bonus_achievement:`None 2 [ objective 3 ] ]));
-    check bool "a bonus on an optional objective" true
-      (ok (parallel 0 [ objective 1; optional_objective ~bonus_achievement:`None 2 ]))
-  ;;
-
   let test_validate_quest_node_ids () =
-    check
-      bool
-      "unique ids are valid"
-      true
-      (validate_quest_node_ids
-         (quest_with_root (sequence 0 [ objective 1; objective 2 ])));
-    check
-      bool
-      "duplicate leaf ids are invalid"
-      false
-      (validate_quest_node_ids
-         (quest_with_root (sequence 0 [ objective 1; objective 1 ])));
-    check
-      bool
-      "root id colliding with child is invalid"
-      false
+    check bool "unique ids are valid" true
+      (validate_quest_node_ids (quest_with_root (sequence 0 [ objective 1; objective 2 ])));
+    check bool "duplicate leaf ids are invalid" false
+      (validate_quest_node_ids (quest_with_root (sequence 0 [ objective 1; objective 1 ])));
+    check bool "root id colliding with child is invalid" false
       (validate_quest_node_ids (quest_with_root (sequence 1 [ objective 1 ])))
+  ;;
+
+  let test_validate_quest_optional_placement () =
+    let ok root = validate_quest (quest_with_root root) in
+    check bool "an optional objective in a parallel" true
+      (ok (parallel 0 [ objective 1; objective ~optional:true 2 ]));
+    check bool "an optional objective under a sequence is rejected" false
+      (ok (sequence 0 [ objective ~optional:true 1 ]));
+    check bool "an optional objective at the root is rejected" false
+      (ok (objective ~optional:true 0));
+    check bool "an optional grandchild of a parallel is rejected" false
+      (ok (parallel 0 [ sequence 1 [ objective ~optional:true 2 ] ]))
   ;;
 end
 
 let quest_node_id_validation_tests =
-  [ ( "validate_quest_node_ids",
-      `Quick,
-      QuestNodeIdValidationTests.test_validate_quest_node_ids );
-    ( "validate_quest optional placement",
-      `Quick,
-      QuestNodeIdValidationTests.test_validate_quest_optional )
+  [ ("validate_quest_node_ids", `Quick, QuestNodeIdValidationTests.test_validate_quest_node_ids);
+    ("validate_quest optional placement", `Quick, QuestNodeIdValidationTests.test_validate_quest_optional_placement)
   ]
 ;;
+
+let spawn_validation_tests =
+  [ ("validate_spawn assault", `Quick, test_a_spawn_cannot_assault_and_target_the_adventurers);
+    ("validate_character_body", `Quick, test_ambient_and_skittish_need_the_right_kind_of_character);
+  ]
+;;
+
 
 module AchievementValidationTests = struct
   let stat ?subject ?subject_tag key : Data.Achievement_t.achievement_condition_internal =

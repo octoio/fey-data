@@ -224,7 +224,7 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
   in
   let rec walk optional (node : Data.Quest_t.quest_node_internal) =
     match node with
-    | `Sequence { children; _ } | `Parallel { children; _ } | `Any { children; _ } ->
+    | `Sequence { children; _ } | `Parallel { children; _ } ->
       List.iter (walk optional) children
     | `Timer { child; _ } | `Protect { child; _ } -> walk optional child
     | `Wait _ -> ()

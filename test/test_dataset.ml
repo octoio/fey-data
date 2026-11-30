@@ -342,16 +342,6 @@ let test_kill_condition_character_is_a_reference () =
        (Dataset.extract_entity_reference_from_quest_condition (condition (Some reference))))
 ;;
 
-let test_teleport_and_pick_conditions_name_their_references () =
-  let reference entity_type = { minimal_entity_reference with Data.Common_t.entity_type } in
-  let refs c = List.length (Dataset.extract_entity_reference_from_quest_condition c) in
-  let teleport stage = `Teleport { Data.Quest_t.condition_type = `Teleport; stage } in
-  let pick quest = `PickQuest { Data.Quest_t.condition_type = `PickQuest; quest } in
-  check int "teleport anywhere names nothing" 0 (refs (teleport None));
-  check int "teleport to a stage names it" 1 (refs (teleport (Some (reference `Stage))));
-  check int "pick any names nothing" 0 (refs (pick None));
-  check int "pick one quest names it" 1 (refs (pick (Some (reference `Quest))))
-;;
 
 let channel_condition ?(seconds = 3.0) ?(amount = 1) anchors spawns =
   `Channel
@@ -775,24 +765,6 @@ let test_an_animal_area_holds_nothing_the_party_uses () =
       check int (at ^ ": an anchor of another stage is not in the way") 0
         (errors ~stage_has_it:false ~rehome (party_anchor "Portal" "1.0")))
     [ false; true ]
-;;
-
-let test_timer_restart_and_new_fields_round_trip_through_json () =
-  let json =
-    {|{"type":"Timer","id":3,"name":"t","duration":20.0,"on_timeout":"Restart","child":{"type":"Objective","id":4,"name":"o","metadata":{"title":"t","description":"d"},"is_optional":false,"condition":{"type":"Channel","anchors":[{"owner":"ownr","type":"Anchor","key":"A","version":1,"id":"ownr:Anchor:A:1"}],"amount":1,"seconds":0.0,"spawns":[],"raises_book":false}}}|}
-  in
-  let node = Data.Quest_j.quest_node_internal_of_string json in
-  (match node with
-   | `Timer { on_timeout = `Restart; child = `Objective { condition = `Channel _; _ }; _ }
-     -> ()
-   | _ -> Alcotest.fail "expected a Restart timer over a Channel objective");
-  check
-    bool
-    "serializing and parsing again gives the same node"
-    true
-    (Data.Quest_j.quest_node_internal_of_string
-       (Data.Quest_j.string_of_quest_node_internal node)
-     = node)
 ;;
 
 let test_status_full_stack_rule_round_trips_and_defaults_to_absent () =
@@ -1255,7 +1227,6 @@ let kill_objective_node ?(amount = 1) id =
     name = "kill";
     metadata = minimal_metadata;
     is_optional = false;
-    bonus_achievement = None;
     condition =
       `KillSpecific
         { Data.Quest_t.condition_type = `KillSpecific;
@@ -1293,7 +1264,7 @@ let completability_dataset root =
 ;;
 
 let sequence_node id children =
-  `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; optional = None; bonus_achievement = None; children }
+  `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
 ;;
 
 let interact_errors dataset =
@@ -1320,8 +1291,7 @@ let test_channel_needs_zone_anchors () =
         name = "free";
         metadata = minimal_metadata;
         is_optional = true;
-        bonus_achievement = None;
-        condition = channel_condition [ anchor_ref ] []
+            condition = channel_condition [ anchor_ref ] []
       }
   in
   let quest = ("data/json/quest_file.json", quest_definition_with_root objective) in
@@ -1891,9 +1861,7 @@ let test_kill_objective_concurrent_with_spawn_is_completable () =
       ({ Data.Quest_t.node_type = `Parallel;
          id = 0;
          name = "par";
-         optional = None;
-         bonus_achievement = None;
-         children = [ `Objective (kill_objective_node 1); `Action (spawn_action_node 2) ]
+              children = [ `Objective (kill_objective_node 1); `Action (spawn_action_node 2) ]
        }
        : Data.Quest_t.quest_parallel_node)
   in
@@ -2262,10 +2230,6 @@ let dataset_tests =
       `Quick
       test_kill_condition_character_is_a_reference;
     test_case
-      "Teleport and pick conditions name their references"
-      `Quick
-      test_teleport_and_pick_conditions_name_their_references;
-    test_case
       "Nests and escalations name their references"
       `Quick
       test_nest_and_escalation_name_their_references;
@@ -2316,10 +2280,6 @@ let dataset_tests =
       "An animal area holds nothing the party uses"
       `Quick
       test_an_animal_area_holds_nothing_the_party_uses;
-    test_case
-      "Timer Restart and Channel round trip through JSON"
-      `Quick
-      test_timer_restart_and_new_fields_round_trip_through_json;
     test_case
       "Extract entity reference from stage"
       `Quick

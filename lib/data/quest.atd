@@ -59,36 +59,21 @@ type quest_difficulty = {
 
 type quest_origin =
   [ QuestBoard
-  | Item
-  | NPC
-  | World
   | Stage
-  | Quest
-  | Event
-  | Player
   ]
 
 type quest_assignee =
-  [ Player
-  | Team
-  | PlayerHidden
-  | TeamHidden
+  [ Team
   ]
 
-(* Conditions: single event-driven checks tracked by the server.
-   Combining conditions is the tree's job (Parallel/Any/Sequence). *)
+(* Conditions: single event-driven checks tracked by the server. The node tree combines them. *)
 
 type quest_condition_type =
   [ KillSpecific
   | PickQuest
   | Teleport
-  | Interact
   | Channel
   ]
-
-type quest_condition = {
-  condition_type <json name="type">: quest_condition_type;
-}
 
 type quest_condition_kill_specific = {
   condition_type <json name="type">: quest_condition_type;
@@ -98,18 +83,14 @@ type quest_condition_kill_specific = {
   amount: int <ocaml valid="Validation.int_min 1">;
 }
 
-(* amount: characters required inside the anchor; negative means all players *)
-(* [quest]: only picking that quest completes the objective; absent = any pick *)
+(* Completes when any quest is picked on the board. *)
 type quest_condition_pick_quest = {
   condition_type <json name="type">: quest_condition_type;
-  ?quest: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Quest">;
 }
 
-(* [stage]: only arriving on that stage completes the objective; absent = arriving on any stage other
-   than the one the objective started on *)
+(* Completes on arrival at any stage other than the one the objective started on. *)
 type quest_condition_teleport = {
   condition_type <json name="type">: quest_condition_type;
-  ?stage: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Stage">;
 }
 
 (* A channelled interaction (with [seconds] 0, a plain use: a lever, a chest, an NPC): a living party player stands within the zone of one of [anchors] (the
@@ -306,7 +287,6 @@ type quest_action_internal =
 type quest_node_type =
   [ Sequence
   | Parallel
-  | Any
   | Timer
   | Objective
   | Action
@@ -314,29 +294,15 @@ type quest_node_type =
   | Wait
   ]
 
-(* Restart cancels the child subtree and starts it and the timer again: a wave that repeats until beaten *)
 type quest_timer_timeout_type =
   [ Fail
-  | Complete
-  | Restart
   ]
 
-type quest_node = {
-  node_type <json name="type">: quest_node_type;
-  id: int <ocaml valid="Validation.int_between 0 65535">;
-  name: string;
-}
-
-(* Optional (any Parallel child): [optional] marks a child the Parallel does not wait for (on an Objective it is
-   [is_optional]); it is an error outside a direct child of a Parallel. [bonus_achievement] (optional nodes only) is
-   granted to the party when the quest completes with that node completed. Semantics: fey-rs
-   docs/systems/quests.md. *)
+(* Sequence and Parallel compose quest nodes. *)
 type quest_sequence_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
   name: string;
-  ?optional: bool option;
-  ?bonus_achievement: achievement_type option;
   children: quest_node_internal list <ocaml valid="Validation.list_min_length 1">;
 }
 
@@ -344,18 +310,6 @@ type quest_parallel_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
   name: string;
-  ?optional: bool option;
-  ?bonus_achievement: achievement_type option;
-  children: quest_node_internal list <ocaml valid="Validation.list_min_length 1">;
-}
-
-(* First child to complete wins; losing branches are cancelled without rollback *)
-type quest_any_node = {
-  node_type <json name="type">: quest_node_type;
-  id: int;
-  name: string;
-  ?optional: bool option;
-  ?bonus_achievement: achievement_type option;
   children: quest_node_internal list <ocaml valid="Validation.list_min_length 1">;
 }
 
@@ -363,8 +317,6 @@ type quest_timer_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
   name: string;
-  ?optional: bool option;
-  ?bonus_achievement: achievement_type option;
   duration: float <ocaml valid="Validation.float_min 0.1">;
   child: quest_node_internal;
   on_timeout: quest_timer_timeout_type;
@@ -376,7 +328,6 @@ type quest_objective_node = {
   name: string;
   metadata: metadata;
   is_optional: bool;
-  ?bonus_achievement: achievement_type option;
   condition: quest_condition_internal;
 }
 
@@ -414,7 +365,6 @@ type quest_wait_node = {
 type quest_node_internal =
   [ Sequence of quest_sequence_node
   | Parallel of quest_parallel_node
-  | Any of quest_any_node
   | Timer of quest_timer_node
   | Objective of quest_objective_node
   | Action of quest_action_node
