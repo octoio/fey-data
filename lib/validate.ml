@@ -140,7 +140,7 @@ let interact_error_messages definitions =
   in
   let rec interact_anchors (node : Data.Quest_t.quest_node_internal) =
     match node with
-    | `Sequence { children; _ } | `Parallel { children; _ } | `Any { children; _ } ->
+    | `Sequence { children; _ } | `Parallel { children; _ } ->
       List.concat_map interact_anchors children
     | `Timer { child; _ } | `Protect { child; _ } -> interact_anchors child
     | `Objective { condition = `Channel { anchors; _ }; _ } -> anchors
@@ -169,7 +169,7 @@ let interact_error_messages definitions =
 (* Every spawn of a quest tree, and every (character, anchor) a Rehome of it names *)
 let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
-  | `Sequence { children; _ } | `Parallel { children; _ } | `Any { children; _ } ->
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_spawns children
   | `Timer { child; _ } | `Protect { child; _ } -> quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
@@ -178,7 +178,7 @@ let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
 
 let rec quest_rehomes (node : Data.Quest_t.quest_node_internal) =
   match node with
-  | `Sequence { children; _ } | `Parallel { children; _ } | `Any { children; _ } ->
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_rehomes children
   | `Timer { child; _ } | `Protect { child; _ } -> quest_rehomes child
   | `Action { action = `Rehome { character; anchor; _ }; _ } -> [ character, anchor ]
@@ -498,7 +498,7 @@ let chest_error_messages definitions =
 
 (* A KillSpecific objective is only completable if enough characters of the
    required types are spawned by actions that are not strictly after it in
-   execution order. Sequence children run in order; Parallel/Any/Timer branches
+   execution order. Sequence children run in order; Parallel/Timer branches
    run concurrently, so every spawn inside the same concurrent subtree counts. *)
 let quest_completability_error_messages definitions =
   let character_type_by_reference =
@@ -560,7 +560,6 @@ let quest_completability_error_messages definitions =
     | `Action { action; _ } -> action_spawn_counts action
     | `Sequence { children; _ } -> List.concat_map subtree_spawns children
     | `Parallel { children; _ } -> List.concat_map subtree_spawns children
-    | `Any { children; _ } -> List.concat_map subtree_spawns children
     | `Timer { child; _ } | `Protect { child; _ } -> subtree_spawns child
     | `Objective _ | `Wait _ -> []
   in
@@ -604,9 +603,6 @@ let quest_completability_error_messages definitions =
       in
       errors
     | `Parallel { children; _ } ->
-      let concurrent = available @ List.concat_map subtree_spawns children in
-      List.concat_map (fun child -> walk quest_reference child concurrent) children
-    | `Any { children; _ } ->
       let concurrent = available @ List.concat_map subtree_spawns children in
       List.concat_map (fun child -> walk quest_reference child concurrent) children
     | `Timer { child; _ } | `Protect { child; _ } ->

@@ -204,8 +204,8 @@ let extract_entity_reference_from_quest_condition
   =
   match condition with
   | `KillSpecific { character; _ } -> Option.fold ~none:[] ~some:(fun x -> [ x ]) character
-  | `PickQuest { quest; _ } -> Option.to_list quest
-  | `Teleport { stage; _ } -> Option.to_list stage
+  | `PickQuest _
+  | `Teleport _ -> []
   | `Channel { anchors; spawns; _ } ->
     anchors @ List.concat_map extract_entity_reference_from_spawn spawns
 ;;
@@ -237,7 +237,7 @@ let rec extract_entity_reference_from_quest_node
   (node : Data.Quest_t.quest_node_internal)
   =
   match node with
-  | `Sequence { children; _ } | `Parallel { children; _ } | `Any { children; _ } ->
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map extract_entity_reference_from_quest_node children
   | `Timer { child; _ } -> extract_entity_reference_from_quest_node child
   | `Protect { character; child; _ } ->
@@ -284,7 +284,7 @@ let rec extract_entity_reference_from_achievement_condition
   =
   match c with
   | `Stat { subject; _ } -> extract_from_option_entity_reference subject
-  | `All { children; _ } | `Any { children; _ } ->
+  | `Any { children; _ } | `All { children; _ } ->
     List.concat_map extract_entity_reference_from_achievement_condition children
 ;;
 

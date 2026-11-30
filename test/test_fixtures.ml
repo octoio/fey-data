@@ -906,8 +906,7 @@ let minimal_quest_objective_node =
     name = "teleport";
     metadata = minimal_metadata;
     is_optional = false;
-    bonus_achievement = None;
-    condition = `Teleport { Data.Quest_t.condition_type = `Teleport; stage = None }
+    condition = `Teleport { Data.Quest_t.condition_type = `Teleport }
   }
 ;;
 
@@ -980,9 +979,7 @@ let quest_with_spawns =
       { Data.Quest_t.node_type = `Sequence;
         id = 0;
         name = "root";
-        optional = None;
-        bonus_achievement = None;
-        children = [ spawn_action; objective ]
+            children = [ spawn_action; objective ]
       }
   in
   { minimal_quest with root }
