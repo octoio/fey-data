@@ -165,7 +165,7 @@ type quest = {
   metadata; origin; assignee; difficulty;
   stage: entity_reference option;        (* the stage this quest is authored against *)
   execution_root: quest_node_internal;
-  is_repeatable; required_achievements; ...
+  required_achievements; ...
 }
 ```
 
