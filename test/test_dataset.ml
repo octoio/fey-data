@@ -1700,7 +1700,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
        ])
 ;;
 
-let skill_description_errors defs =
+let text_length_errors defs =
   let validated =
     Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
   in
@@ -1709,7 +1709,7 @@ let skill_description_errors defs =
       match error with
       | Some e ->
         let message = Atdgen_runtime.Util.Validation.string_of_error e in
-        if Base.String.is_substring message ~substring:"description is"
+        if Base.String.is_substring message ~substring:"shows at most"
         then Some message
         else None
       | None -> None)
@@ -1732,7 +1732,7 @@ let skill_with_description key description =
 (* TB-450: the card shows a description whole, so one the card cannot hold is refused; the length counts
    characters of the text as written *)
 let test_a_skill_description_fits_the_card () =
-  let errors description = skill_description_errors [ skill_with_description "Dash" description ] in
+  let errors description = text_length_errors [ skill_with_description "Dash" description ] in
   check int "exactly the limit" 0 (List.length (errors (String.make 200 'a')));
   check int "multibyte characters count once" 0 (List.length (errors (String.concat "" (List.init 200 (fun _ -> "\xC3\xA9")))));
   (match errors (String.make 201 'a') with
@@ -1742,6 +1742,75 @@ let test_a_skill_description_fits_the_card () =
           (fun substring -> Base.String.is_substring message ~substring)
           [ "Dash"; "201"; "200" ])
    | other -> Alcotest.failf "expected one error, got %d" (List.length other))
+;;
+
+(* One error naming the entity, the length and the limit for a text one character too long; none at the limit *)
+let check_text_limit ~what ~limit ~names definition_of =
+  check int (what ^ " at the limit") 0 (List.length (text_length_errors [ definition_of (String.make limit 'a') ]));
+  match text_length_errors [ definition_of (String.make (limit + 1) 'a') ] with
+  | [ message ] ->
+    check bool (what ^ ": names the entity, the length and the limit") true
+      (List.for_all
+         (fun substring -> Base.String.is_substring message ~substring)
+         (names @ [ string_of_int (limit + 1); string_of_int limit ]))
+  | other -> Alcotest.failf "%s: expected one error, got %d" what (List.length other)
+;;
+
+let quest_named key entity =
+  ( "data/json/" ^ key ^ ".quest.json",
+    `Quest
+      ({ owner = "ownr"; entity_type = `Quest; key; version = 1; id = "ownr:Quest:" ^ key ^ ":1"; entity }
+        : Data.Entity_t.quest_entity_definition) )
+;;
+
+(* TB-457: an item's effect line shows a status description whole: at most 160 characters *)
+let test_a_status_description_fits_the_effect_line () =
+  check_text_limit ~what:"status description" ~limit:160 ~names:[ "Mired" ] (fun description ->
+    ( "data/json/Mired.status.json",
+      `Status
+        ({ owner = "ownr";
+           entity_type = `Status;
+           key = "Mired";
+           version = 1;
+           id = "ownr:Status:Mired:1";
+           entity = { minimal_status with metadata = { minimal_metadata with description } }
+         }
+          : Data.Entity_t.status_entity_definition) ))
+;;
+
+(* TB-457: the board card shows a quest description whole in its five lines: at most 220 characters *)
+let test_a_quest_description_fits_the_board_card () =
+  check_text_limit ~what:"quest description" ~limit:220 ~names:[ "Crypt" ] (fun description ->
+    quest_named "Crypt" { minimal_quest with metadata = { minimal_metadata with description } })
+;;
+
+(* TB-457: the board card and the accepted banner show an objective's title whole: at most 120 characters *)
+let test_an_objective_title_fits_the_board_card () =
+  check_text_limit ~what:"objective title" ~limit:120 ~names:[ "Crypt"; "teleport" ] (fun title ->
+    let objective = { minimal_quest_objective_node with metadata = { minimal_metadata with title } } in
+    quest_named "Crypt" { minimal_quest with root = `Objective objective })
+;;
+
+(* TB-457: the foot of the tracker shows a quest message whole: at most 160 characters *)
+let test_a_quest_message_fits_the_tracker () =
+  check_text_limit ~what:"quest message" ~limit:160 ~names:[ "Crypt"; "warn" ] (fun message ->
+    let action =
+      `Action
+        { Data.Quest_t.node_type = `Action;
+          id = 1;
+          name = "warn";
+          action = `Message { Data.Quest_t.action_type = `Message; message }
+        }
+    in
+    let root =
+      `Sequence
+        { Data.Quest_t.node_type = `Sequence;
+          id = 0;
+          name = "root";
+          children = [ action; `Objective { minimal_quest_objective_node with id = 2 } ]
+        }
+    in
+    quest_named "Crypt" { minimal_quest with root })
 ;;
 
 let test_weapon_and_visual_references () =
@@ -2328,6 +2397,10 @@ let dataset_tests =
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
+    test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;
+    test_case "A quest description fits the board card" `Quick test_a_quest_description_fits_the_board_card;
+    test_case "An objective title fits the board card" `Quick test_an_objective_title_fits_the_board_card;
+    test_case "A quest message fits the tracker" `Quick test_a_quest_message_fits_the_tracker;
     test_case "A point gain shows on the card" `Quick test_a_point_gain_shows_on_the_card;
     test_case "A player sheet is what the card writes" `Quick test_a_player_sheet_is_what_the_card_writes;
     test_case "Weapon and visual layer references" `Quick test_weapon_and_visual_references;
