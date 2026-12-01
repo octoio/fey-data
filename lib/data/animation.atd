@@ -44,5 +44,4 @@ type animation_source = {
 type animation = {
   metadata: metadata;
   duration: float <ocaml valid="Validation.float_min 0.">;
-  sources: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `AnimationSource">;
 }

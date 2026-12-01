@@ -8,7 +8,6 @@ achievement.unlock_kind.ItemPool: remove: misc singles (no data; reader unlocks.
 anchor.anchor: remove: the type alone, no OCaml or Rust code uses it
 anchor.anchor_merchant.binding: remove: anchor bindings (no data; reader data.rs:246)
 anchor.anchor_quest_board.binding: remove: anchor bindings (no data; reader data.rs:246)
-animation.animation.sources: remove: goes with the Animation entity type, no data, no reader
 character.character.director_cost: default: when the field is absent (director.rs:291)
 character.character.starting_equipment: default: empty when the field is absent (persist.rs:237)
 character.character.starting_weapons: default: empty when the field is absent (persist.rs:237)
@@ -54,7 +53,6 @@ generator.pinned_prefab.at: remove: pinned prefabs (no data; reader mapgen.rs:61
 generator.pinned_prefab.facing: remove: pinned prefabs (no data; reader mapgen.rs:612)
 generator.room_placement.max_depth: remove: pinned prefabs (no data; reader graph.rs:800)
 generator.seed_policy.Fixed: remove: fixed seed (no data; reader stage.rs:45)
-image.image_type.Sprite: remove: misc singles (no data, no reader)
 model.model_anchor_position.ChestAnchor: remove: Unity model anchors (no data, no reader)
 model.model_anchor_position.EaringsAnchor: remove: Unity model anchors (no data, no reader)
 model.model_anchor_position.EyesAnchor: remove: Unity model anchors (no data, no reader)
@@ -72,8 +70,6 @@ model.model_anchor_position.None: remove: Unity model anchors (no data, no reade
 model.model_anchor_position.ShoulderLeftAnchor: remove: Unity model anchors (no data, no reader)
 model.model_anchor_position.ShoulderRightAnchor: remove: Unity model anchors (no data, no reader)
 model.model_anchor_position.WaistAnchor: remove: Unity model anchors (no data, no reader)
-model.shadow_casting_mode.ShadowsOnly: remove: Unity model anchors (no data, no reader)
-model.shadow_casting_mode.TwoSided: remove: Unity model anchors (no data, no reader)
 projectile.projectile: remove: the type alone, no OCaml or Rust code uses it
 projectile.projectile_arc.on_end: remove: projectile end effects, no data (data.rs:661, skill_card.rs:584 read it)
 projectile.projectile_beam.on_end: remove: projectile end effects, no data (data.rs:661)
@@ -119,7 +115,6 @@ trigger.trigger_on.Death: remove: triggers and statuses (no data; reader icons.r
 trigger.trigger_on.Overheal: remove: triggers and statuses (no data; reader icons.rs:572)
 trigger.trigger_relation.Any: remove: triggers and statuses (no data; reader triggers.rs:187)
 trigger.trigger_relation.Owner: remove: triggers and statuses (no data; reader triggers.rs:187)
-visual.visual_layer.only_for_classes: remove: misc singles (no data, no reader)
 weapon.weapon.random_stat_affixes: remove: no weapon rolls a random affix (icons.rs:639 reads it)
 weapon.weapon.weapon_class: remove: misc singles (no data, no reader)
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
