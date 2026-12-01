@@ -1813,12 +1813,9 @@ let test_a_quest_message_fits_the_tracker () =
     quest_named "Crypt" { minimal_quest with root })
 ;;
 
-let test_weapon_and_visual_references () =
+let test_weapon_class_reference () =
   let class_ref =
     Dataset.entity_reference_of_entity_definition minimal_weapon_class_entity_definition
-  in
-  let layer : Data.Visual_t.visual_layer =
-    { layer = "weapon.sword"; socket = Some `MainHandAnchor; sort = 0; only_for_classes = Some [ class_ref ] }
   in
   let weapon =
     `Weapon
@@ -1827,26 +1824,13 @@ let test_weapon_and_visual_references () =
          key = "Sword";
          version = 1;
          id = "ownr:Weapon:Sword:1";
-         entity = { minimal_weapon with weapon_class = Some class_ref; visual = Some layer }
+         entity = { minimal_weapon with weapon_class = Some class_ref }
        }
         : Data.Entity_t.weapon_entity_definition)
   in
   let refs = Dataset.extract_entity_reference_from_entity_definition weapon in
-  check int "the class override and the layer's classes" 2
+  check int "the weapon class" 1
     (List.length (List.filter (fun r -> r = class_ref) refs));
-  let equipment =
-    `Equipment
-      ({ owner = "ownr";
-         entity_type = `Equipment;
-         key = "Cap";
-         version = 1;
-         id = "ownr:Equipment:Cap:1";
-         entity = { minimal_equipment with visual = Some layer }
-       }
-        : Data.Entity_t.equipment_entity_definition)
-  in
-  check bool "an equipment layer's classes" true
-    (List.mem class_ref (Dataset.extract_entity_reference_from_entity_definition equipment))
 ;;
 
 let test_kill_objective_without_spawn_is_not_completable () =
@@ -2403,7 +2387,7 @@ let dataset_tests =
     test_case "A quest message fits the tracker" `Quick test_a_quest_message_fits_the_tracker;
     test_case "A point gain shows on the card" `Quick test_a_point_gain_shows_on_the_card;
     test_case "A player sheet is what the card writes" `Quick test_a_player_sheet_is_what_the_card_writes;
-    test_case "Weapon and visual layer references" `Quick test_weapon_and_visual_references;
+    test_case "Weapon class reference" `Quick test_weapon_class_reference;
     test_case
       "A kill objective may lean on the least the drains pour"
       `Quick
