@@ -203,6 +203,8 @@ let slot_order : anchor_slot -> int = function
   | `GatePack -> 14
   | `ChestGuard -> 15
   | `CallSpawn -> 16
+  | `EntranceLamp -> 17
+  | `Brazier -> 18
 ;;
 
 type slot_demand =
@@ -287,6 +289,8 @@ let role_of_slot : anchor_slot -> room_role option = function
   | `WaterSpawn
   | `Cocoon
   | `Marker
+  | `EntranceLamp
+  | `Brazier
   | `Healing
   | `Lever
   | `GatePack

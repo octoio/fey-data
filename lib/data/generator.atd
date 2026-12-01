@@ -37,6 +37,8 @@ type anchor_slot =
   | Cocoon
   (* the middle of a filler island: no room is asked for, the layout has a few (a lamp post stands on one) *)
   | Marker
+  | EntranceLamp
+  | Brazier
   (* a spot of a non-boss clearing: the healing shrines (two per generated combat stage) *)
   | Healing
   (* beside a gate (a Lever anchor): one per gate of the layout, so a template anchor (binding [every]) *)
