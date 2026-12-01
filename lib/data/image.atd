@@ -2,9 +2,7 @@ type size <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 
 type image_type = 
-    [ Texture
-    | Sprite
-    ]
+    [ Texture ]
 
 type image =
   { image_type <json name="type">: image_type;  

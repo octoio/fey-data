@@ -254,13 +254,6 @@ let extract_entity_reference_from_quest_entity
   difficulty :: stage :: extract_entity_reference_from_quest_node root
 ;;
 
-(* The weapon classes a visual layer is limited to *)
-let extract_entity_reference_from_visual_layer (layer : Data.Visual_t.visual_layer option) =
-  match layer with
-  | None -> []
-  | Some { only_for_classes; _ } -> Option.value only_for_classes ~default:[]
-;;
-
 (* The room prefabs a generator spec uses, in requirements and pins, and what its locked gate wakes *)
 let extract_entity_reference_from_generator_spec (spec : Data.Generator_t.generator_spec) =
   List.filter_map (fun (r : Data.Generator_t.room_requirement) -> r.prefab) spec.requirements
@@ -302,7 +295,6 @@ let extract_entity_reference_from_entity_definition
     [ entity.model_anchor_set.model_reference; entity.icon_reference ]
     @ extract_from_option_entity_reference entity.basic_attack
     @ extract_from_option_entity_reference entity.weapon_class
-    @ extract_entity_reference_from_visual_layer entity.visual
     @ extract_entity_reference_from_triggers entity.triggers
   | `Skill { entity; _ } ->
     extract_entity_reference_from_skill_entity entity
@@ -310,7 +302,6 @@ let extract_entity_reference_from_entity_definition
   | `Equipment { entity; _ } ->
     [ entity.icon_reference ]
     @ extract_entity_reference_from_triggers entity.triggers
-    @ extract_entity_reference_from_visual_layer entity.visual
   | `SkillBook { entity; _ } -> [ entity.icon_reference ]
   | `Cursor { entity; _ } -> [ entity.icon_reference ]
   | `Sound { entity; _ } -> entity.audio_references
@@ -324,9 +315,6 @@ let extract_entity_reference_from_entity_definition
     @ Option.value entity.starting_weapons ~default:[]
     @ extract_from_option_entity_reference entity.first_personal_quest
     @ Option.value entity.personal_quests ~default:[]
-    @ List.concat_map
-        (fun layer -> extract_entity_reference_from_visual_layer (Some layer))
-        (Option.value entity.visual_layers ~default:[])
     @ (match entity.enrage with
        | None -> []
        | Some { effects; _ } ->
@@ -334,7 +322,7 @@ let extract_entity_reference_from_entity_definition
     @ (match entity.nest with
        | None -> []
        | Some { burst; _ } -> [ burst ])
-  | `Animation { entity; _ } -> entity.sources
+  | `Animation _ -> []
   | `Projectile { entity; _ } -> extract_entity_reference_from_projectile_entity entity
   | `Quest { entity; _ } -> extract_entity_reference_from_quest_entity entity
   | `Stage { entity; _ } ->
