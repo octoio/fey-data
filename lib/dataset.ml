@@ -204,6 +204,7 @@ let extract_entity_reference_from_quest_condition
   =
   match condition with
   | `KillSpecific { character; _ } -> Option.fold ~none:[] ~some:(fun x -> [ x ]) character
+  | `RemainingAtMost { characters; _ } -> characters
   | `PickQuest _
   | `Teleport _ -> []
   | `Channel { anchors; spawns; _ } ->
