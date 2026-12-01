@@ -4,8 +4,6 @@ type entity_reference <ocaml from="Common"> = abstract
 type shadow_casting_mode = 
   [ Off
   | On
-  | TwoSided
-  | ShadowsOnly
   ]
 
 type model =
