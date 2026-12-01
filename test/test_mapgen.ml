@@ -329,6 +329,23 @@ let test_unbound_anchors_are_reported () =
   | _ -> fail "expected one unbound anchor"
 ;;
 
+let test_lit_at_least_anchors_are_reported_when_unbound () =
+  let anchor = anchor_ref "LooseLit" in
+  let objective =
+    `Objective
+      { minimal_quest_objective_node with
+        name = "lit";
+        condition =
+          `LitAtLeast
+            { Data.Quest_t.condition_type = `LitAtLeast; anchors = [ anchor ]; amount = 1 }
+      }
+  in
+  let quest = quest_of [ objective ] in
+  match Mapgen_check.demands quest [] with
+  | Error [ id ] -> check string "the unbound lit anchor" anchor.id id
+  | _ -> fail "expected LitAtLeast's missing stage anchor"
+;;
+
 let test_demands_raise_the_requirements () =
   let demands : Mapgen_check.slot_demand list =
     [ { slot = `PackSpawn; count = 7; optional = false };
@@ -1000,6 +1017,7 @@ let () =
       ( "Quest demands",
         [ test_case "Demands count slots by ordinal" `Quick test_demands_count_slots_by_ordinal;
           test_case "Unbound anchors are reported" `Quick test_unbound_anchors_are_reported;
+          test_case "LitAtLeast anchors are reported when unbound" `Quick test_lit_at_least_anchors_are_reported_when_unbound;
           test_case "Demands raise the requirements" `Quick test_demands_raise_the_requirements;
           test_case "A forest nest guards a pack" `Quick test_a_forest_nest_guards_a_pack;
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;
