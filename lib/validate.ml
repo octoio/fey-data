@@ -982,7 +982,7 @@ let channel_error_messages definitions =
    limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
 let skill_description_max = 200 (* the skill card *)
 let status_description_max = 160 (* a status inside an item's effect line *)
-let quest_description_max = 220 (* the five lines of the board card *)
+let quest_description_max = 220 (* the six lines of the board card *)
 let objective_title_max = 120 (* the board card and the accepted banner *)
 let quest_message_max = 160 (* the foot of the quest tracker *)
 

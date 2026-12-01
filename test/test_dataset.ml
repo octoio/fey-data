@@ -1778,7 +1778,7 @@ let test_a_status_description_fits_the_effect_line () =
           : Data.Entity_t.status_entity_definition) ))
 ;;
 
-(* TB-457: the board card shows a quest description whole in its five lines: at most 220 characters *)
+(* TB-457: the board card shows a quest description whole in its six lines: at most 220 characters *)
 let test_a_quest_description_fits_the_board_card () =
   check_text_limit ~what:"quest description" ~limit:220 ~names:[ "Crypt" ] (fun description ->
     quest_named "Crypt" { minimal_quest with metadata = { minimal_metadata with description } })
