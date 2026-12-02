@@ -84,7 +84,26 @@ let generate_rust_types modules =
   Gamedata.Io.print_success "Rust files written."
 ;;
 
+(* Which checkout each sibling repo resolved to (fey-data.config, Config.Constants.siblings), so
+   nobody validates or writes into the wrong tree unknowingly; a missing one stops the run *)
+let report_siblings () =
+  List.iter
+    (fun (repo, found) ->
+      match found with
+      | Ok place -> Gamedata.Io.print_info @@ Printf.sprintf "Sibling %s: %s" repo place
+      | Error message ->
+        Gamedata.Io.print_error message;
+        exit 1)
+    Config.Constants.siblings
+;;
+
 let () =
+  (* watch.fish asks where the entity JSON is, resolved like every other path *)
+  if Array.exists (String.equal "--json-folder") Sys.argv
+  then (
+    print_endline Config.Constants.json_folder;
+    exit 0);
+  report_siblings ();
   Gamedata.Io.print_info "Starting validation...";
   match Gamedata.Processing.generate_dataset Config.Constants.json_folder with
   | Error dataset ->
