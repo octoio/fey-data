@@ -65,11 +65,14 @@ type anchor_portal = {
   ?binding: anchor_binding option;
 }
 
+(* The quest board of the village, where the party picks its quest. [model] is the key of the pack prop that stands
+   there (the board itself: posts, planks and the pinned quests) *)
 type anchor_quest_board = {
   anchor_type <json name="type">: anchor_type;
   metadata: metadata;
   transform: transform;
   ?binding: anchor_binding option;
+  model: string <ocaml valid="Validation.string_min_length 1">;
 }
 
 (* A post the party lights with the interact key (a short channel); lit, it stays lit for the run and shines on
