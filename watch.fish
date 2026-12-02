@@ -1,19 +1,16 @@
 #!/opt/homebrew/bin/fish
 echo "Game Data Watcher Init"
 
-# Read the JSON folder from the config file
-set json_path (grep "^json_path" fey-data.config | cut -d'=' -f2 | string trim | string trim -c '"')
-if test -z "$json_path"
-    set json_path "../fey-rs/data/json"
-end
-echo "Using JSON folder: $json_path"
-
 opam switch create . 5.2.0
 opam switch
 eval (opam env --set-switch)
 opam update --yes && opam upgrade --yes
 opam install . --deps-only
 dune exec gamedata
+
+# The JSON folder of fey-data.config, its sibling repo resolved (README, "Sibling repos")
+set json_path (dune exec gamedata -- --json-folder)
+echo "Using JSON folder: $json_path"
 
 # Function to run tests and handle errors
 function run_tests_and_build
