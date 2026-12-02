@@ -66,7 +66,6 @@ type entity_type =
   | DropTable
   | Character
   | AnimationSource
-  | Animation
   | Projectile
   | Quest
   | QuestDifficulty
@@ -94,50 +93,4 @@ type hit_type =
   | Threat
   | Mana
   | Revive  (* stands a dead ally up; the first scaler's base is the percent of its maximum health and mana it returns with *)
-  ]
-
-  (* TODO: remove this from the weapon file *)
-type skill_type = 
-  [ None
-  | HealingZone
-  | DoubleSlash
-  | FireZone
-  | MagicBolt
-  | HealingOverTime
-  | Taunt
-  | FlashHeal
-  | MovementSpeedBoost
-  | Punch
-  | Slash
-  | BluntStrike
-  | WideSwing
-  | TwinStrike
-  | SlimyStrike
-  | SlimySurge
-  | SlimyDrag
-  | SlimyRecovery
-  | SlimyReinforcements
-  | PiercingThrust
-  | RavageBlow
-  | PebbleThrow
-  | Stomp
-  | TuskStrike
-  ]
-
-type highlight_type =
-  [ MouseOver
-  | Selected
-  ]
-
-type target_type =
-  [ Character
-  | Drop
-  | DeadCharacter
-  | QuestBoard
-  | Portal
-  ]
-
-type zone_type =
-  [ StartQuestZone
-  | StayInZone
   ]

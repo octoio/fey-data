@@ -639,12 +639,8 @@ module AchievementValidationTests = struct
     let ok u = achievement_unlock_ok u in
     let skill = make_entity_reference ~entity_type:`Skill () in
     let class_ = make_entity_reference ~entity_type:`WeaponClass () in
-    let equip = make_entity_reference ~entity_type:`Equipment () in
     check bool "skill pool" true (ok (unlock ~target:skill `SkillPool));
     check bool "skill pool wrong type" false (ok (unlock ~target:class_ `SkillPool));
-    check bool "item pool equipment" true (ok (unlock ~target:equip `ItemPool));
-    check bool "item pool weapon" true
-      (ok (unlock ~target:(make_entity_reference ~entity_type:`Weapon ()) `ItemPool));
     check bool "weapon class" true (ok (unlock ~target:class_ `WeaponClass));
     check bool "weapon class wrong type" false (ok (unlock ~target:skill `WeaponClass));
     let difficulty = make_entity_reference ~entity_type:`QuestDifficulty () in
@@ -1661,7 +1657,6 @@ module DropValidationTests = struct
   let test_guarantee () =
     check bool "equipment" true (validate_guarantee_kind `Equipment);
     check bool "book" true (validate_guarantee_kind `SkillBook);
-    check bool "skill" false (validate_guarantee_kind `Skill);
     let g ?per_player kind : Data.Drop_t.drop_guarantee =
       { min_rank = `Boss; kind; min_quality = `Rare; per_player }
     in

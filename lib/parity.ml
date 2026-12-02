@@ -18,7 +18,6 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `DropTable _ -> `DropTable
   | `Character _ -> `Character
   | `AnimationSource _ -> `AnimationSource
-  | `Animation _ -> `Animation
   | `Projectile _ -> `Projectile
   | `Quest _ -> `Quest
   | `QuestDifficulty _ -> `QuestDifficulty

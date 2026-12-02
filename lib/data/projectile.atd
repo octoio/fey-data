@@ -20,10 +20,6 @@ type projectile_impact_type =
   | Status
   ]
 
-type projectile_impact = {
-  impact_type <json name="type">: projectile_impact_type;
-}
-
 type projectile_impact_hit = {
   impact_type <json name="type">: projectile_impact_type;
   hit_effect: hit_effect;
@@ -50,18 +46,6 @@ type projectile_type =
   | Arc
   | Beam
   ]
-
-type projectile = {
-  metadata: metadata;
-  projectile_type <json name="type">: projectile_type;
-  model: projectile_model;
-  lifetime: float <ocaml valid="Validation.float_min 0.1">;
-  spawn_offset: vector3;
-  max_hit_count: int <ocaml valid="Validation.int_min 1">;
-  on_impact: projectile_impact_internal list;
-  on_end: projectile_impact_internal list;
-  ?vfx: projectile_vfx option;
-}
 
 type projectile_homing = {
   metadata: metadata;

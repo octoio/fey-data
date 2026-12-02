@@ -3,7 +3,6 @@ type xp_chart <ocaml from="Common"> = abstract
 type vector3 <ocaml from="Common"> = abstract
 type color <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
-type skill_type <ocaml from="Common"> = abstract
 type stat_sheet <ocaml from="Stat"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
 type visual_layer <ocaml from="Visual"> = abstract
@@ -39,9 +38,6 @@ type monster_rank =
 
 type character_variant_color_type = 
   [ Primary
-  | Secondary
-  | Tertiary
-  | Other
   ]
 
 type character_variant_color = 

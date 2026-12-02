@@ -14,10 +14,6 @@ type status_effect_mechanic_type =
     | Submerge
     ]
 
-type status_effect_mechanic = {
-    mechanic_type <json name="type">: status_effect_mechanic_type;
-}
-
 type status_effect_mechanic_stat_change = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
     stat: stat_type;
@@ -77,7 +73,6 @@ type status_effect_mechanic_crowd_control = {
 
 type status_stack_scaling_strategy =
     [ Additive
-    | Multiplicative
     ]
 
 (* What happens when a status already at its maximum stack size is applied again. *)

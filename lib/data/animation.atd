@@ -1,4 +1,3 @@
-type metadata <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 
 (* Fey-owned, engine-agnostic presentation cues. A cue names WHAT should be
@@ -39,9 +38,4 @@ type animation_source = {
   original_duration: float <ocaml valid="Validation.float_min 0.">;
   looping: bool;
   requires_sheath_weapon: bool;
-}
-
-type animation = {
-  metadata: metadata;
-  duration: float <ocaml valid="Validation.float_min 0.">;
 }

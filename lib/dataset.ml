@@ -45,7 +45,6 @@ let entity_reference_of_entity_definition
   | `DropTable { id; owner; entity_type; key; version; _ }
   | `Character { id; owner; entity_type; key; version; _ }
   | `AnimationSource { id; owner; entity_type; key; version; _ }
-  | `Animation { id; owner; entity_type; key; version; _ }
   | `Projectile { id; owner; entity_type; key; version; _ }
   | `Quest { id; owner; entity_type; key; version; _ }
   | `QuestDifficulty { id; owner; entity_type; key; version; _ }
@@ -130,7 +129,6 @@ let extract_entity_reference_from_drop_table_entity
     match drop with
     | `Equipment { equipment; _ } -> equipment :: acc
     | `Weapon { weapon; _ } -> weapon :: acc
-    | `Skill { skill; _ } -> skill :: acc
     | `SkillBook { skill_book; _ } -> skill_book :: acc
   in
   let extract_entity_from_drops (drops : Data.Drop_t.drop_internal list) =
@@ -295,7 +293,6 @@ let extract_entity_reference_from_entity_definition
   | `Weapon { entity; _ } ->
     [ entity.model_anchor_set.model_reference; entity.icon_reference ]
     @ extract_from_option_entity_reference entity.basic_attack
-    @ extract_from_option_entity_reference entity.weapon_class
     @ extract_entity_reference_from_triggers entity.triggers
   | `Skill { entity; _ } ->
     extract_entity_reference_from_skill_entity entity
@@ -323,7 +320,6 @@ let extract_entity_reference_from_entity_definition
     @ (match entity.nest with
        | None -> []
        | Some { burst; _ } -> [ burst ])
-  | `Animation _ -> []
   | `Projectile { entity; _ } -> extract_entity_reference_from_projectile_entity entity
   | `Quest { entity; _ } -> extract_entity_reference_from_quest_entity entity
   | `Stage { entity; _ } ->
