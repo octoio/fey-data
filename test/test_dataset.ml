@@ -1876,26 +1876,6 @@ let test_a_quest_message_fits_the_tracker () =
     quest_named "Crypt" { minimal_quest with root })
 ;;
 
-let test_weapon_class_reference () =
-  let class_ref =
-    Dataset.entity_reference_of_entity_definition minimal_weapon_class_entity_definition
-  in
-  let weapon =
-    `Weapon
-      ({ owner = "ownr";
-         entity_type = `Weapon;
-         key = "Sword";
-         version = 1;
-         id = "ownr:Weapon:Sword:1";
-         entity = { minimal_weapon with weapon_class = Some class_ref }
-       }
-        : Data.Entity_t.weapon_entity_definition)
-  in
-  let refs = Dataset.extract_entity_reference_from_entity_definition weapon in
-  check int "the weapon class" 1
-    (List.length (List.filter (fun r -> r = class_ref) refs));
-;;
-
 let test_kill_objective_without_spawn_is_not_completable () =
   let dataset = completability_dataset (`Objective (kill_objective_node 0)) in
   check
@@ -2453,7 +2433,6 @@ let dataset_tests =
     test_case "A quest message fits the tracker" `Quick test_a_quest_message_fits_the_tracker;
     test_case "A point gain shows on the card" `Quick test_a_point_gain_shows_on_the_card;
     test_case "A player sheet is what the card writes" `Quick test_a_player_sheet_is_what_the_card_writes;
-    test_case "Weapon class reference" `Quick test_weapon_class_reference;
     test_case
       "A kill objective may lean on the least the drains pour"
       `Quick

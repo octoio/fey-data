@@ -15,7 +15,6 @@ type sound_bank <ocaml from="Audio"> = abstract
 type drop_table <ocaml from="Drop"> = abstract
 type character <ocaml from="Character"> = abstract
 type animation_source <ocaml from="Animation"> = abstract
-type animation <ocaml from="Animation"> = abstract
 type projectile_internal <ocaml from="Projectile"> = abstract
 type quest <ocaml from="Quest"> = abstract
 type quest_difficulty <ocaml from="Quest"> = abstract
@@ -39,19 +38,6 @@ type entity_index_container =
   { indices: entity_index list
   }
 
-
-type entity_definition =
-  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
-    entity_type <json name="type"> : entity_type;
-    key: string <ocaml valid="Validation.string_length_between 3 64">;
-    version: int <ocaml valid="Validation.int_min 0">;
-    id: string;
-    (* notes: string;
-    schema_version: int <ocaml valid="Validation.int_min 0">;
-    parent_id: int <ocaml valid="Validation.int_min 0">;
-    created_at: int <ocaml valid="Validation.int_min 0">;
-    updated_at: int <ocaml valid="Validation.int_min 0">; *)
-  }
 
 type achievement_entity_definition =
   { owner: string <ocaml valid="Validation.string_length_between 3 64">;
@@ -214,16 +200,6 @@ type animation_source_entity_definition =
     entity: animation_source;
   }
 
-type animation_entity_definition =
-  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
-    entity_type <json name="type">: entity_type;
-    key: string <ocaml valid="Validation.string_length_between 3 64">;
-    version: int <ocaml valid="Validation.int_min 0">;
-    id: string;
-    
-    entity: animation;
-  }
-
 type projectile_entity_definition =
   { owner: string <ocaml valid="Validation.string_length_between 3 64">;
     entity_type <json name="type">: entity_type;
@@ -340,7 +316,6 @@ type entity_definition_internal =
   | DropTable of drop_table_entity_definition
   | Character of character_entity_definition
   | AnimationSource of animation_source_entity_definition
-  | Animation of animation_entity_definition
   | Projectile of projectile_entity_definition
   | Quest of quest_entity_definition
   | QuestDifficulty of quest_difficulty_entity_definition

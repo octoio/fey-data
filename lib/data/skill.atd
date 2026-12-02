@@ -17,9 +17,7 @@ type effect_target <ocaml from="Effect"> = abstract
 type character_team <ocaml from="Effect"> = abstract
 
 type skill_category = 
-  [ None
-  | All
-  | Offense
+  [ Offense
   | Defense
   | Utility
   | Healing
@@ -43,7 +41,6 @@ type skill_target_type =
 
 type projectile_spawn_position_type = 
   [ Character
-  | World
   ]
 
 type projectile_spawn_position = {
@@ -67,11 +64,6 @@ type skill_action_node_type =
   | Move
   | Interrupt
   ]
-
-type skill_action_node = {
-  skill_action_node_type <json name="type">: skill_action_node_type;
-  name: string;
-}
 
 type skill_action_sequence_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
@@ -209,8 +201,7 @@ type skill_action_node_internal =
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 type skill_indicator_position = 
-  [ Character
-  | Mouse
+  [ Mouse
   | FromCharacterToMouse
   ]
  

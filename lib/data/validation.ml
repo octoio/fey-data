@@ -156,9 +156,9 @@ let validate_interrupt_node (n : Skill_t.skill_action_interrupt_node) =
 let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   match node with
   | `Hit n -> p n
+  | `Requirement n -> has_hit p n.child
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
-  | `Requirement n -> has_hit p n.child
   | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ -> false
 ;;
 
@@ -173,9 +173,9 @@ let is_strike (skill : Skill_t.skill) = has_hit (fun _ -> true) (`Requirement sk
 let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   match node with
   | `Projectile n -> [ n.projectile ]
+  | `Requirement n -> projectile_nodes n.child
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
-  | `Requirement n -> projectile_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ -> []
 ;;
 
@@ -433,7 +433,6 @@ let validate_entity_definition_internal
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
   | `AnimationSource { owner; id; entity_type; key; version; _ }
-  | `Animation { owner; id; entity_type; key; version; _ }
   | `Projectile { owner; id; entity_type; key; version; _ }
   | `Quest { owner; id; entity_type; key; version; _ }
   | `Anchor { owner; id; entity_type; key; version; _ }
@@ -463,7 +462,6 @@ let drop_of_type (expected : Drop_t.drop_type) (drop : Drop_t.drop_internal) =
   match (drop, expected) with
   | `Equipment _, `Equipment -> true
   | `Weapon _, `Weapon -> true
-  | `Skill _, `Skill -> true
   | `SkillBook _, `SkillBook -> true
   | _ -> false
 ;;
@@ -551,14 +549,13 @@ let validate_merchant_kind_weights (w : Anchor_t.merchant_kind_weights) = w.equi
 let validate_guarantee_kind (kind : Drop_t.drop_type) =
   match kind with
   | `Equipment | `Weapon | `SkillBook -> true
-  | `Skill -> false
 ;;
 
 (* A per-player guarantee hands out a piece of equipment or a weapon, never a book *)
 let validate_guarantee (g : Drop_t.drop_guarantee) =
   match g.per_player, g.kind with
   | Some true, (`Equipment | `Weapon) | (None | Some false), _ -> true
-  | Some true, (`Skill | `SkillBook) -> false
+  | Some true, `SkillBook -> false
 ;;
 
 (* Quality None marks a bare item: it is never a rarity to demand *)
@@ -768,7 +765,6 @@ let rec achievement_condition_ok (c : Achievement_t.achievement_condition_intern
 let achievement_unlock_ok (u : Achievement_t.unlock) =
   let target_is types = List.mem u.target.entity_type types in
   match u.kind with
-  | `ItemPool -> target_is [ `Equipment; `Weapon ]
   | `WeaponClass -> target_is [ `WeaponClass ]
   | `SkillPool -> target_is [ `Skill ]
   | `Tier -> target_is [ `QuestDifficulty ]

@@ -6,10 +6,6 @@ type requirement_type =
     | WeaponCategory
     ]
 
-type requirement = {
-    requirement_type <json name="type">: requirement_type;
-}
-
 type character_requirement = {
     requirement_type <json name="type">: requirement_type;
     character: character_type;

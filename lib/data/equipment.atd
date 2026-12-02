@@ -8,17 +8,11 @@ type visual_layer <ocaml from="Visual"> = abstract
 
 type equipment_category = 
     [ Head
-    | Eyes
-    | Earings
-    | FaceAccessory
     | Back
-    | Neck
     | Shoulders
     | Bracers
     | Hands
-    | Ring
     | Chest
-    | Waist
     | Legs
     | Feet
     ]

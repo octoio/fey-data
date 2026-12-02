@@ -149,7 +149,6 @@ let minimal_weapon =
     basic_attack = None;
     model_anchor_set = minimal_model_anchor_set;
     min_level = None;
-    weapon_class = None;
     visual = None;
     triggers = None
   }
@@ -733,23 +732,6 @@ let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition
     }
 ;;
 
-(* Minimal valid animation *)
-let minimal_animation =
-  { Data.Animation_t.metadata = minimal_metadata; duration = 0.0 }
-;;
-
-let minimal_animation_entity_definition : Data.Entity_t.entity_definition_internal =
-  `Animation
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `Animation;
-      key = "MinimalAnimation";
-      version = 1;
-      id = "ownr:Animation:MinimalAnimation:1";
-      entity = minimal_animation
-    }
-;;
-
-(* Minimal valid projectile model *)
 let minimal_projectile_model =
   { Data.Projectile_t.model_type = `Pebble
   }

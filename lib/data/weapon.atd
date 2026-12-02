@@ -54,7 +54,6 @@ type weapon = {
     (* character level needed to equip it; absent = any *)
     ?min_level: int option <ocaml valid="Validation.int_min_if_some 2">;
     (* the weapon class whose animation set it uses, when not the one listing its category (a spear thrust with a sword category) *)
-    ?weapon_class: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `WeaponClass">;
     (* the look layer shown for it, see visual.atd; socket absent = the socket of [hand] (Sheathed: of [sheathe_location]) *)
     ?visual: visual_layer option;
     (* effects that fire while it is the main-hand weapon, only on the hits of its own basic_attack (a hit of a spell or any other skill never raises them; see trigger.atd) *)
