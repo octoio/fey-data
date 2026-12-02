@@ -31,6 +31,11 @@ type achievement_condition_type =
   | Any
   ]
 
+(* [key] is a ledger metric id (kills, boss_kills, quest_cleared, ...). The ledger key is the metric id alone, or
+   metric/subject: [subject] names an entity (a character, skill or quest) and its id becomes the subject;
+   [subject_tag] names the subject of the metrics that have no entity (a monster rank, a tier). A Max metric holds
+   the highest value seen, a Min metric the lowest (absent = never, so only Le and Eq can be true for a value that
+   exists). *)
 type achievement_condition_stat = {
   condition_type <json name="type">: achievement_condition_type;
   key: string <ocaml valid="Validation.achievement_metric_key">;
@@ -58,7 +63,8 @@ type achievement_condition_internal =
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 type unlock_kind =
-  [ WeaponClass
+  [ ItemPool
+  | WeaponClass
   | SkillPool
   | Tier
   ]

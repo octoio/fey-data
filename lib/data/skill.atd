@@ -201,7 +201,8 @@ type skill_action_node_internal =
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 type skill_indicator_position = 
-  [ Mouse
+  [ Character
+  | Mouse
   | FromCharacterToMouse
   ]
  

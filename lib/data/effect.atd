@@ -120,8 +120,8 @@ type hit_effect = {
 (* Where a status duration type lives: in effect.atd so that status.atd can import trigger.atd (which imports this file) *)
 type status_duration_type =
     [ Chrono
+  | Room
     | Dungeon
-    | Room
     ]
 
 type status_duration = {

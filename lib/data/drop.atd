@@ -1,7 +1,6 @@
 type entity_reference <ocaml from="Common"> = abstract
 type metadata <ocaml from="Common"> = abstract
 type int_range <ocaml from="Common"> = abstract
-type requirement_evaluation <ocaml from="Requirement"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 
@@ -11,6 +10,11 @@ type drop_type =
   | SkillBook
   ]
 
+(* Restricts an item entry to stronger monsters. [min_level] / [min_rank] are hard requirements on the
+   killed monster (its character level, default 1; its rank, default Normal). A monster below [min_rank]
+   (but not below [min_level]) can still drop the entry at weight [lower_rank_weight] instead of its
+   own: the low odds a unique has from level-appropriate trash. Without [lower_rank_weight] the rank is
+   a hard gate. *)
 type drop_gate =
   { ?min_level: int option;
     (* the quest tier (QuestTier order) the quest must be played at: a unique of the hardest tier *)
@@ -35,7 +39,7 @@ type weapon_drop =
     ?gate: drop_gate option;
   }
 
-(* A skill book item (the way skills drop in fey-rs; the plain [skill_drop] is the old direct offer, unused there) *)
+(* A skill book item; direct skill drops are no longer supported. *)
 type skill_book_drop =
   { drop_type <json name="type">: drop_type;
     weight: int <ocaml valid="Validation.int_min 1">;
@@ -50,6 +54,8 @@ type drop_internal =
   | SkillBook of skill_book_drop
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
+(* Relative weights of the rarity tiers (Common..Legendary) for the item drops of a table. A tier
+   with no eligible entry is skipped; weights are not percentages, only the sum must be positive. *)
 type rarity_weights =
   { common: int <ocaml valid="Validation.int_min 0">;
     uncommon: int <ocaml valid="Validation.int_min 0">;

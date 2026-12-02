@@ -156,9 +156,9 @@ let validate_interrupt_node (n : Skill_t.skill_action_interrupt_node) =
 let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   match node with
   | `Hit n -> p n
-  | `Requirement n -> has_hit p n.child
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
+  | `Requirement n -> has_hit p n.child
   | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ -> false
 ;;
 
@@ -173,9 +173,9 @@ let is_strike (skill : Skill_t.skill) = has_hit (fun _ -> true) (`Requirement sk
 let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   match node with
   | `Projectile n -> [ n.projectile ]
-  | `Requirement n -> projectile_nodes n.child
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
+  | `Requirement n -> projectile_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ -> []
 ;;
 
@@ -765,6 +765,7 @@ let rec achievement_condition_ok (c : Achievement_t.achievement_condition_intern
 let achievement_unlock_ok (u : Achievement_t.unlock) =
   let target_is types = List.mem u.target.entity_type types in
   match u.kind with
+  | `ItemPool -> target_is [ `Equipment; `Weapon ]
   | `WeaponClass -> target_is [ `WeaponClass ]
   | `SkillPool -> target_is [ `Skill ]
   | `Tier -> target_is [ `QuestDifficulty ]

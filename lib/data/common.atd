@@ -94,5 +94,3 @@ type hit_type =
   | Mana
   | Revive  (* stands a dead ally up; the first scaler's base is the percent of its maximum health and mana it returns with *)
   ]
-
-  (* TODO: remove this from the weapon file *)

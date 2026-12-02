@@ -3,6 +3,7 @@
 # A row `module.type` (two parts) names a type no root reaches (see `other_roots` in bin/main.ml). The check (lib/rust/coverage.ml, run by `dune exec gamedata`)
 # fails on a variant or optional field used by no entity and not listed here, and on a row that is
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
+achievement.unlock_kind.ItemPool: remove: misc singles (no data; reader unlocks.rs:87)
 anchor.anchor: remove: the type alone, no OCaml or Rust code uses it
 anchor.anchor_merchant.binding: remove: anchor bindings (no data; reader data.rs:246)
 anchor.anchor_quest_board.binding: remove: anchor bindings (no data; reader data.rs:246)
@@ -17,7 +18,14 @@ effect.damage_school.Magical: built: set by the damage scaler at run time (hit.r
 effect.damage_school.Physical: built: set by the damage scaler at run time (hit.rs:55)
 effect.effect_target.Any: built: by the aim code (aim.rs:590)
 effect.hit_effect.school: default: school from the scaler when the field is absent (hit.rs:55)
+effect.status_duration_type.Dungeon: remove: fey_core uses Dungeon scope to end statuses on dungeon exit
 effect.status_duration_type.Room: built: by the room code (procs.rs:277)
+equipment.equipment_category.Earings: remove: slot kept for #484
+equipment.equipment_category.Eyes: remove: slot kept for #484
+equipment.equipment_category.FaceAccessory: remove: slot kept for #484
+equipment.equipment_category.Neck: remove: slot kept for #484
+equipment.equipment_category.Ring: remove: slot kept for #484
+equipment.equipment_category.Waist: remove: slot kept for #484
 generator.facing.NegX: remove: pinned prefabs (no data; reader mapgen.rs:612)
 generator.facing.NegZ: remove: pinned prefabs (no data; reader mapgen.rs:612)
 generator.facing.PosX: remove: pinned prefabs (no data; reader mapgen.rs:612)
@@ -58,6 +66,8 @@ skill.skill_action_node_internal.Requirement: remove: fey_core readers use this 
 skill.skill_experience.cooldown_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_experience.max_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_experience.power_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
+skill.skill_indicator_position.Character: remove: default position for new console indicators
+skill.skill_target_type.Any: remove: used by fey_core target rules; removing it changes target eligibility
 stage.gate.drains: remove: JSON lever gates (no data; reader gate.rs:66)
 stage.gate.lever: remove: JSON lever gates (no data; reader gate.rs:66)
 stage.gate.side_x: remove: JSON lever gates (no data; reader gate.rs:66)
@@ -72,14 +82,12 @@ stage.portal_type: remove: the type alone, no OCaml or Rust code uses it
 stage.stage_prop.scale: default: scale 1 when the field is absent (stage.atd:56)
 stage.stage_type: remove: the type alone, no OCaml or Rust code uses it
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
+trigger.trigger_on.AllyDeath: remove: lifecycle emits this event for teammate deaths; removing it changes trigger rules
 trigger.trigger_on.CastFinish: for #135: reader tested, procs.rs:172
 trigger.trigger_on.CastStart: for #135: reader tested, procs.rs:172
-weapon.weapon.random_stat_affixes: remove: existing weapon JSON has empty arrays and fey_client icons read the field; removal fails the unchanged-data and reader conditions
-weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
-skill.skill_target_type.Any: remove: used by fey_core target rules; removing it changes target eligibility
-trigger.trigger_on.AllyDeath: remove: lifecycle emits this event for teammate deaths; removing it changes trigger rules
 trigger.trigger_on.Death: remove: lifecycle emits this event for owner deaths; removing it changes trigger rules
 trigger.trigger_on.Overheal: remove: fey_core emits and routes this event; removing it changes trigger rules
 trigger.trigger_relation.Any: remove: relation matching is part of fey_core trigger rules
 trigger.trigger_relation.Owner: remove: relation matching is part of fey_core trigger rules
-effect.status_duration_type.Dungeon: remove: fey_core uses Dungeon scope to end statuses on dungeon exit
+weapon.weapon.random_stat_affixes: remove: existing weapon JSON has empty arrays and fey_client icons read the field; removal fails the unchanged-data and reader conditions
+weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
