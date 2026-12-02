@@ -53,7 +53,7 @@
 (test
  (name test_config)
  (modules test_config)
- (libraries gamedata alcotest test_fixtures str gamedata.config))
+ (libraries gamedata alcotest test_fixtures str unix gamedata.config))
 
 (test
  (name test_integration)

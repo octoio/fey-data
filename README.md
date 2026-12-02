@@ -95,6 +95,14 @@ rust_output_path = "../fey-rs/crates/fey_data/src/generated"
 
 The pipeline reads and writes the sibling repos `fey-rs` and `fey-assets` (the latter is private; without it the media check fails).
 
+### Sibling repos
+A configured path `../<repo>/...` names the sibling `<repo>` of this checkout, the first that exists of:
+1. `../<repo>` (repos side by side);
+2. `../../<repo>/<name>`, where `<name>` is this checkout's folder: the worktree of the same name when this checkout is a worktree under `worktrees/fey-data/<name>`;
+3. `../../../<repo>`, the main checkout, when that repo has no worktree of this name.
+
+`gamedata` prints where each sibling was found (`Sibling fey-rs: ../../fey-rs/lake`) and stops when one is missing, naming the three places. `dune exec gamedata -- --json-folder` prints the resolved JSON folder (`watch.fish` watches it). The rule is `Config.Constants.find_sibling`; tests in `test/test_config.ml`.
+
 ## Entity Types
 
 Supports various game entity types including:
