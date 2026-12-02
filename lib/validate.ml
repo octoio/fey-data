@@ -1006,9 +1006,13 @@ let channel_error_messages definitions =
       definitions
   ;;
 
-(* The skill card shows a skill's description as written (#450), so the validation owns how long it may be:
-   the card's limit, counted in characters (not bytes) *)
-let skill_description_max = 200
+(* The screens show these texts as written (#450, #457), so the validation owns how long each may be: the
+   limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
+let skill_description_max = 200 (* the skill card *)
+let status_description_max = 160 (* a status inside an item's effect line *)
+let quest_description_max = 220 (* the six lines of the board card *)
+let objective_title_max = 120 (* the board card and the accepted banner *)
+let quest_message_max = 160 (* the foot of the quest tracker *)
 
 let char_count text =
   String.fold_left
@@ -1017,23 +1021,50 @@ let char_count text =
     text
 ;;
 
-let skill_description_error_messages definitions =
-  List.filter_map
+(* [entity]: [text] is N characters, [screen] shows at most [max] *)
+let text_too_long ~entity ~text ~screen ~max value =
+  let length = char_count value in
+  if length > max
+  then Some (Printf.sprintf "%s: %s is %d characters, %s shows at most %d" entity text length screen max)
+  else None
+;;
+
+(* The objective titles and the Message texts of a quest tree, with what each is *)
+let rec quest_texts (node : Data.Quest_t.quest_node_internal) =
+  match node with
+  | `Sequence { children; _ } | `Parallel { children; _ } -> List.concat_map quest_texts children
+  | `Timer { child; _ } | `Protect { child; _ } -> quest_texts child
+  | `Objective { name; metadata; _ } -> [ `Objective_title (name, metadata.Data.Common_t.title) ]
+  | `Action { name; action = `Message { message; _ }; _ } -> [ `Message (name, message) ]
+  | `Action _ | `Wait _ -> []
+;;
+
+let text_length_error_messages definitions =
+  List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
       | `Skill { key; entity; _ } ->
-        let length = char_count entity.metadata.description in
-        if length > skill_description_max
-        then
-          Some
-            (Printf.sprintf
-               "Skill %s: its description is %d characters, the card shows at most %d"
-               key
-               length
-               skill_description_max)
-        else None
-      | _ -> None)
+        [ text_too_long ~entity:("Skill " ^ key) ~text:"its description" ~screen:"the card"
+            ~max:skill_description_max entity.metadata.description ]
+      | `Status { key; entity; _ } ->
+        [ text_too_long ~entity:("Status " ^ key) ~text:"its description" ~screen:"an item's effect line"
+            ~max:status_description_max entity.metadata.description ]
+      | `Quest { key; entity; _ } ->
+        let entity_name = "Quest " ^ key in
+        text_too_long ~entity:entity_name ~text:"its description" ~screen:"the board card"
+          ~max:quest_description_max entity.metadata.description
+        :: List.map
+             (function
+               | `Objective_title (name, title) ->
+                 text_too_long ~entity:entity_name ~text:("the title of objective " ^ name)
+                   ~screen:"the board card" ~max:objective_title_max title
+               | `Message (name, message) ->
+                 text_too_long ~entity:entity_name ~text:("the message of action " ^ name)
+                   ~screen:"the quest tracker" ~max:quest_message_max message)
+             (quest_texts entity.root)
+      | _ -> [])
     definitions
+  |> List.filter_map Fun.id
 ;;
 
 (* The smallest change of a stat that its display rule shows: one unit of the last displayed decimal, taken
@@ -1446,7 +1477,7 @@ let validate_entity_definitions dataset =
   let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
   let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
-  let skill_description_errors = skill_description_error_messages (take_definitions dataset) in
+  let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
@@ -1476,7 +1507,7 @@ let validate_entity_definitions dataset =
        @ weapon_class_errors
        @ weapon_pair_errors
        @ basic_attack_swing_errors
-       @ skill_description_errors
+       @ text_length_errors
        @ generator_errors
        @ channel_errors
        @ run_ending_errors

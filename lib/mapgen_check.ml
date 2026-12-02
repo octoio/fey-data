@@ -203,6 +203,8 @@ let slot_order : anchor_slot -> int = function
   | `GatePack -> 14
   | `ChestGuard -> 15
   | `CallSpawn -> 16
+  | `EntranceLamp -> 17
+  | `Brazier -> 18
 ;;
 
 type slot_demand =
@@ -231,6 +233,8 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
     | `Objective { condition; is_optional; _ } ->
       let opt = optional || is_optional in
       (match condition with
+       | `LitAtLeast { anchors; _ } ->
+         List.iter (fun (a : Data.Common_t.entity_reference) -> note a.id opt) anchors
        | `Channel { anchors; spawns; _ } ->
          List.iter (fun (a : Data.Common_t.entity_reference) -> note a.id opt) anchors;
          List.iter (fun (s : Data.Spawn_t.spawn) -> note s.anchor.id opt) spawns
@@ -287,6 +291,8 @@ let role_of_slot : anchor_slot -> room_role option = function
   | `WaterSpawn
   | `Cocoon
   | `Marker
+  | `EntranceLamp
+  | `Brazier
   | `Healing
   | `Lever
   | `GatePack

@@ -735,7 +735,7 @@ let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition
 
 (* Minimal valid animation *)
 let minimal_animation =
-  { Data.Animation_t.metadata = minimal_metadata; duration = 0.0; sources = [] }
+  { Data.Animation_t.metadata = minimal_metadata; duration = 0.0 }
 ;;
 
 let minimal_animation_entity_definition : Data.Entity_t.entity_definition_internal =
