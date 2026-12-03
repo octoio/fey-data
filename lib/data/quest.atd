@@ -303,15 +303,10 @@ type quest_action_internal =
 type quest_node_type =
   [ Sequence
   | Parallel
-  | Timer
   | Objective
   | Action
   | Protect
   | Wait
-  ]
-
-type quest_timer_timeout_type =
-  [ Fail
   ]
 
 (* Sequence and Parallel compose quest nodes. *)
@@ -327,15 +322,6 @@ type quest_parallel_node = {
   id: int;
   name: string;
   children: quest_node_internal list <ocaml valid="Validation.list_min_length 1">;
-}
-
-type quest_timer_node = {
-  node_type <json name="type">: quest_node_type;
-  id: int;
-  name: string;
-  duration: float <ocaml valid="Validation.float_min 0.1">;
-  child: quest_node_internal;
-  on_timeout: quest_timer_timeout_type;
 }
 
 type quest_objective_node = {
@@ -381,7 +367,6 @@ type quest_wait_node = {
 type quest_node_internal =
   [ Sequence of quest_sequence_node
   | Parallel of quest_parallel_node
-  | Timer of quest_timer_node
   | Objective of quest_objective_node
   | Action of quest_action_node
   | Protect of quest_protect_node
