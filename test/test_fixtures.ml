@@ -891,7 +891,6 @@ let minimal_quest_objective_node =
 let minimal_quest =
   { Data.Quest_t.metadata = minimal_metadata;
     origin = `QuestBoard;
-    assignee = `Team;
     difficulty = minimal_quest_difficulty_reference;
     stage = minimal_stage_reference;
     root = `Objective minimal_quest_objective_node;

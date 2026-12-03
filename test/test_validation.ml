@@ -534,7 +534,6 @@ module QuestNodeIdValidationTests = struct
   let quest_with_root root =
     { Data.Quest_t.metadata = { Data.Common_t.title = "t"; description = "d" };
       origin = `QuestBoard;
-      assignee = `Team;
       difficulty = make_entity_reference ~entity_type:`QuestDifficulty ();
       stage = make_entity_reference ~entity_type:`Stage ();
       root;

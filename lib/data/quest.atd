@@ -62,10 +62,6 @@ type quest_origin =
   | Stage
   ]
 
-type quest_assignee =
-  [ Team
-  ]
-
 (* Conditions: single event-driven checks tracked by the server. The node tree combines them. *)
 
 type quest_condition_type =
@@ -376,7 +372,6 @@ type quest_node_internal =
 type quest = {
   metadata: metadata;
   origin: quest_origin;
-  assignee: quest_assignee;
   difficulty: entity_reference <ocaml valid="Validation.entity_reference_of_type `QuestDifficulty">;
   stage: entity_reference <ocaml valid="Validation.entity_reference_of_type `Stage">;
   root: quest_node_internal;
