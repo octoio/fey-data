@@ -1349,7 +1349,7 @@ let test_tier_companion_validation_messages_name_the_quest () =
     let quest = quest_definition_with_root root in
     let dataset = TestFixtures.create_dataset_with_definitions
       [ ("data/json/character.json", hostile);
-        ("data/json/difficulty.json", minimal_quest_difficulty_entity_definition);
+        ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
         ("data/json/quest.json", quest) ] in
     Validate.validate_entity_definitions dataset |> fun d ->
       List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors
@@ -1371,7 +1371,7 @@ let test_tier_companion_validation_messages_name_the_quest () =
   let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
   let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
   let friendly_data = TestFixtures.create_dataset_with_definitions
-    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", minimal_quest_difficulty_entity_definition); ("data/json/quest.json", quest) ] in
+    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
   let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
     List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
   check bool "nonhostile character identifies quest" true

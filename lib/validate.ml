@@ -350,7 +350,7 @@ let tier_companion_error_messages definitions =
             |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) ->
               let errors = ref [] in
               let add message = errors := message :: !errors in
-              if not (exists companion.tier (function `QuestDifficulty _ -> true | _ -> false)) then
+              if not (exists companion.tier (function `QuestDifficulty { entity = { tier = Some _; _ }; _ } -> true | _ -> false)) then
                 add (Printf.sprintf "Quest %s tier companion references missing tier %s" quest (Data.Common_j.string_of_entity_reference companion.tier));
               if not (exists companion.character (function `Character _ -> true | _ -> false)) then
                 add (Printf.sprintf "Quest %s tier companion references missing character %s" quest (Data.Common_j.string_of_entity_reference companion.character));
