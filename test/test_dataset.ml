@@ -105,6 +105,17 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
   check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
 ;;
 
+let test_unreached_reference_cycle () =
+  let reference key =
+    Data.Common_t.
+      { owner = "ownr"; entity_type = `Skill; key; version = 1; id = "ownr:Skill:" ^ key ^ ":1" }
+  in
+  let first = reference "First" and second = reference "Second" in
+  let unreached = Dataset.unreached_from_graph [] [ first, [ second ]; second, [ first ] ] in
+  check (list string) "a closed two-entity cycle stays unreachable"
+    [ first.id; second.id ] (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) unreached)
+;;
+
 (* Test Entity Reference Extraction *)
 let test_entity_reference_of_entity_definition () =
   let weapon_entity_ref =
@@ -2627,6 +2638,7 @@ let dataset_tests =
     test_case "Error accumulation" `Quick test_error_accumulation;
     test_case "Definition accumulation" `Quick test_definition_accumulation
     ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
+    ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
   ]
 ;;
 

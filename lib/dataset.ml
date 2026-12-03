@@ -375,34 +375,41 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ]
 ;;
 
-let unreached_entities dataset : Data.Common_t.entity_reference list =
-  let definitions = take_definitions dataset in
-  let refs = List.map entity_reference_of_entity_definition definitions in
-  let by_id = List.combine refs definitions in
-  let edges =
-    List.map
-      (fun ((source : Data.Common_t.entity_reference), definition) ->
-         source.id,
-         extract_entity_reference_from_entity_definition definition
-         |> List.map (fun (reference : Data.Common_t.entity_reference) -> reference.id))
-      by_id
-  in
+let unreached_from_graph roots edges : Data.Common_t.entity_reference list =
+  let refs = List.map fst edges in
   let roots =
     List.filter (fun (reference : Data.Common_t.entity_reference) ->
-      List.mem reference.entity_type reachability_root_types) refs
+      List.mem reference.entity_type roots) refs
     |> List.map (fun (reference : Data.Common_t.entity_reference) -> reference.id)
   in
   let rec walk seen = function
     | [] -> seen
     | id :: pending when List.mem id seen -> walk seen pending
     | id :: pending ->
-      let targets = Option.value (List.assoc_opt id edges) ~default:[] in
+      let targets =
+        Option.value
+          (List.find_map
+             (fun ((reference : Data.Common_t.entity_reference), targets) ->
+                if reference.id = id then Some (List.map (fun r -> r.Data.Common_t.id) targets) else None)
+             edges)
+          ~default:[]
+      in
       walk (id :: seen) (targets @ pending)
   in
   let reached = walk [] roots in
   List.filter
     (fun (reference : Data.Common_t.entity_reference) -> not (List.mem reference.id reached))
     refs
+;;
+
+let unreached_entities dataset : Data.Common_t.entity_reference list =
+  let edges =
+    take_definitions dataset
+    |> List.map (fun definition ->
+      let source = entity_reference_of_entity_definition definition in
+      source, extract_entity_reference_from_entity_definition definition)
+  in
+  unreached_from_graph reachability_root_types edges
 ;;
 
 let contains_error dataset =
