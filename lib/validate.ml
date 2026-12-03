@@ -320,7 +320,7 @@ let aggro_spawn_error_messages definitions =
                    quest
                    (Data.Common_j.string_of_entity_reference spawn.character))
             else None)
-          (tier_quest_spawns entity.root)
+          (quest_spawns entity.root)
       | _ -> [])
     definitions
 ;;
