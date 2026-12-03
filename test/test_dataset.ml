@@ -91,18 +91,56 @@ let test_dataset_field_accessors () =
 ;;
 
 let test_unreached_entities_uses_declared_roots_and_extracted_references () =
+  let low_quality_skill =
+    match minimal_skill_entity_definition with
+    | `Skill d -> `Skill { d with entity = { d.entity with quality = `None } }
+    | _ -> assert false
+  in
   let dataset =
     TestFixtures.create_dataset_with_definitions
       [ "data/json/quest.json", minimal_quest_entity_definition;
         "data/json/stage.json", minimal_stage_entity_definition;
         "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
-        "data/json/skill.json", minimal_skill_entity_definition ]
+        "data/json/skill.json", low_quality_skill;
+        "data/json/cursor.json", minimal_cursor_entity_definition;
+        "data/json/sound.json", minimal_sound_entity_definition ]
   in
   let unreached = Dataset.unreached_entities dataset in
   check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
   check bool "quest references reach stage" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Stage) unreached);
   check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
+  check bool "enumerated cursor type is a root" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Cursor) unreached);
+  check bool "enumerated sound type is a root" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Sound) unreached);
   check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
+;;
+
+let test_quality_skill_is_a_property_root () =
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/skill.json", minimal_skill_entity_definition ]
+  in
+  check bool "a non-None quality skill belongs to the learnable pool" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) (Dataset.unreached_entities dataset))
+;;
+
+let test_starting_character_is_a_key_root () =
+  let adventurer =
+    match minimal_character_entity_definition with
+    | `Character d -> `Character { d with key = "Adventurer"; id = "ownr:Character:Adventurer:1" }
+    | _ -> assert false
+  in
+  let oathbreaker =
+    match minimal_status_entity_definition with
+    | `Status d -> `Status { d with key = "Oathbreaker"; id = "ownr:Status:Oathbreaker:1" }
+    | _ -> assert false
+  in
+  let dataset = TestFixtures.create_dataset_with_definitions
+      [ "data/json/character.json", adventurer; "data/json/status.json", oathbreaker ] in
+  let unreached = Dataset.unreached_entities dataset in
+  check bool "the code named starting character is a root" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Character) unreached);
+  check bool "the code named status is a root" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Status) unreached)
 ;;
 
 let test_unreached_reference_cycle () =
@@ -2638,6 +2676,8 @@ let dataset_tests =
     test_case "Error accumulation" `Quick test_error_accumulation;
     test_case "Definition accumulation" `Quick test_definition_accumulation
     ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
+    ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
+    ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
   ]
 ;;

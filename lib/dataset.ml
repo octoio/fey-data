@@ -361,7 +361,7 @@ let extract_entity_reference dataset : Data.Common_t.entity_reference list =
 ;;
 
 (* Entity types read directly at run time, rather than reached through another entity.
-   See the adjacent comments for the reader of each root type. *)
+   Stage is reached by quest.stage and RoomPrefab by a stage generator's prefab refs. *)
 let reachability_root_types : Data.Common_t.entity_type list =
   [ `Quest (* quest catalog: fey-rs/crates/fey_core/src/quest/catalog.rs:178 *)
   ; `Achievement (* player progression: fey-rs/crates/fey_core/src/quest/catalog.rs:198 *)
@@ -371,16 +371,53 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ; `Stat (* stat rules: fey-rs/crates/fey_core/src/data.rs:760 *)
   ; `Quality (* item quality validation: fey-rs/crates/fey_core/src/data.rs:949 *)
   ; `Balance (* global rules: fey-rs/crates/fey_core/src/data.rs:741 *)
+  ; `Cursor (* the cursor table draws each cursor: fey-rs/crates/fey_client/src/cursor.rs:60 *)
+  ; `Sound (* the client builds a voice book from every sound: fey-rs/crates/fey_client/src/audio/book.rs:64 *)
   ]
 ;;
 
-let unreached_from_graph roots edges : Data.Common_t.entity_reference list =
+(* Literal keys used by non-test runtime code, with their reader. *)
+let reachability_root_keys : (Data.Common_t.entity_type * string) list =
+  [ `Character, "Adventurer" (* default player: fey-rs/crates/fey_server/src/net.rs:72 *)
+  ; `Character, "WildBoar" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:22 *)
+  ; `Character, "GreenSlime" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:24 *)
+  ; `Character, "RedSlime" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:25 *)
+  ; `Stage, "TheVillage" (* default botrun stage: fey-rs/crates/fey_core/src/botrun.rs:37 *)
+  ; `Weapon, "OldBranch" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:16 *)
+  ; `Weapon, "RustySword" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:17 *)
+  ; `Weapon, "RustyGreatSword" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:18 *)
+  ; `Status, "Oathbreaker" (* oath failure: fey-rs/crates/fey_core/src/personal.rs:38 *)
+  ; `Status, "SoulShuffle" (* edge effect: fey-rs/crates/fey_client/src/render_edge.rs:33 *)
+  ; `Skill, "SiphonBeam" (* save migration target: fey-rs/crates/fey_core/src/sim/persist.rs:27 *)
+  ; `Sound, "VocalRat" (* drain cue: fey-rs/crates/fey_client/src/audio/sfx.rs:653 *)
+  ; `Sound, "DrainRumble" (* drain cue: fey-rs/crates/fey_client/src/audio/sfx.rs:654 *)
+  ; `Status, "Bleed" (* host dev scenario: fey-rs/crates/fey_server/src/host.rs:485 *)
+  ; `SkillBook, "SkillBook" (* level-up reward: fey-rs/crates/fey_core/src/sim/items.rs:27 *)
+  ; `DropTable, "Monster" (* monster loot: fey-rs/crates/fey_core/src/sim/items.rs:32 *)
+  ]
+;;
+
+let reachability_property_root_types : Data.Common_t.entity_type list =
+  [ `Skill (* learned pool filters by quality: fey-rs/crates/fey_core/src/data.rs:1457 *) ]
+;;
+
+(* A learned skill can be rolled from a skill book by quality without an entity naming it. *)
+let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
+  match definition with
+  | `Skill { entity; entity_type; _ } ->
+    List.mem entity_type reachability_property_root_types && entity.quality <> `None
+  | _ -> false
+;;
+
+let is_reachability_root definition =
+  let reference = entity_reference_of_entity_definition definition in
+  List.mem reference.entity_type reachability_root_types
+  || List.mem (reference.entity_type, reference.key) reachability_root_keys
+  || reachability_property_root definition
+;;
+
+let unreached_from_graph root_ids edges : Data.Common_t.entity_reference list =
   let refs = List.map fst edges in
-  let roots =
-    List.filter (fun (reference : Data.Common_t.entity_reference) ->
-      List.mem reference.entity_type roots) refs
-    |> List.map (fun (reference : Data.Common_t.entity_reference) -> reference.id)
-  in
   let rec walk seen = function
     | [] -> seen
     | id :: pending when List.mem id seen -> walk seen pending
@@ -395,20 +432,25 @@ let unreached_from_graph roots edges : Data.Common_t.entity_reference list =
       in
       walk (id :: seen) (targets @ pending)
   in
-  let reached = walk [] roots in
+  let reached = walk [] root_ids in
   List.filter
     (fun (reference : Data.Common_t.entity_reference) -> not (List.mem reference.id reached))
     refs
 ;;
 
 let unreached_entities dataset : Data.Common_t.entity_reference list =
+  let definitions = take_definitions dataset in
   let edges =
-    take_definitions dataset
-    |> List.map (fun definition ->
+    List.map (fun definition ->
       let source = entity_reference_of_entity_definition definition in
       source, extract_entity_reference_from_entity_definition definition)
+      definitions
   in
-  unreached_from_graph reachability_root_types edges
+  let roots =
+    List.filter is_reachability_root definitions
+    |> List.map entity_reference_of_entity_definition
+  in
+  unreached_from_graph (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) roots) edges
 ;;
 
 let contains_error dataset =
