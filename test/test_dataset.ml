@@ -1896,6 +1896,7 @@ let chest_definition ~min_quality guard : Data.Entity_t.entity_definition_intern
       entity =
         `Chest
           { Data.Anchor_t.anchor_type = `Chest;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding = None;

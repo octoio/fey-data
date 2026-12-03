@@ -7,6 +7,10 @@ type rarity_weights <ocaml from="Drop"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 
+(* [body], on every anchor that draws a standing model (a zone's [models] too): the radius of the solid foot of
+   the model where the anchor stands, from the model's footprint in its pack. Nobody walks through it; sight and
+   skills pass over it. It stays while the model stands (a looted chest, an opened cocoon). Absent = not solid. The
+   anchors walked into by design (a portal, a spawn point, a zone with no model) draw no model and have no body *)
 type anchor_type =
   [ Zone
   | SpawnPoint
@@ -31,6 +35,7 @@ type anchor_zone = {
   transform: transform;
   ?binding: anchor_binding option;
   ?models: string list option <ocaml valid="Validation.validate_model_keys_if_some">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   detection: zone_detection_type;
   radius: float <ocaml valid="Validation.float_min 0.1">;
   color: color;
@@ -63,12 +68,11 @@ type anchor_quest_board = {
   metadata: metadata;
   transform: transform;
   model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
 }
 
 (* A post the party lights with the interact key (a short channel); lit, it stays lit for the run and shines on
-   everybody. [model] is the key of the pack prop that stands there (one field: the model is a pick of the owner).
-   [body] is the radius of the post's solid foot: nobody walks through it, sight and skills pass over it. Absent = the
-   post is not solid *)
+   everybody. [model] is the key of the pack prop that stands there (one field: the model is a pick of the owner) *)
 type anchor_lamp_post = {
   anchor_type <json name="type">: anchor_type;
   metadata: metadata;
@@ -87,6 +91,7 @@ type anchor_healing_shrine = {
   transform: transform;
   ?binding: anchor_binding option;
   model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   price: int <ocaml valid="Validation.int_min 1">;
 }
 
@@ -98,6 +103,7 @@ type anchor_lever = {
   transform: transform;
   ?binding: anchor_binding option;
   model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
 }
 
 (* The gold of one item, by its rarity (an item of quality None counts as Common). Fixed: it never grows with the level
@@ -141,6 +147,7 @@ type anchor_merchant = {
   metadata: metadata;
   transform: transform;
   model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   outfit: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Equipment">;
   prices: rarity_prices;
   sell_fraction: float <ocaml valid="Validation.float_between 0. 1.">;
@@ -160,6 +167,7 @@ type anchor_chest = {
   transform: transform;
   ?binding: anchor_binding option;
   model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   min_quality: quality_type <ocaml valid="Validation.quality_uncommon_to_epic">;
   guard: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
 }

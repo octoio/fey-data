@@ -534,6 +534,7 @@ let shrine_definition key binding : Data.Entity_t.entity_definition_internal =
       entity =
         `HealingShrine
           { Data.Anchor_t.anchor_type = `HealingShrine;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
@@ -553,6 +554,7 @@ let lever_definition key binding : Data.Entity_t.entity_definition_internal =
       entity =
         `Lever
           { Data.Anchor_t.anchor_type = `Lever;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
@@ -571,6 +573,7 @@ let chest_definition key guard binding : Data.Entity_t.entity_definition_interna
       entity =
         `Chest
           { Data.Anchor_t.anchor_type = `Chest;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
