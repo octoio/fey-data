@@ -22,6 +22,7 @@ type model_variant =
 
 type model_anchor = {
     position: model_anchor_position;
+    local_transform: transform;
     variant: model_variant;
 }
 

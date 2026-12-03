@@ -1392,11 +1392,22 @@ let weapon_class_definition key categories =
 ;;
 
 let test_a_category_is_in_one_weapon_class () =
-  let count defs = List.length (weapon_class_errors defs) in
+  let errors defs = weapon_class_errors defs in
+  let count defs = List.length (errors defs) in
   check int "disjoint classes" 0
     (count [ weapon_class_definition "Swords" [ `OneHandSword; `OneHandAxe ]; weapon_class_definition "Bows" [ `Bow ] ]);
   check int "a shared category" 1
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])
+    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ]);
+  let message =
+    match (List.hd (errors [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])).error with
+    | Some error -> Atdgen_runtime.Util.Validation.string_of_error error
+    | None -> Alcotest.fail "the repeated category needs an error message"
+  in
+  List.iter
+    (fun name ->
+      check bool ("message names " ^ name) true
+        (Base.String.is_substring message ~substring:name))
+    [ "Dagger"; "Swords"; "Knives" ]
 ;;
 
 let pair_models : Data.Weapon_class_t.weapon_class_model list =

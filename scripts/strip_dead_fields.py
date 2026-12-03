@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Remove audited, unread JSON keys without reserializing the surrounding files."""
+"""Remove audited, unread JSON keys without reserializing the surrounding files.
+
+Keep this temporary cleanup in place until the integration batch merges; its data
+branches are safe to rerun. Fields with known readers stay in KEPT_FIELDS below.
+"""
 
 import argparse
 import re
@@ -7,9 +11,14 @@ from pathlib import Path
 
 
 # Keep this table in sync with the matching schema, editor and documentation removals.
+# These names are deliberately excluded from cleanup because they have live readers.
+KEPT_FIELDS = {
+    "local_transform": "fey-assets/pipeline/hero/extract_weapons.py (sheathed weapon placement)",
+    "model_anchor_set": "fey-data/lib/dataset.ml (model reference indexing)",
+}
 GROUPS = {
     "animation": ("animation_set", "original_duration", "requires_sheath_weapon"),
-    "model": ("local_transform", "shadow_casting_mode", "pivot_offset", "socket", "colors"),
+    "model": ("shadow_casting_mode", "pivot_offset", "socket", "colors"),
     "quest": ("assignee",),
     "presentation": (
         "text_color",
