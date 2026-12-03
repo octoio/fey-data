@@ -476,6 +476,7 @@ let test_a_spawn_cannot_assault_and_target_the_adventurers () =
       character = make_entity_reference ~entity_type:`Character ();
       anchor = make_entity_reference ~entity_type:`Anchor ();
       target_adventurer_on_spawn = adventurer;
+      tier_adds = None;
       assault
     }
   in

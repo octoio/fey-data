@@ -1294,6 +1294,47 @@ let sequence_node id children =
   `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
 ;;
 
+let test_every_tiered_quest_flags_a_spawn () =
+  let hostile =
+    match minimal_character_entity_definition with
+    | `Character definition ->
+      `Character
+        { definition with
+          entity = { definition.entity with Data.Character_t.faction = Some `Wilds }
+        }
+    | _ -> assert false
+  in
+  let spawn_node tier_adds =
+    `Action
+      { Data.Quest_t.node_type = `Action;
+        id = 1;
+        name = "spawn";
+        action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn = { minimal_spawn with tier_adds } }
+      }
+  in
+  let dataset tier_adds =
+    TestFixtures.create_dataset_with_definitions
+      [ ("data/json/character.json", hostile);
+        ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
+        ("data/json/quest.json", quest_definition_with_root (spawn_node tier_adds))
+      ]
+  in
+  let errors tier_adds = (Validate.validate_entity_definitions (dataset tier_adds)).errors in
+  let message = "has hostile spawns and is played on tiers" in
+  check bool "unflagged hostile spawn is rejected" true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         Option.fold ~none:false ~some:(fun e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:message) error)
+       (errors None));
+  check bool "flagged hostile spawn is accepted" false
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         Option.fold ~none:false ~some:(fun e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:message) error)
+       (errors (Some true)))
+;;
+
 let interact_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
   List.filter
@@ -2431,6 +2472,7 @@ let dataset_tests =
       `Quick
       test_drop_item_entries_need_item_chances;
     test_case "Quest tiers" `Quick test_quest_tiers;
+    test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
     test_case

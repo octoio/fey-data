@@ -173,7 +173,47 @@ let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
     List.concat_map quest_spawns children
   | `Protect { child; _ } -> quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
   | `Action _ | `Objective _ | `Wait _ -> []
+;;
+
+let tiered_quest_spawn_error_messages definitions =
+  let has_tier reference =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `QuestDifficulty { entity = { tier = Some _; _ }; _ } ->
+          Dataset.entity_reference_of_entity_definition definition = reference
+        | _ -> false)
+      definitions
+  in
+  let hostile reference =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          (match entity.Data.Character_t.faction with
+           | Some (`Wilds | `Slimes | `Crypt) ->
+             Dataset.entity_reference_of_entity_definition definition = reference
+           | _ -> false)
+        | _ -> false)
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } when has_tier entity.difficulty ->
+        let hostile_spawns = List.filter (fun (s : Data.Spawn_t.spawn) -> hostile s.character) (quest_spawns entity.root) in
+        if hostile_spawns <> [] && not (List.exists (fun (s : Data.Spawn_t.spawn) -> s.tier_adds = Some true) hostile_spawns)
+        then
+          Some
+            (Printf.sprintf
+               "Quest %s has hostile spawns and is played on tiers, but no spawn is flagged for tier adds"
+               (Data.Common_j.string_of_entity_reference
+                  (Dataset.entity_reference_of_entity_definition definition)))
+        else None
+      | _ -> None)
+    definitions
 ;;
 
 let rec quest_rehomes (node : Data.Quest_t.quest_node_internal) =
@@ -818,7 +858,7 @@ let tier_error_messages definitions =
         | _ -> [])
       definitions
   in
-  duplicate_errors @ base_errors @ custom_errors @ gate_errors
+  duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one

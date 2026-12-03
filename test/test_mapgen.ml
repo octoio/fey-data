@@ -229,6 +229,7 @@ let spawn_node id anchor : Data.Quest_t.quest_node_internal =
                 character;
                 anchor;
                 target_adventurer_on_spawn = false;
+                tier_adds = None;
                 assault = None
               }
           }
@@ -409,6 +410,7 @@ let gates_of_crypt : G.gate_rules =
                 character;
                 anchor = anchor_ref "GatePack";
                 target_adventurer_on_spawn = false;
+                tier_adds = None;
                 assault = None
               }
             ]
@@ -755,7 +757,7 @@ let test_a_gated_stage_needs_its_levers_and_its_gate_pack () =
     true
     (mentions ~substring:"must be bound with every" (errors (stage [ single; pack ])));
   let elsewhere = anchor_definition "Pack" (Some (binding `PackSpawn 0)) in
-  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; assault = None } ] } } } in
+  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; tier_adds = None; assault = None } ] } } } in
   check
     bool
     "the wake spawn must stand on the gate pack"

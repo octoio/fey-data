@@ -10,5 +10,7 @@ type spawn = {
   character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
   target_adventurer_on_spawn: bool;
+  (* Tier adds join this spawn and spend the quest's carry; absent: no tier adds. *)
+  ?tier_adds: bool option;
   ?assault: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
 } <ocaml valid="Validation.validate_spawn">
