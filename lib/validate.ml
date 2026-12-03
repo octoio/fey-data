@@ -1046,9 +1046,10 @@ let basic_attack_swing_error_messages definitions =
 ;;
 
 (* A skill that is not a basic attack costs mana, for monsters as for players (#478). A character's skill list holds no
-   free skill but its auto attack, and a skill a book can teach (a quality above None) is free only when it is a
-   weapon's basic attack. A skill cast only by a trigger (a follow-up cut) is on no character's list and no book teaches
-   it, so the rule does not reach it. *)
+   free skill but its auto attack, a skill a book can teach (a quality above None) is free only when it is a weapon's
+   basic attack, and the skill a skill's trigger casts is free only when that owner skill is a basic attack (a weapon's
+   or a character's auto attack): a basic attack's follow-up (FollowUpCut, cast by the swords' Slash and Great Sweep)
+   is free, a free skill behind a paid skill's trigger is refused. No item or status trigger casts a skill today. *)
 let free_skill_error_messages definitions =
   let skills =
     List.filter_map
@@ -1103,7 +1104,39 @@ let free_skill_error_messages definitions =
         else None)
       skills
   in
-  character_errors @ learnable_errors
+  let basic_attacks =
+    weapon_attacks
+    @ List.filter_map
+        (fun (definition : Data.Entity_t.entity_definition_internal) ->
+          match definition with
+          | `Character { entity = { auto_attack = Some attack; _ }; _ } -> Some attack.id
+          | _ -> None)
+        definitions
+  in
+  let trigger_errors =
+    List.concat_map
+      (fun (id, (key, (skill : Data.Skill_t.skill))) ->
+        if List.mem id basic_attacks
+        then []
+        else
+          List.concat_map
+            (fun (trigger : Data.Trigger_t.trigger) ->
+              List.filter_map
+                (fun (effect : Data.Trigger_t.trigger_effect) ->
+                  match effect.skill with
+                  | Some cast when free cast.id ->
+                    Some
+                      (Printf.sprintf
+                         "Skill %s: its trigger %s casts %s, which costs no mana; only a basic attack's trigger may cast a free skill"
+                         key
+                         trigger.key
+                         cast.key)
+                  | _ -> None)
+                trigger.effects)
+            (Option.value skill.triggers ~default:[]))
+      skills
+  in
+  character_errors @ learnable_errors @ trigger_errors
 ;;
 
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the

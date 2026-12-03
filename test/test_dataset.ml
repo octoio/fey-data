@@ -691,6 +691,45 @@ let test_a_paid_skill_and_the_basic_attacks_pass () =
     (List.length (free_skill_errors ~listed:false ~mana:0 ()))
 ;;
 
+(* A skill O whose trigger casts the free skill F; O costs [owner_mana] and is the basic attack of a weapon when
+   [basic]. *)
+let trigger_cast_errors ~basic ~owner_mana =
+  let reference key = { minimal_entity_reference with entity_type = `Skill; key; id = "ownr:Skill:" ^ key ^ ":1" } in
+  let skill key entity : Data.Entity_t.entity_definition_internal =
+    `Skill
+      { Data.Entity_t.owner = "ownr"; entity_type = `Skill; key; version = 1; id = "ownr:Skill:" ^ key ^ ":1";
+        entity }
+  in
+  let trigger : Data.Trigger_t.trigger =
+    { key = "Cut"; on = `Hit; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+      min_stacks = None; max_chain = None; terminal = None;
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
+  in
+  let owner =
+    skill "O"
+      { minimal_skill with quality = `None; cost = { Data.Skill_t.mana = owner_mana }; triggers = Some [ trigger ] }
+  in
+  let follow_up = skill "F" { minimal_skill with quality = `None; cost = { Data.Skill_t.mana = 0 } } in
+  let weapons =
+    if basic
+    then
+      [ `Weapon
+          ({ owner = "ownr"; entity_type = `Weapon; key = "Blade"; version = 1; id = "ownr:Weapon:Blade:1";
+             entity = { minimal_weapon with basic_attack = Some (reference "O") } }
+            : Data.Entity_t.weapon_entity_definition) ]
+    else []
+  in
+  Validate.free_skill_error_messages ([ owner; follow_up ] @ weapons)
+;;
+
+let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
+  check (list string) "a paid skill's trigger casts a free skill, named"
+    [ "Skill O: its trigger Cut casts F, which costs no mana; only a basic attack's trigger may cast a free skill" ]
+    (trigger_cast_errors ~basic:false ~owner_mana:3);
+  check int "a basic attack's trigger casts a free follow-up" 0
+    (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -2551,6 +2590,10 @@ let dataset_tests =
       "A paid skill and the basic attacks pass"
       `Quick
       test_a_paid_skill_and_the_basic_attacks_pass;
+    test_case
+      "A free skill behind a paid skill's trigger is refused"
+      `Quick
+      test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
     test_case
       "Only a hostile spawn may be set on the party"
       `Quick
