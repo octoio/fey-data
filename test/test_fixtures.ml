@@ -988,6 +988,7 @@ let minimal_transform =
 
 let minimal_anchor_zone =
   { Data.Anchor_t.anchor_type = `Zone;
+    body = None;
     metadata = minimal_metadata;
     transform = minimal_transform;
     binding = None;
@@ -1007,6 +1008,7 @@ let minimal_anchor_merchant outfit : Data.Anchor_t.anchor_merchant =
     { common = 1; uncommon = 0; rare = 0; epic = 0; legendary = 0 }
   in
   { anchor_type = `Merchant;
+    body = None;
     metadata = minimal_metadata;
     transform = minimal_transform;
     model = "Cart";

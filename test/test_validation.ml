@@ -1515,6 +1515,7 @@ let merchant_outfit_tests = [ "outfit is equipment", `Quick, MerchantOutfitTests
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
     { anchor_type = `Chest;
+      body = None;
       metadata = Test_fixtures.minimal_metadata;
       transform = Test_fixtures.minimal_transform;
       binding = None;
