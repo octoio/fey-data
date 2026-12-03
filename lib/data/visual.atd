@@ -9,8 +9,8 @@ type entity_reference <ocaml from="Common"> = abstract
 type visual_layer = {
   (* the layer id, e.g. "chest.strappedleathertunic" or "body_green"; lower case letters, digits, '_' and '.' *)
   layer: string <ocaml valid="Validation.validate_layer_id">;
-  (* the body socket it follows. Absent: equipment follows the socket of its category (Head -> HeadAnchor, Back ->
-     BackAnchor, Chest -> ChestAnchor, ...), a weapon the socket of its hand; a monster body has none *)
+  (* the body socket it follows. Absent: equipment follows the socket of its category, a weapon the socket of its
+     hand; a monster body has none *)
   ?socket: model_anchor_position option;
   (* order among the layers of a character *)
   sort: int;

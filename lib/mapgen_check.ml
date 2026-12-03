@@ -29,7 +29,7 @@ let min_spacing (r : room_requirement) = Option.value r.min_spacing ~default:0
 let placement (r : room_requirement) =
   Option.value
     r.placement
-    ~default:{ farthest = None; min_depth = None; max_depth = None; chokepoint = None }
+    ~default:{ farthest = None; min_depth = None; chokepoint = None }
 ;;
 
 let farthest r = Option.value (placement r).farthest ~default:false
@@ -65,9 +65,6 @@ let spec_problems
     (fun (r : room_requirement) ->
       let n = role_name r.role in
       if r.min > r.max then pushf "%s: min %d > max %d" n r.min r.max;
-      (match (placement r).max_depth with
-       | Some m when m < min_depth r -> pushf "%s: max depth below min depth" n
-       | _ -> ());
       if farthest r
       then (
         if r.max <> 1 || r.min > 1
@@ -134,7 +131,6 @@ let spec_problems
        most %d"
       main_hard
       inner;
-  let pinned_at = ref 0 in
   List.iter
     (fun (pin : pinned_prefab) ->
       (match prefab_kind pin.prefab with
@@ -157,15 +153,8 @@ let spec_problems
         pushf
           "pinned prefab %s needs a %s room but no requirement makes one"
           pin.prefab.key
-          (role_name pin.role);
-      if Option.is_some pin.at then incr pinned_at)
+          (role_name pin.role))
     (Option.value spec.pinned ~default:[]);
-  if !pinned_at > 1 then push "only one pinned prefab may have a fixed position";
-  (* data-only: the contract of the fields the Rust struct cannot get wrong *)
-  if spec.seed_policy = `Fixed && Option.is_none spec.fixed_seed
-  then push "seed policy Fixed needs fixed_seed";
-  if spec.seed_policy = `PerRun && Option.is_some spec.fixed_seed
-  then push "fixed_seed is only used by seed policy Fixed";
   (match spec.par with
    | Some { boss_path = { min; max } } when min < 0. || min > max ->
      pushf "par boss_path [%g, %g]: needs 0 <= min <= max" min max
@@ -369,7 +358,6 @@ let apply_demands (spec : generator_spec) (demands : slot_demand list) : generat
                   Some
                     { farthest = Some true;
                       min_depth = None;
-                      max_depth = None;
                       chokepoint = None
                     };
                 path = Some `MainPath

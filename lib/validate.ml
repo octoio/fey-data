@@ -417,12 +417,11 @@ let anchor_binding_of (entity : Data.Anchor_t.anchor_internal) =
   | `Zone a -> a.binding
   | `SpawnPoint a -> a.binding
   | `Portal a -> a.binding
-  | `QuestBoard a -> a.binding
   | `LampPost a -> a.binding
   | `HealingShrine a -> a.binding
   | `Lever a -> a.binding
-  | `Merchant a -> a.binding
   | `Chest a -> a.binding
+  | `QuestBoard _ | `Merchant _ -> None
 ;;
 
 (* A chest's guard is a SpawnPoint anchor of the chest's own stage; on a generated stage the chest is bound to the Chest
