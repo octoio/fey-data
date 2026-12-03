@@ -1173,6 +1173,33 @@ let player_sheet_error_messages definitions =
     definitions
 ;;
 
+(* What never attacks names no auto attack, everything else names one: a structure (the barn doors) and an animal
+   (skittish) have none, a monster or a hero without one is a data error (fey-rs #444) *)
+let auto_attack_error_messages definitions =
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity; _ } ->
+        let never_attacks =
+          entity.Data.Character_t.structure = Some true || Option.is_some entity.skittish
+        in
+        (match never_attacks, entity.auto_attack with
+         | true, Some attack ->
+           Some
+             (Printf.sprintf
+                "Character %s: a structure or an animal never attacks, so it names no auto attack (it names %s)"
+                key
+                attack.key)
+         | false, None ->
+           Some
+             (Printf.sprintf
+                "Character %s: names no auto attack; only a structure or an animal (skittish) goes without one"
+                key)
+         | true, None | false, Some _ -> None)
+      | _ -> None)
+    definitions
+;;
+
 (* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
    feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
    with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
@@ -1486,6 +1513,7 @@ let validate_entity_definitions dataset =
   let status_errors = Status_check.error_messages (take_definitions dataset) in
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let player_sheet_errors = player_sheet_error_messages (take_definitions dataset) in
+  let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1515,7 +1543,8 @@ let validate_entity_definitions dataset =
        @ animal_area_errors
        @ status_errors
        @ conversion_errors
-       @ player_sheet_errors)
+       @ player_sheet_errors
+       @ auto_attack_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

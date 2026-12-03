@@ -614,6 +614,33 @@ let test_a_rehome_needs_an_animal_and_an_area () =
   check int "an anchor without a radius" 1 (List.length (rehome_errors ~skittish:true ~radius:None))
 ;;
 
+let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
+  Validate.auto_attack_error_messages
+    [ `Character
+        { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+          id = "ownr:Character:C:1";
+          entity =
+            { minimal_character with
+              Data.Character_t.faction = Some `Folk;
+              structure;
+              auto_attack = (if auto_attack then Some minimal_entity_reference else None);
+              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } } ]
+;;
+
+let test_only_what_never_attacks_goes_without_an_auto_attack () =
+  check int "a monster with one" 0 (List.length (auto_attack_errors ~auto_attack:true ()));
+  check int "a monster without one" 1 (List.length (auto_attack_errors ~auto_attack:false ()));
+  check int "a structure without one" 0
+    (List.length (auto_attack_errors ~structure:(Some true) ~auto_attack:false ()));
+  check int "a structure with one" 1
+    (List.length (auto_attack_errors ~structure:(Some true) ~auto_attack:true ()));
+  check int "structure false is no structure" 1
+    (List.length (auto_attack_errors ~structure:(Some false) ~auto_attack:false ()));
+  check int "an animal without one" 0
+    (List.length (auto_attack_errors ~skittish:true ~auto_attack:false ()));
+  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -2364,6 +2391,10 @@ let dataset_tests =
       "A Rehome needs an animal and an area"
       `Quick
       test_a_rehome_needs_an_animal_and_an_area;
+    test_case
+      "Only what never attacks goes without an auto attack"
+      `Quick
+      test_only_what_never_attacks_goes_without_an_auto_attack;
     test_case
       "Only a hostile spawn may be set on the party"
       `Quick
