@@ -23,10 +23,6 @@ type anchor_type =
   | Chest
   ]
 
-type zone_detection_type =
-  [ Trigger
-  ]
-
 (* [models] = the keys of the pack props a zone can stand as (a cocoon): the sim picks one per run from the run seed
    and the anchor's binding ordinal, so the zones of a slot rotate through the list and differ. Absent = a bare disc *)
 type anchor_zone = {
@@ -36,10 +32,8 @@ type anchor_zone = {
   ?binding: anchor_binding option;
   ?models: string list option <ocaml valid="Validation.validate_model_keys_if_some">;
   ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
-  detection: zone_detection_type;
   radius: float <ocaml valid="Validation.float_min 0.1">;
   color: color;
-  show_vfx: bool;
 }
 
 (* [team] = Ally marks the place the party appears when it enters the stage; absent = a monster

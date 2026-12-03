@@ -685,30 +685,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
-(* The cue a slot plays: an attack cue for the basic attack, the locomotion cues for idle, walk and run, the
-   hit and death cues for the rest *)
-let animation_slot_takes_cue (slot : Weapon_class_t.animation_slot) (cue : Animation_t.animation_cue)
-  =
-  match slot, cue with
-  | `Idle, `Idle | `Walk, `Walk | `Run, `Run | `Death, `Death -> true
-  | `Hit, (`Hit | `HitBlocked) -> true
-  | ( `BasicAttack,
-      ( `AttackGeneric | `AttackUnarmed | `AttackStab | `AttackSlash | `AttackThrust
-      | `AttackCrush | `AttackWand | `AttackShield | `AttackDual | `AttackTwoHandSlash
-      | `AttackTwoHandChop | `AttackTwoHandThrust | `AttackTwoHandStaff | `AttackShoot ) )
-    -> true
-  | _ -> false
-;;
-
-(* One entry per slot, each with a cue that fits its slot *)
-let validate_animation_set (entries : Weapon_class_t.animation_set_entry list) =
-  let slots = List.map (fun (e : Weapon_class_t.animation_set_entry) -> e.slot) entries in
-  List.length slots = List.length (List.sort_uniq compare slots)
-  && List.for_all
-       (fun (e : Weapon_class_t.animation_set_entry) -> animation_slot_takes_cue e.slot e.cue)
-       entries
-;;
-
 (* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)
    and put away on a hip or the back, no two held in one hand or put away on one place *)
 let validate_weapon_class_models (models : Weapon_class_t.weapon_class_model list) =

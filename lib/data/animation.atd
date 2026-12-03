@@ -24,18 +24,10 @@ type animation_cue =
   | CastAttack
   | CastChannel
   | HitBlocked
-  | AttackShoot  (* a bow or other ranged weapon loosing a shot *)
-  | Idle         (* standing; with [variant] a class's own stance (a bow stance) *)
-  | Walk
-  | Run
-  | Hit          (* taking a hit *)
-  | Death
   ]
 
 type animation_source = {
   cue: animation_cue;
   variant: int <ocaml valid="Validation.int_min 0">;
-  original_duration: float <ocaml valid="Validation.float_min 0.">;
   looping: bool;
-  requires_sheath_weapon: bool;
 }

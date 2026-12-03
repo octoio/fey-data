@@ -257,7 +257,6 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
     categories = [ `OneHandSword ];
-    animation_set = [ { slot = `BasicAttack; cue = `AttackSlash; variant = 0 } ];
     models = None
   }
 ;;
@@ -466,7 +465,6 @@ let minimal_character =
     variant = None;
     body_radius = None;
     faction = None;
-    pivot_offset = minimal_vector3;
     vision_range = 1.0;
     auto_attack = Some minimal_entity_reference;
     skills = [];
@@ -519,8 +517,7 @@ let minimal_transform =
 
 let minimal_model =
   { Data.Model_t.path = "model/minimal.glb";
-    transform = minimal_transform;
-    shadow_casting_mode = `Off
+    transform = minimal_transform
   }
 ;;
 
@@ -600,9 +597,7 @@ let minimal_stat_entity_definition : Data.Entity_t.entity_definition_internal =
 let minimal_quality =
   { Data.Quality_t.metadata = minimal_metadata;
     quality_type = `Common;
-    color = minimal_color;
-    text_color = minimal_color;
-    text_over_color = minimal_color
+    color = minimal_color
   }
 ;;
 
@@ -716,9 +711,7 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_animation_source_internal =
   { Data.Animation_t.cue = `AttackGeneric;
     variant = 0;
-    original_duration = 0.0;
-    looping = false;
-    requires_sheath_weapon = false
+    looping = false
   }
 ;;
 
@@ -897,7 +890,6 @@ let minimal_quest_objective_node =
 let minimal_quest =
   { Data.Quest_t.metadata = minimal_metadata;
     origin = `QuestBoard;
-    assignee = `Team;
     difficulty = minimal_quest_difficulty_reference;
     stage = minimal_stage_reference;
     root = `Objective minimal_quest_objective_node;
@@ -996,10 +988,8 @@ let minimal_anchor_zone =
     transform = minimal_transform;
     binding = None;
     models = None;
-    detection = `Trigger;
     radius = 3.0;
-    color = minimal_color;
-    show_vfx = true
+    color = minimal_color
   }
 ;;
 
@@ -1059,7 +1049,6 @@ let minimal_anchor_reference =
 let minimal_stage =
   { Data.Stage_t.metadata = minimal_metadata;
     scene_name = "Scenes/Minimal/Minimal";
-    theme_color = minimal_color;
     theme = `Forest;
     thumbnail_reference = None;
     anchors = [ minimal_anchor_reference ];
