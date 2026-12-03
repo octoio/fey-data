@@ -51,6 +51,12 @@ type anchor_slot =
   | ChestGuard
   (* in a room that holds a drain only a call opens (the Rat King's heap): the quest's [call_anchor] drains, no room is asked for *)
   | CallSpawn
+  (* a forest clearing far from every nest, the boss and the entry, where wildlife grazes: a few per layout, none on a
+     cramped one, no room is asked for *)
+  | ForestGlade
+  (* a spot beside a forest path away from the nests, where small wildlife hides: a few per layout, no room is asked
+     for *)
+  | ForestThicket
   ]
 
 (* The theme turns it into units *)
