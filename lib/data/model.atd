@@ -13,8 +13,7 @@ type model =
   }
 
 type model_anchor_position = 
-    [ None
-    | BackAnchor
+    [ BackAnchor
     | MainHandAnchor
     | OffHandAnchor
     | TwoHandAnchor

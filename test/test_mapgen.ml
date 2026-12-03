@@ -102,7 +102,6 @@ let crypt : G.generator_spec =
     gates = None;
     sewer = None;
     water = None;
-    seed_policy = `PerRun
   }
 ;;
 

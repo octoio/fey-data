@@ -3,7 +3,7 @@
 # A row `module.type` (two parts) names a type no root reaches (see `other_roots` in bin/main.ml). The check (lib/rust/coverage.ml, run by `dune exec gamedata`)
 # fails on a variant or optional field used by no entity and not listed here, and on a row that is
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
-achievement.unlock_kind.ItemPool: remove: misc singles (no data; reader unlocks.rs:87)
+achievement.unlock_kind.ItemPool: built: unlocks.rs:87 adds the unlocked equipment to the runtime item pool
 character.character.director_cost: default: when the field is absent (director.rs:291)
 character.character.starting_equipment: default: empty when the field is absent (persist.rs:237)
 character.character.starting_weapons: default: empty when the field is absent (persist.rs:237)
@@ -23,7 +23,6 @@ equipment.equipment_category.FaceAccessory: remove: slot kept for #484
 equipment.equipment_category.Neck: remove: slot kept for #484
 equipment.equipment_category.Ring: remove: slot kept for #484
 equipment.equipment_category.Waist: remove: slot kept for #484
-model.model_anchor_position.None: remove: Unity model anchors (no data), but fey_core tests/fingerprint.rs scrambles every visual socket to None
 projectile.projectile_arc.on_end: remove: existing JSON has an explicit empty array; removing the schema field makes validation reject unchanged data
 projectile.projectile_beam.on_end: remove: existing JSON has an explicit empty array; removing the schema field makes validation reject unchanged data
 projectile.projectile_homing.on_end: remove: existing JSON has an explicit empty array; removing the schema field makes validation reject unchanged data
