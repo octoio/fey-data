@@ -24,7 +24,7 @@ equipment.equipment_category.Neck: for #484: retained equipment category awaitin
 equipment.equipment_category.Ring: for #484: retained equipment category awaiting the issue implementation
 equipment.equipment_category.Waist: for #484: retained equipment category awaiting the issue implementation
 projectile.projectile_arc.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
-projectile.projectile_beam.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
+projectile.projectile_beam.on_end: for #439: beam projectiles never end by themselves and validation requires this empty
 projectile.projectile_homing.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 projectile.projectile_straight.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
@@ -49,5 +49,5 @@ trigger.trigger_on.Death: built: lifecycle emits this event for owner deaths; re
 trigger.trigger_on.Overheal: built: fey_core emits and routes Overheal events
 trigger.trigger_relation.Any: built: fey_core trigger rules match Any relation
 trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relation
-weapon.weapon.random_stat_affixes: built: non-empty equipment and weapon data uses this field and fey_client icons read it
+weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
