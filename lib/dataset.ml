@@ -370,7 +370,6 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ; `DropTable (* monster loot pool: fey-rs/crates/fey_core/src/sim/items.rs:32 *)
   ; `Stat (* stat rules: fey-rs/crates/fey_core/src/data.rs:760 *)
   ; `Quality (* item quality validation: fey-rs/crates/fey_core/src/data.rs:949 *)
-  ; `Character (* starting character/kit table: fey-rs/crates/fey_core/src/data.rs:730 *)
   ; `Balance (* global rules: fey-rs/crates/fey_core/src/data.rs:741 *)
   ]
 ;;
