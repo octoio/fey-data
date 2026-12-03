@@ -74,7 +74,7 @@ let rec collect_quest_node_ids (node : Quest_t.quest_node_internal) =
   match node with
   | `Sequence { id; children; _ } | `Parallel { id; children; _ }
     -> id :: List.concat_map collect_quest_node_ids children
-  | `Timer { id; child; _ } | `Protect { id; child; _ } -> id :: collect_quest_node_ids child
+  | `Protect { id; child; _ } -> id :: collect_quest_node_ids child
   | `Objective { id; _ } | `Action { id; _ } | `Wait { id; _ } -> [ id ]
 ;;
 
@@ -90,7 +90,7 @@ let quest_node_flags (node : Quest_t.quest_node_internal) =
   | `Protect { optional; bonus_achievement; _ }
   | `Wait { optional; bonus_achievement; _ } -> optional = Some true, bonus_achievement <> None
   | `Objective { is_optional; _ } -> is_optional, false
-  | `Sequence _ | `Parallel _ | `Timer _ -> false, false
+  | `Sequence _ | `Parallel _ -> false, false
   | `Action _ -> false, false
 ;;
 
@@ -104,7 +104,7 @@ let rec quest_optional_placement_ok ~in_parallel (node : Quest_t.quest_node_inte
     List.for_all (quest_optional_placement_ok ~in_parallel:true) children
   | `Sequence { children; _ } ->
     List.for_all (quest_optional_placement_ok ~in_parallel:false) children
-  | `Timer { child; _ } | `Protect { child; _ } ->
+  | `Protect { child; _ } ->
     quest_optional_placement_ok ~in_parallel:false child
   | `Objective _ | `Action _ | `Wait _ -> true
 ;;

@@ -239,7 +239,6 @@ let rec extract_entity_reference_from_quest_node
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map extract_entity_reference_from_quest_node children
-  | `Timer { child; _ } -> extract_entity_reference_from_quest_node child
   | `Protect { character; child; _ } ->
     character :: extract_entity_reference_from_quest_node child
   | `Wait _ -> []
