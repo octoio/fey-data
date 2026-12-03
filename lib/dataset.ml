@@ -416,6 +416,62 @@ let is_reachability_root definition =
   || reachability_property_root definition
 ;;
 
+(* Weapon.category is a by-value class key: the runtime uses the same category key for achievement
+   unlocks and weapon pool filtering (fey-rs/crates/fey_core/src/unlocks.rs:88-97,150). It is the
+   sole graph edge here that is derived from a value rather than an entity_reference. *)
+let extract_weapon_class_category_edges
+  (definition : Data.Entity_t.entity_definition_internal)
+  (definitions : Data.Entity_t.entity_definition_internal list)
+=
+  let classes =
+    List.filter_map
+      (fun (class_definition : Data.Entity_t.entity_definition_internal) ->
+         match class_definition with
+         | `WeaponClass _ -> Some class_definition
+         | _ -> None)
+      definitions
+  in
+  match definition with
+  | `Weapon { entity; _ } ->
+    classes
+    |> List.filter_map (fun (class_definition : Data.Entity_t.entity_definition_internal) ->
+         match class_definition with
+         | `WeaponClass { entity = class_entity; _ }
+           when List.mem entity.category class_entity.categories ->
+           Some (entity_reference_of_entity_definition class_definition)
+         | _ -> None)
+  | _ -> []
+;;
+
+let weapon_class_category_errors definitions =
+  let classes =
+    List.filter_map
+      (fun (class_definition : Data.Entity_t.entity_definition_internal) ->
+         match class_definition with
+         | `WeaponClass { entity; _ } -> Some entity
+         | _ -> None)
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Weapon { key; entity; _ } ->
+        let matches =
+          List.filter (fun class_entity -> List.mem entity.category class_entity.Data.Weapon_class_t.categories) classes
+        in
+        if List.length matches = 1
+        then None
+        else
+          Some
+            (Printf.sprintf
+               "Weapon %s category %s has %d WeaponClass definitions; expected exactly one"
+               key
+               (Data.Weapon_j.string_of_weapon_category entity.category)
+               (List.length matches))
+      | _ -> None)
+    definitions
+;;
+
 let unreached_from_graph root_ids edges : Data.Common_t.entity_reference list =
   let refs = List.map fst edges in
   let rec walk seen = function
@@ -441,9 +497,12 @@ let unreached_from_graph root_ids edges : Data.Common_t.entity_reference list =
 let unreached_entities dataset : Data.Common_t.entity_reference list =
   let definitions = take_definitions dataset in
   let edges =
-    List.map (fun definition ->
-      let source = entity_reference_of_entity_definition definition in
-      source, extract_entity_reference_from_entity_definition definition)
+    List.map
+      (fun definition ->
+         let source = entity_reference_of_entity_definition definition in
+         let references = extract_entity_reference_from_entity_definition definition in
+         let by_value = extract_weapon_class_category_edges definition definitions in
+         source, references @ by_value)
       definitions
   in
   let roots =

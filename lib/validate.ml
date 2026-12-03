@@ -1596,6 +1596,7 @@ let validate_entity_definitions dataset =
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
   let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
+  let weapon_class_category_errors = Dataset.weapon_class_category_errors (take_definitions dataset) in
   let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
@@ -1628,6 +1629,7 @@ let validate_entity_definitions dataset =
        @ drop_table_errors
        @ tier_errors
        @ weapon_class_errors
+       @ weapon_class_category_errors
        @ weapon_pair_errors
        @ basic_attack_swing_errors
        @ text_length_errors
