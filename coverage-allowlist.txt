@@ -61,6 +61,9 @@ quest.quest_protect_node.bonus_achievement: default: absent unless a Protect nod
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
 quest.quest_wait_node.bonus_achievement: default: absent unless a Wait node earns a bonus (reader quest/tree.rs:577)
 quest.quest_wait_node.optional: default: absent for a required node (reader quest/tree.rs:577)
+quest.quest_node_internal.Timer: remove: no quest uses a timer since Boar Rush was removed (#508); schema and sim code go in a #463 slice
+quest.quest_node_type.Timer: remove: no quest uses a timer since Boar Rush was removed (#508); schema and sim code go in a #463 slice
+quest.quest_timer_timeout_type.Fail: remove: no quest uses a timer since Boar Rush was removed (#508); schema and sim code go in a #463 slice
 skill.skill.interruptible: default: interruptible when the field is absent (casting.rs:224)
 skill.skill_action_node_internal.Requirement: remove: fey_core readers use this variant to wrap execution_root; removal needs a reader redesign, not an unreachable-arm deletion
 skill.skill_experience.cooldown_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
