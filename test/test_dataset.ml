@@ -275,7 +275,7 @@ let test_stage_ground_effect_status_is_a_reference () =
     { status; who = `Walkers; period = 1.; durations = []; magnitude = 1.; path_cost = None }
   in
   let zone : Data.Stage_t.ground_zone =
-    { id = Some "water"; kind = `Water; shape = `Circle; x = 0.; z = 0.; radius = Some 1.; half_x = None;
+    { kind = `Water; shape = `Circle; x = 0.; z = 0.; radius = Some 1.; half_x = None;
       half_z = None; yaw = None; effects = Some [ effect ] }
   in
   let stage : Data.Entity_t.entity_definition_internal =

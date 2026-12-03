@@ -79,10 +79,9 @@ type ground_kind =
 
 (* A patch of ground, in stage coordinates: a circle ([radius]) or an oriented box ([half_x], [half_z], turned by [yaw]
    degrees), like an obstacle. Where zones overlap the LAST one in the list wins; a point no zone covers is dry. A ground
-   zone is not an obstacle: nothing is blocked. [id] (unique on the stage) is what a gate's [drains] names. [effects] are
-   what the zone does to the characters in it, see [ground_effect]; where zones overlap only the topmost one acts. *)
+   zone is not an obstacle: nothing is blocked. [effects] are what the zone does to the characters in it, see
+   [ground_effect]; where zones overlap only the topmost one acts. *)
 type ground_zone = {
-  ?id: string option <ocaml valid="Validation.string_min_length_if_some 1">;
   kind: ground_kind;
   shape: obstacle_shape;
   x: float;
@@ -94,30 +93,16 @@ type ground_zone = {
   ?effects: ground_effect list option;
 }
 
-(* How a gate opens. Interact: a character uses its [lever] anchor (the interact key). FromSide: like Interact, but only
-   from the side the vector ([side_x], [side_z]) points to, measured from the gate's centre (a shortcut that opens from
-   the far side only). Quest: only a quest action (OpenGate) opens it. *)
+(* Data-defined gates can be opened by quest actions. *)
 type gate_opening =
-  [ Interact
-  | FromSide
-  | Quest
-  ]
+  [ Quest ]
 
-(* An obstacle that can leave the level during a stage. While closed it is an ordinary [obstacle] (bodies, paths, sight);
-   open, it is gone for everybody. [id] is unique on the stage and is what a quest names. It starts closed unless [starts_open]
-   is true. Opening is permanent for the stage visit; the stage resets when it is entered again. Opening also drains the
-   ground zones whose [id] is in [drains]: they are gone for everybody, like the gate's obstacle (a lever that drains a
-   stretch of water). [open_prop] (a pack prop, named like an obstacle's [prop]) is what stands where the obstacle
-   stood once the gate is open (a fence section broken down); a gate without one leaves nothing there. *)
+(* A quest-opened obstacle. While closed it is an ordinary [obstacle] (bodies, paths, sight); once open, it is gone for
+   everybody. [id] is unique on the stage and is what a quest names. [open_prop] is what stands where it stood once open. *)
 type gate = {
   id: string <ocaml valid="Validation.string_min_length 1">;
   obstacle: obstacle;
-  ?starts_open: bool option;
   opening: gate_opening;
-  ?lever: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Anchor">;
-  ?side_x: float option;
-  ?side_z: float option;
-  ?drains: string list option;
   ?open_prop: string option <ocaml valid="Validation.validate_prop_name_if_some">;
 }
 
@@ -142,4 +127,4 @@ type stage = {
      its position by the anchor's [binding]. The stage's own [obstacles] and anchor transforms stay as the hand-made
      version, used while generation is off. Every anchor of a stage with a generator must have a binding. *)
   ?generator: generator_spec option;
-} <ocaml valid="Validation.validate_stage_zone_ids">
+}
