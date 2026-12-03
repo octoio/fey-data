@@ -75,19 +75,9 @@ type generator_kind =
   | Swamp
   ]
 
-(* PerRun: the layout seed is derived from the master seed, the stage and the run counter (a new layout every run).
-   Fixed: [fixed_seed] of the spec. *)
+(* PerRun: the layout seed is derived from the master seed, the stage and the run counter (a new layout every run). *)
 type seed_policy =
   [ PerRun
-  | Fixed
-  ]
-
-(* The side of a pinned room its door is on, in world axes *)
-type facing =
-  [ PosX
-  | PosZ
-  | NegX
-  | NegZ
   ]
 
 (* A point on the ground plane *)
@@ -98,11 +88,10 @@ type plane_point = {
 
 (* Where a required room may stand, in graph depth (rooms from the entrance, entrance = 0). [farthest]: the last room of
    the main path and the deepest of the graph. [chokepoint]: on every route from the entrance to the farthest room.
-   Absent = false / 0 / no limit. *)
+   Absent = false / 0. *)
 type room_placement = {
   ?farthest: bool option;
   ?min_depth: int option <ocaml valid="Validation.int_min_if_some 0">;
-  ?max_depth: int option <ocaml valid="Validation.int_min_if_some 0">;
   ?chokepoint: bool option;
 }
 
@@ -149,14 +138,10 @@ type role_pair = {
   b: room_role;
 }
 
-(* A hand-made room that must appear, optionally at a fixed place. [at]: the world position of its centre. [facing]: the
-   side its door is on (the generator turns the whole map to match). Role Boss with [at] and [facing] is a statically
-   placed boss arena: the rest of the map is built around it. Only one pinned prefab may have [at]. *)
+(* A hand-made room that must appear: one room of [role] uses [prefab]. *)
 type pinned_prefab = {
   prefab: entity_reference <ocaml valid="Validation.entity_reference_of_type `RoomPrefab">;
   role: room_role;
-  ?at: plane_point option;
-  ?facing: facing option;
 }
 
 (* Difficulty bounds measured on the finished layout; a layout outside them is re-rolled. [boss_path]: walking distance
@@ -179,12 +164,11 @@ type gate_rules = {
   ?locked: locked_gate option;
 }
 
-(* Who a ground effect lands on: Walkers (characters that do not swim), Swimmers (characters whose definition says
-   [swims]) or Everyone. *)
+(* Who a ground effect lands on: Walkers (characters that do not swim) or Swimmers (characters whose definition says
+   [swims]). *)
 type ground_effect_who =
   [ Walkers
   | Swimmers
-  | Everyone
   ]
 
 (* A status a ground zone gives to the characters inside it that [who] names: on entering the zone, then every [period]
@@ -233,7 +217,6 @@ type generator_spec = {
      (fey-rs #333). *)
   ?water: water_rules option;
   seed_policy: seed_policy;
-  ?fixed_seed: int option <ocaml valid="Validation.int_min_if_some 0">;
 }
 
 (* A generated stage's anchor is the [ordinal]-th (default 0, counted by room depth then room) anchor of [slot] in the

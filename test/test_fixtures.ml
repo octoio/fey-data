@@ -1009,7 +1009,6 @@ let minimal_anchor_merchant outfit : Data.Anchor_t.anchor_merchant =
   { anchor_type = `Merchant;
     metadata = minimal_metadata;
     transform = minimal_transform;
-    binding = None;
     model = "Cart";
     outfit;
     prices = { common = 1; uncommon = 1; rare = 1; epic = 1; legendary = 1 };

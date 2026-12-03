@@ -14,23 +14,7 @@ type model =
 
 type model_anchor_position = 
     [ None
-    | HeadAnchor
-    | EyesAnchor
-    | EaringsAnchor
-    | FaceAccessoryAnchor
     | BackAnchor
-    | NeckAnchor
-    | ShoulderLeftAnchor
-    | ShoulderRightAnchor
-    | ForearmLeftAnchor
-    | ForearmRightAnchor
-    | HandLeftAnchor
-    | HandRightAnchor
-    | ChestAnchor
-    | WaistAnchor
-    | LegsAnchor
-    | FootLeftAnchor
-    | FootRightAnchor
     | MainHandAnchor
     | OffHandAnchor
     | TwoHandAnchor
