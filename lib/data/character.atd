@@ -124,6 +124,10 @@ type character =
     (* true: the monster goes for whoever in reach carries a healing skill instead of the threat holder
        (a taunt still wins) *)
     ?hunts_healers: bool option;
+    (* true: a melee monster fights hit and run: it closes in, lands its attack, then backs off out of melee reach
+       until its attack is ready again (fey-rs docs/systems/ai.md, "Hit and run"). Absent = false. Never a structure,
+       a nest, a lurker or an animal (their brains never close in). *)
+    ?hit_and_run: bool option;
     (* true: the character is not slowed by water ground (stage [ground_zone]). Absent = false. *)
     ?swims: bool option;
     (* true: the character lurks until it acts: from its spawn it cannot be targeted or seen (only a ripple shows on

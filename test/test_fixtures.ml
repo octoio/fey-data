@@ -478,6 +478,7 @@ let minimal_character =
     xp_chart = None;
     enrage = None;
     hunts_healers = None;
+    hit_and_run = None;
     swims = None;
     lurks = None;
     starting_equipment = None;
