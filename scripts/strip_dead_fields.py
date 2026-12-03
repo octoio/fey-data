@@ -18,9 +18,7 @@ GROUPS = {
         "detection",
         "show_vfx",
     ),
-    "status": (),
 }
-REMOVE_FILES = {"status": ("status/health-regen.status.json",)}
 KEY_LINE = re.compile(r'^(\s*)"([^"\\]+)"\s*:\s*')
 
 
@@ -111,8 +109,6 @@ def main() -> None:
         for path in sorted(data_dir.rglob("*.json")):
             if remove_keys(path, keys):
                 total += 1
-        for relative in REMOVE_FILES.get(group, ()):
-            (data_dir / relative).unlink(missing_ok=True)
     print(f"Updated {total} JSON files in {data_dir}")
 
 
