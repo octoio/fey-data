@@ -1335,6 +1335,49 @@ let test_every_tiered_quest_flags_a_spawn () =
        (errors (Some true)))
 ;;
 
+let test_tier_companion_validation_messages_name_the_quest () =
+  let hostile = match minimal_character_entity_definition with
+    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Wilds } }
+    | _ -> assert false
+  in
+  let companion ?(tier=minimal_quest_difficulty_reference) ?(character=minimal_character_reference) ?(count=2) ?(health_factor=None) () =
+    { Data.Spawn_t.tier; character; count; health_factor }
+  in
+  let errors_for companion =
+    let spawn = { minimal_spawn with tier_companions = Some [ companion ] } in
+    let root = `Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } } in
+    let quest = quest_definition_with_root root in
+    let dataset = TestFixtures.create_dataset_with_definitions
+      [ ("data/json/character.json", hostile);
+        ("data/json/difficulty.json", minimal_quest_difficulty_entity_definition);
+        ("data/json/quest.json", quest) ] in
+    Validate.validate_entity_definitions dataset |> fun d ->
+      List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors
+  in
+  let contains text errors = List.exists (fun error -> Base.String.is_substring error ~substring:text) errors in
+  let named_quest errors = contains "CompletabilityQuest" errors in
+  let missing_tier_errors = errors_for (companion ~tier:{ minimal_quest_difficulty_reference with key = "Missing"; id = "ownr:QuestDifficulty:Missing:1" } ()) in
+  check bool (String.concat " | " missing_tier_errors) true (named_quest missing_tier_errors && contains "tier companion references missing tier" missing_tier_errors);
+  let missing_character_errors = errors_for (companion ~character:{ minimal_character_reference with key = "Missing"; id = "ownr:Character:Missing:1" } ()) in
+  check bool (String.concat " | " missing_character_errors) true (named_quest missing_character_errors && contains "tier companion references missing character" missing_character_errors);
+  let count_errors = errors_for (companion ~count:0 ()) in
+  check bool "invalid count identifies quest" true (named_quest count_errors && contains "count must be at least 1" count_errors);
+  let factor_errors = errors_for (companion ~health_factor:(Some 0.) ()) in
+  check bool "invalid factor identifies quest" true (named_quest factor_errors && contains "health_factor must be greater than 0 and at most 1" factor_errors);
+  let friendly = match minimal_character_entity_definition with
+    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Folk } }
+    | _ -> assert false
+  in
+  let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
+  let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
+  let friendly_data = TestFixtures.create_dataset_with_definitions
+    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", minimal_quest_difficulty_entity_definition); ("data/json/quest.json", quest) ] in
+  let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
+    List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
+  check bool "nonhostile character identifies quest" true
+    (named_quest friendly_errors && contains "not hostile to the party" friendly_errors)
+;;
+
 let interact_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
   List.filter
@@ -2473,6 +2516,7 @@ let dataset_tests =
       test_drop_item_entries_need_item_chances;
     test_case "Quest tiers" `Quick test_quest_tiers;
     test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
+    test_case "tier_companion_validation_messages_name_the_quest" `Quick test_tier_companion_validation_messages_name_the_quest;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
     test_case

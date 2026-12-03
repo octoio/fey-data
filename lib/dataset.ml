@@ -194,7 +194,8 @@ let extract_entity_reference_from_projectile_entity
 ;;
 
 let extract_entity_reference_from_spawn (spawn : Data.Spawn_t.spawn) =
-  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault
+  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault @
+  (Option.value spawn.tier_companions ~default:[] |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) -> [ companion.tier; companion.character ]))
 ;;
 
 let extract_entity_reference_from_quest_condition

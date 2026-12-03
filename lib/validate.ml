@@ -320,7 +320,48 @@ let aggro_spawn_error_messages definitions =
                    quest
                    (Data.Common_j.string_of_entity_reference spawn.character))
             else None)
-          (quest_spawns entity.root)
+          (tier_quest_spawns entity.root)
+      | _ -> [])
+    definitions
+;;
+
+(* Tier companions are authored on a quest spawn, so all cross-entity and range errors name
+   that quest. A missing health factor means the authored default of 1.0. *)
+let tier_companion_error_messages definitions =
+  let exists reference predicate =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        predicate definition && Dataset.entity_reference_of_entity_definition definition = reference)
+      definitions
+  in
+  let hostile reference =
+    exists reference (function
+      | `Character { entity = { faction = Some (`Wilds | `Slimes | `Crypt); _ }; _ } -> true
+      | _ -> false)
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } ->
+        let quest = Data.Common_j.string_of_entity_reference (Dataset.entity_reference_of_entity_definition definition) in
+        List.concat_map
+          (fun (spawn : Data.Spawn_t.spawn) ->
+            Option.value spawn.tier_companions ~default:[]
+            |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) ->
+              let errors = ref [] in
+              let add message = errors := message :: !errors in
+              if not (exists companion.tier (function `QuestDifficulty _ -> true | _ -> false)) then
+                add (Printf.sprintf "Quest %s tier companion references missing tier %s" quest (Data.Common_j.string_of_entity_reference companion.tier));
+              if not (exists companion.character (function `Character _ -> true | _ -> false)) then
+                add (Printf.sprintf "Quest %s tier companion references missing character %s" quest (Data.Common_j.string_of_entity_reference companion.character));
+              if companion.count < 1 then add (Printf.sprintf "Quest %s tier companion count must be at least 1" quest);
+              let factor = Option.value companion.health_factor ~default:1.0 in
+              if classify_float factor = FP_nan || classify_float factor = FP_infinite || factor <= 0. || factor > 1. then
+                add (Printf.sprintf "Quest %s tier companion health_factor must be greater than 0 and at most 1" quest);
+              if exists companion.character (function `Character _ -> true | _ -> false) && not (hostile companion.character) then
+                add (Printf.sprintf "Quest %s tier companion character %s is not hostile to the party" quest (Data.Common_j.string_of_entity_reference companion.character));
+              List.rev !errors))
+          (tier_quest_spawns entity.root)
       | _ -> [])
     definitions
 ;;
@@ -869,7 +910,7 @@ let tier_error_messages definitions =
         | _ -> [])
       definitions
   in
-  duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions
+  duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions @ tier_companion_error_messages definitions
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
