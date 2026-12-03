@@ -254,7 +254,7 @@ let test_extract_entity_reference_from_stage () =
 let test_a_stage_names_its_theme () =
   let stage theme =
     Printf.sprintf
-      {|{"metadata":{"title":"t","description":""},"scene_name":"s","theme_color":{"r":1,"g":1,"b":1,"a":1},%s"anchors":[]}|}
+      {|{"metadata":{"title":"t","description":""},"scene_name":"s",%s"anchors":[]}|}
       theme
   in
   let parses json =
@@ -787,7 +787,7 @@ let test_an_animal_area_holds_nothing_the_party_uses () =
       check int (at ^ ": a zone counts by its own radius (4 + 3)") 1
         (errors ~rehome
            (area_anchor_json
-              {|"type":"Zone","detection":"Trigger","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0},"show_vfx":false|}
+              {|"type":"Zone","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0}|}
               "6.5"));
       check int (at ^ ": an anchor of another stage is not in the way") 0
         (errors ~stage_has_it:false ~rehome (party_anchor "Portal" "1.0")))

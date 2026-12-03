@@ -1,5 +1,4 @@
 type metadata <ocaml from="Common"> = abstract
-type color <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type generator_spec <ocaml from="Generator"> = abstract
 type ground_effect <ocaml from="Generator"> = abstract
@@ -110,7 +109,6 @@ type gate = {
 type stage = {
   metadata: metadata;
   scene_name: string;
-  theme_color: color;
   (* The stage's look, see [stage_theme] *)
   theme: stage_theme;
   ?thumbnail_reference: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Image">;

@@ -596,9 +596,7 @@ let minimal_stat_entity_definition : Data.Entity_t.entity_definition_internal =
 let minimal_quality =
   { Data.Quality_t.metadata = minimal_metadata;
     quality_type = `Common;
-    color = minimal_color;
-    text_color = minimal_color;
-    text_over_color = minimal_color
+    color = minimal_color
   }
 ;;
 
@@ -987,10 +985,8 @@ let minimal_anchor_zone =
     transform = minimal_transform;
     binding = None;
     models = None;
-    detection = `Trigger;
     radius = 3.0;
-    color = minimal_color;
-    show_vfx = true
+    color = minimal_color
   }
 ;;
 
@@ -1050,7 +1046,6 @@ let minimal_anchor_reference =
 let minimal_stage =
   { Data.Stage_t.metadata = minimal_metadata;
     scene_name = "Scenes/Minimal/Minimal";
-    theme_color = minimal_color;
     theme = `Forest;
     thumbnail_reference = None;
     anchors = [ minimal_anchor_reference ];
