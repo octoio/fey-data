@@ -52,4 +52,3 @@ trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relati
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 weapon.weapon_category.Fist: built: fey_core still handles Fist as the unarmed category (skill/requirement.rs:143)
-weapon_class.weapon_class.models: remove: no remaining weapon class data sets this field after #439 removals
