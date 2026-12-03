@@ -1554,6 +1554,10 @@ let generator_error_messages definitions =
 ;;
 
 let validate_entity_definitions dataset =
+  let reachability_closed_errors =
+    if Dataset.unreached_set_is_closed dataset then []
+    else [ "Entity reachability is inconsistent: a reached entity references an unreached entity" ]
+  in
   let entity_definition_references = extract_entity_reference_definition dataset in
   let entity_reference_definitions_duplication_errors =
     List.filter
@@ -1615,6 +1619,7 @@ let validate_entity_definitions dataset =
         })
       (entity_reference_definitions_error_messages
        @ entity_reference_error_messages
+       @ reachability_closed_errors
        @ anchor_ownership_errors
        @ chest_errors
        @ quest_anchor_subset_errors

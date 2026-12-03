@@ -453,6 +453,21 @@ let unreached_entities dataset : Data.Common_t.entity_reference list =
   unreached_from_graph (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) roots) edges
 ;;
 
+(* Guard the graph against an extractor/walker mismatch: a reached definition must not point
+   at an entity classified as unreached. This is also checked by gamedata on the real dataset. *)
+let unreached_set_is_closed dataset =
+  let unreached_ids =
+    List.map (fun (r : Data.Common_t.entity_reference) -> r.id) (unreached_entities dataset)
+  in
+  take_definitions dataset
+  |> List.for_all (fun definition ->
+       let source = entity_reference_of_entity_definition definition in
+       List.mem source.id unreached_ids
+       || extract_entity_reference_from_entity_definition definition
+          |> List.for_all (fun (target : Data.Common_t.entity_reference) ->
+               not (List.mem target.id unreached_ids)))
+;;
+
 let contains_error dataset =
   List.exists (fun { error; _ } -> error <> None) dataset.errors
 ;;

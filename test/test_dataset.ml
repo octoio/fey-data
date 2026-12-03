@@ -154,6 +154,50 @@ let test_unreached_reference_cycle () =
     [ first.id; second.id ] (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) unreached)
 ;;
 
+let test_equipment_icon_reference_is_followed_by_reachability () =
+  let image_ref =
+    { Data.Common_t.owner = "ownr";
+      entity_type = `Image;
+      key = "MinimalImage";
+      version = 1;
+      id = "ownr:Image:MinimalImage:1"
+    }
+  in
+  let equipment_ref =
+    { Data.Common_t.owner = "ownr";
+      entity_type = `Equipment;
+      key = "MinimalEquipment";
+      version = 1;
+      id = "ownr:Equipment:MinimalEquipment:1"
+    }
+  in
+  let equipment =
+    match minimal_equipment_entity_definition with
+    | `Equipment d -> `Equipment { d with entity = { d.entity with icon_reference = image_ref } }
+    | _ -> assert false
+  in
+  let drop_table =
+    match minimal_drop_table_entity_definition with
+    | `DropTable d ->
+      let entry : Data.Drop_t.equipment_drop =
+        { drop_type = `Equipment; weight = 1; equipment = equipment_ref; gate = None }
+      in
+      `DropTable { d with entity = { d.entity with equipment_drops = [ `Equipment entry ] } }
+    | _ -> assert false
+  in
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/drop-table.json", drop_table;
+        "data/json/equipment.json", equipment;
+        "data/json/image.json", minimal_image_entity_definition ]
+  in
+  check bool "reachability classification is closed" true (Dataset.unreached_set_is_closed dataset);
+  check bool "drop table reaches equipment and equipment icon" false
+    (List.exists
+       (fun (r : Data.Common_t.entity_reference) -> r.entity_type = `Image)
+       (Dataset.unreached_entities dataset))
+;;
+
 (* Test Entity Reference Extraction *)
 let test_entity_reference_of_entity_definition () =
   let weapon_entity_ref =
@@ -2679,6 +2723,7 @@ let dataset_tests =
     ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
     ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
+    ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
   ]
 ;;
 
