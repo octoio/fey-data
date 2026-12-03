@@ -1532,8 +1532,9 @@ let character_with_sheet key character_type (sheet : Data.Stat_t.stat_sheet) =
         : Data.Entity_t.character_entity_definition) )
 ;;
 
-(* The base sheet of a character a player can be is written exactly by the display rule of each stat *)
-let test_a_player_sheet_is_what_the_card_writes () =
+(* The base sheet of every character, a player's or a monster's, is written exactly by the display rule of each
+   stat (#453, fey-rs #473) *)
+let test_a_character_sheet_is_what_the_card_writes () =
   let stats =
     [ stat_displayed `Armor "Armor" ~format:`Flat ~decimals:0;
       stat_displayed `CriticalChance "Crit" ~format:`Percent ~decimals:1;
@@ -1542,17 +1543,18 @@ let test_a_player_sheet_is_what_the_card_writes () =
   in
   let sheet = { minimal_stat_sheet with armor = 6.0; critical_chance = 0.055; health_regen = 0.44 } in
   let errors kind sheet = sheet_errors (character_with_sheet "Hero" kind sheet :: stats) in
-  check int "a sheet that shows is accepted" 0 (List.length (errors `Adventurer sheet));
+  check int "a player sheet that shows is accepted" 0 (List.length (errors `Adventurer sheet));
+  check int "a monster sheet that shows is accepted" 0 (List.length (errors `Slime sheet));
   check int "a folded armor is refused" 1 (List.length (errors `Adventurer { sheet with armor = 5.75 }));
   check int "a folded critical chance is refused" 1
     (List.length (errors `Adventurer { sheet with critical_chance = 0.0505 }));
-  check int "a monster keeps its folded sheet" 0 (List.length (errors `Slime { sheet with armor = 5.75 }));
-  match errors `Adventurer { sheet with armor = 5.75 } with
+  check int "a monster's folded armor is refused" 1 (List.length (errors `Slime { sheet with armor = 5.75 }));
+  match errors `Slime { sheet with health_regen = 0.274 } with
   | [ text ] ->
     List.iter
       (fun part ->
         check bool ("the error names " ^ part) true (Base.String.is_substring text ~substring:part))
-      [ "Hero"; "Armor"; "5.75"; "5 and 6" ]
+      [ "Hero"; "HealthRegen"; "0.274"; "steps of 0.01"; "0.27 and 0.28" ]
   | _ -> Alcotest.fail "expected one error"
 ;;
 
@@ -2432,7 +2434,7 @@ let dataset_tests =
     test_case "An objective title fits the board card" `Quick test_an_objective_title_fits_the_board_card;
     test_case "A quest message fits the tracker" `Quick test_a_quest_message_fits_the_tracker;
     test_case "A point gain shows on the card" `Quick test_a_point_gain_shows_on_the_card;
-    test_case "A player sheet is what the card writes" `Quick test_a_player_sheet_is_what_the_card_writes;
+    test_case "A character sheet is what the card writes" `Quick test_a_character_sheet_is_what_the_card_writes;
     test_case
       "A kill objective may lean on the least the drains pour"
       `Quick

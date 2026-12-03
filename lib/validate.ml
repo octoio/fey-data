@@ -1134,10 +1134,9 @@ let sheet_stats (sheet : Data.Stat_t.stat_sheet) : (Data.Stat_t.stat_type * floa
   ]
 ;;
 
-(* A character a player can be (type Adventurer: the data names no other mark) starts with a sheet the card
-   writes as it is: each base value is a whole number of the smallest change its stat's display shows (#453).
-   Monsters keep the fractions folded into their sheets (fey-rs #473) *)
-let player_sheet_error_messages definitions =
+(* Every character's sheet is what its stats' displays write as it is: each base value is a whole number of the
+   smallest change its stat's display shows (players #453, every character since fey-rs #473) *)
+let character_sheet_error_messages definitions =
   let displays =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -1149,7 +1148,7 @@ let player_sheet_error_messages definitions =
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
-      | `Character { key; entity = { character_type = `Adventurer; stat_sheet; _ }; _ } ->
+      | `Character { key; entity = { stat_sheet; _ }; _ } ->
         List.filter_map
           (fun (stat_type, value) ->
             match List.assoc_opt stat_type displays with
@@ -1162,10 +1161,11 @@ let player_sheet_error_messages definitions =
               else
                 Some
                   (Printf.sprintf
-                     "Character %s: base %s %g does not show as it is; the nearest values that show are %g and %g"
+                     "Character %s: base %s %g does not show as it is in steps of %g; the nearest values that show are %g and %g"
                      key
                      (stat_type_name stat_type)
                      value
+                     step
                      (Float.floor steps *. step)
                      (Float.ceil steps *. step)))
           (sheet_stats stat_sheet)
@@ -1485,7 +1485,7 @@ let validate_entity_definitions dataset =
   let animal_area_errors = animal_area_error_messages (take_definitions dataset) in
   let status_errors = Status_check.error_messages (take_definitions dataset) in
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
-  let player_sheet_errors = player_sheet_error_messages (take_definitions dataset) in
+  let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1515,7 +1515,7 @@ let validate_entity_definitions dataset =
        @ animal_area_errors
        @ status_errors
        @ conversion_errors
-       @ player_sheet_errors)
+       @ character_sheet_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;
