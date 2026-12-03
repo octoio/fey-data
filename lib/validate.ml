@@ -173,6 +173,17 @@ let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
     List.concat_map quest_spawns children
   | `Protect { child; _ } -> quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Action _ | `Objective _ | `Wait _ -> []
+;;
+
+(* Tier eligibility includes the groups emitted by Channel objectives. Keep this traversal
+   separate: other quest validations intentionally inspect only scripted Spawn actions. *)
+let rec tier_quest_spawns (node : Data.Quest_t.quest_node_internal) =
+  match node with
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
+    List.concat_map tier_quest_spawns children
+  | `Protect { child; _ } -> tier_quest_spawns child
+  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
   | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
@@ -203,7 +214,7 @@ let tiered_quest_spawn_error_messages definitions =
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
       | `Quest { entity; _ } when has_tier entity.difficulty ->
-        let hostile_spawns = List.filter (fun (s : Data.Spawn_t.spawn) -> hostile s.character) (quest_spawns entity.root) in
+        let hostile_spawns = List.filter (fun (s : Data.Spawn_t.spawn) -> hostile s.character) (tier_quest_spawns entity.root) in
         if hostile_spawns <> [] && not (List.exists (fun (s : Data.Spawn_t.spawn) -> s.tier_adds = Some true) hostile_spawns)
         then
           Some
