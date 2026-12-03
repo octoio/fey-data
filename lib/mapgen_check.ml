@@ -195,6 +195,7 @@ let slot_order : anchor_slot -> int = function
   | `EntranceLamp -> 17
   | `Brazier -> 18
   | `ForestThicket -> 19
+  | `ForestDeepThicket -> 20
 ;;
 
 type slot_demand =
@@ -287,7 +288,8 @@ let role_of_slot : anchor_slot -> room_role option = function
   | `Lever
   | `GatePack
   | `CallSpawn
-  | `ForestThicket -> None
+  | `ForestThicket
+  | `ForestDeepThicket -> None
 ;;
 
 let new_requirement role n size : room_requirement =
