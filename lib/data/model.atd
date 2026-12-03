@@ -1,15 +1,9 @@
 type transform <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 
-type shadow_casting_mode = 
-  [ Off
-  | On
-  ]
-
 type model =
   { path : string <ocaml valid="Validation.validate_file \"model/\" \".glb\"">;
     transform : transform;
-    shadow_casting_mode: shadow_casting_mode;
   }
 
 type model_anchor_position = 
@@ -28,7 +22,6 @@ type model_variant =
 
 type model_anchor = {
     position: model_anchor_position;
-    local_transform: transform;
     variant: model_variant;
 }
 

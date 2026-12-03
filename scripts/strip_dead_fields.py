@@ -9,10 +9,9 @@ from pathlib import Path
 # Keep this table in sync with the matching schema, editor and documentation removals.
 GROUPS = {
     "animation": ("animation_set", "original_duration", "requires_sheath_weapon"),
-    "model": ("local_transform", "shadow_casting_mode", "pivot_offset", "socket"),
+    "model": ("local_transform", "shadow_casting_mode", "pivot_offset", "socket", "colors"),
     "quest": ("assignee",),
     "presentation": (
-        "colors",
         "text_color",
         "text_over_color",
         "theme_color",

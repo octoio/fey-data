@@ -465,7 +465,6 @@ let minimal_character =
     variant = None;
     body_radius = None;
     faction = None;
-    pivot_offset = minimal_vector3;
     vision_range = 1.0;
     auto_attack = Some minimal_entity_reference;
     skills = [];
@@ -517,8 +516,7 @@ let minimal_transform =
 
 let minimal_model =
   { Data.Model_t.path = "model/minimal.glb";
-    transform = minimal_transform;
-    shadow_casting_mode = `Off
+    transform = minimal_transform
   }
 ;;
 
