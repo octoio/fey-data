@@ -887,8 +887,6 @@ module PresentationValidationTests = struct
     check bool "scale too big" false (validate_prop_scale (Some 50.))
   ;;
 
-  let entry slot cue : Data.Weapon_class_t.animation_set_entry = { slot; cue; variant = 0 }
-
   let test_weapon_class_categories () =
     check bool "one" true (validate_weapon_class_categories [ `Bow ]);
     check bool "two" true (validate_weapon_class_categories [ `OneHandSword; `OneHandAxe ]);
@@ -908,17 +906,6 @@ module PresentationValidationTests = struct
     check bool "twice" false (validate_weapon_off_hands (weapon `MainHand [ `Shield; `Shield ]))
   ;;
 
-  let test_animation_set () =
-    check bool "empty" true (validate_animation_set []);
-    check bool "attack" true (validate_animation_set [ entry `BasicAttack `AttackShoot ]);
-    check bool "stance" true
-      (validate_animation_set
-         [ entry `Idle `Idle; entry `Walk `Walk; entry `Run `Run; entry `Hit `HitBlocked; entry `Death `Death ]);
-    check bool "an attack cue in the idle slot" false (validate_animation_set [ entry `Idle `AttackSlash ]);
-    check bool "an idle cue as the basic attack" false (validate_animation_set [ entry `BasicAttack `Idle ]);
-    check bool "a slot twice" false
-      (validate_animation_set [ entry `BasicAttack `AttackSlash; entry `BasicAttack `AttackStab ])
-  ;;
 end
 
 let presentation_validation_tests =
@@ -928,8 +915,7 @@ let presentation_validation_tests =
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
     "validate_stage_props", `Quick, PresentationValidationTests.test_stage_props;
     "validate_weapon_class_categories", `Quick, PresentationValidationTests.test_weapon_class_categories;
-    "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands;
-    "validate_animation_set", `Quick, PresentationValidationTests.test_animation_set
+    "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands
   ]
 ;;
 

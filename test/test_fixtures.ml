@@ -257,7 +257,6 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
     categories = [ `OneHandSword ];
-    animation_set = [ { slot = `BasicAttack; cue = `AttackSlash; variant = 0 } ];
     models = None
   }
 ;;
@@ -715,9 +714,7 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_animation_source_internal =
   { Data.Animation_t.cue = `AttackGeneric;
     variant = 0;
-    original_duration = 0.0;
-    looping = false;
-    requires_sheath_weapon = false
+    looping = false
   }
 ;;
 
