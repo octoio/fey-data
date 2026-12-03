@@ -90,6 +90,21 @@ let test_dataset_field_accessors () =
     (List.length entity_refs)
 ;;
 
+let test_unreached_entities_uses_declared_roots_and_extracted_references () =
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/quest.json", minimal_quest_entity_definition;
+        "data/json/stage.json", minimal_stage_entity_definition;
+        "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
+        "data/json/skill.json", minimal_skill_entity_definition ]
+  in
+  let unreached = Dataset.unreached_entities dataset in
+  check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
+  check bool "quest references reach stage" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Stage) unreached);
+  check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
+  check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
+;;
+
 (* Test Entity Reference Extraction *)
 let test_entity_reference_of_entity_definition () =
   let weapon_entity_ref =
@@ -2611,6 +2626,7 @@ let dataset_tests =
     test_case "Entity specific extractions" `Quick test_entity_specific_extractions;
     test_case "Error accumulation" `Quick test_error_accumulation;
     test_case "Definition accumulation" `Quick test_definition_accumulation
+    ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
   ]
 ;;
 

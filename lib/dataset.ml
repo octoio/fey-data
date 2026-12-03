@@ -360,6 +360,51 @@ let extract_entity_reference dataset : Data.Common_t.entity_reference list =
   |> List.flatten
 ;;
 
+(* Entity types read directly at run time, rather than reached through another entity.
+   See the adjacent comments for the reader of each root type. *)
+let reachability_root_types : Data.Common_t.entity_type list =
+  [ `Quest (* quest catalog: fey-rs/crates/fey_core/src/quest/catalog.rs:178 *)
+  ; `Achievement (* player progression: fey-rs/crates/fey_core/src/quest/catalog.rs:198 *)
+  ; `QuestDifficulty (* board tiers: fey-rs/crates/fey_core/src/quest/catalog.rs:203 *)
+  ; `SkillBook (* fixed level-up book: fey-rs/crates/fey_core/src/sim/items.rs:27 *)
+  ; `DropTable (* monster loot pool: fey-rs/crates/fey_core/src/sim/items.rs:32 *)
+  ; `Stat (* stat rules: fey-rs/crates/fey_core/src/data.rs:760 *)
+  ; `Quality (* item quality validation: fey-rs/crates/fey_core/src/data.rs:949 *)
+  ; `Character (* starting character/kit table: fey-rs/crates/fey_core/src/data.rs:730 *)
+  ; `Balance (* global rules: fey-rs/crates/fey_core/src/data.rs:741 *)
+  ]
+;;
+
+let unreached_entities dataset : Data.Common_t.entity_reference list =
+  let definitions = take_definitions dataset in
+  let refs = List.map entity_reference_of_entity_definition definitions in
+  let by_id = List.combine refs definitions in
+  let edges =
+    List.map
+      (fun ((source : Data.Common_t.entity_reference), definition) ->
+         source.id,
+         extract_entity_reference_from_entity_definition definition
+         |> List.map (fun (reference : Data.Common_t.entity_reference) -> reference.id))
+      by_id
+  in
+  let roots =
+    List.filter (fun (reference : Data.Common_t.entity_reference) ->
+      List.mem reference.entity_type reachability_root_types) refs
+    |> List.map (fun (reference : Data.Common_t.entity_reference) -> reference.id)
+  in
+  let rec walk seen = function
+    | [] -> seen
+    | id :: pending when List.mem id seen -> walk seen pending
+    | id :: pending ->
+      let targets = Option.value (List.assoc_opt id edges) ~default:[] in
+      walk (id :: seen) (targets @ pending)
+  in
+  let reached = walk [] roots in
+  List.filter
+    (fun (reference : Data.Common_t.entity_reference) -> not (List.mem reference.id reached))
+    refs
+;;
+
 let contains_error dataset =
   List.exists (fun { error; _ } -> error <> None) dataset.errors
 ;;
