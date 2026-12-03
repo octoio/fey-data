@@ -23,15 +23,6 @@ type zone_detection_type =
   [ Trigger
   ]
 
-(* Gameplay markers owned by a stage; transforms are world space *)
-type anchor = {
-  anchor_type <json name="type">: anchor_type;
-  metadata: metadata;
-  transform: transform;
-  (* On a stage with a generator: which generated slot this anchor is; see [anchor_binding] *)
-  ?binding: anchor_binding option;
-}
-
 (* [models] = the keys of the pack props a zone can stand as (a cocoon): the sim picks one per run from the run seed
    and the anchor's binding ordinal, so the zones of a slot rotate through the list and differ. Absent = a bare disc *)
 type anchor_zone = {
@@ -71,7 +62,6 @@ type anchor_quest_board = {
   anchor_type <json name="type">: anchor_type;
   metadata: metadata;
   transform: transform;
-  ?binding: anchor_binding option;
   model: string <ocaml valid="Validation.string_min_length 1">;
 }
 
@@ -150,7 +140,6 @@ type anchor_merchant = {
   anchor_type <json name="type">: anchor_type;
   metadata: metadata;
   transform: transform;
-  ?binding: anchor_binding option;
   model: string <ocaml valid="Validation.string_min_length 1">;
   outfit: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Equipment">;
   prices: rarity_prices;

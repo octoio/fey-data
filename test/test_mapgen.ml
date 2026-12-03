@@ -44,7 +44,6 @@ let requirement ?(hard = true) ?placement ?path ?min_spacing ?prefab role min ma
 let placement ?(farthest = false) ?(min_depth = 0) ?(chokepoint = false) () : G.room_placement =
   { farthest = (if farthest then Some true else None);
     min_depth = (if min_depth = 0 then None else Some min_depth);
-    max_depth = None;
     chokepoint = (if chokepoint then Some true else None)
   }
 ;;
@@ -93,7 +92,7 @@ let crypt : G.generator_spec =
     connections =
       { main_path = range 8 10; loops = range 1 2; maze = None; dead_ends = true; branch_len = range 1 2 };
     forbidden_adjacent = Some [ { a = `Rest; b = `Boss }; { a = `Entrance; b = `Ambush } ];
-    pinned = Some [ { prefab = shrine; role = `Rest; at = None; facing = None } ];
+    pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
     fill = `Combat;
@@ -103,8 +102,7 @@ let crypt : G.generator_spec =
     gates = None;
     sewer = None;
     water = None;
-    seed_policy = `PerRun;
-    fixed_seed = None
+    seed_policy = `PerRun
   }
 ;;
 
@@ -168,7 +166,7 @@ let test_an_infeasible_spec_lists_every_problem () =
 ;;
 
 let test_prefabs_must_exist_and_match_the_generator () =
-  let unknown = { crypt with pinned = Some [ { prefab = reference `RoomPrefab "Nope"; role = `Rest; at = None; facing = None } ] } in
+  let unknown = { crypt with pinned = Some [ { prefab = reference `RoomPrefab "Nope"; role = `Rest } ] } in
   check bool "unknown prefab" true (has_problem ~substring:"unknown prefab Nope" unknown);
   let wrong_kind =
     with_requirements
@@ -191,55 +189,19 @@ let test_prefabs_must_exist_and_match_the_generator () =
 ;;
 
 let test_impossible_pins_are_refused () =
-  let pin prefab role at : G.pinned_prefab =
-    { prefab; role; at = Some at; facing = Some `PosX }
-  in
-  let two_fixed =
-    { crypt with
-      pinned =
-        Some
-          [ pin nest `Boss { x = 0.; z = 0. };
-            pin shrine `Rest { x = 40.; z = 0. }
-          ]
-    }
-  in
-  check
-    bool
-    "two fixed positions"
-    true
-    (has_problem ~substring:"only one pinned prefab may have a fixed position" two_fixed);
   let no_room =
     { crypt with
-      pinned = Some [ { prefab = shrine; role = `Objective; at = None; facing = None } ]
+      pinned = Some [ { prefab = shrine; role = `Objective } ]
     }
   in
   check
     bool
     "a pin for a role no requirement makes"
     true
-    (has_problem ~substring:"needs a objective room" no_room);
-  let one_fixed =
-    { crypt with pinned = Some [ pin nest `Boss { x = 0.; z = 0. } ] }
-  in
-  check (list string) "one fixed boss arena is fine" [] (problems one_fixed)
+    (has_problem ~substring:"needs a objective room" no_room)
 ;;
 
-let test_the_seed_policy_and_par_must_agree () =
-  check
-    bool
-    "Fixed needs a seed"
-    true
-    (has_problem ~substring:"needs fixed_seed" { crypt with seed_policy = `Fixed });
-  check
-    bool
-    "PerRun with a seed"
-    true
-    (has_problem ~substring:"only used by seed policy Fixed" { crypt with fixed_seed = Some 1 });
-  check
-    (list string)
-    "Fixed with a seed"
-    []
-    (problems { crypt with seed_policy = `Fixed; fixed_seed = Some 7 });
+let test_par_must_not_be_upside_down () =
   check
     bool
     "par upside down"
@@ -998,7 +960,7 @@ let test_the_generator_spec_round_trips_through_json () =
     bool
     "optional fields are left out"
     false
-    (Base.String.is_substring json ~substring:"fixed_seed")
+    (Base.String.is_substring json ~substring:"\"gates\"")
 ;;
 
 let () =
@@ -1009,7 +971,7 @@ let () =
           test_case "An infeasible spec lists every problem" `Quick test_an_infeasible_spec_lists_every_problem;
           test_case "Prefabs must exist and match the generator" `Quick test_prefabs_must_exist_and_match_the_generator;
           test_case "Impossible pins are refused" `Quick test_impossible_pins_are_refused;
-          test_case "Seed policy and par must agree" `Quick test_the_seed_policy_and_par_must_agree;
+          test_case "Par must not be upside down" `Quick test_par_must_not_be_upside_down;
           test_case "A sewer is a crypt with a sluice and fords" `Quick test_a_sewer_is_a_crypt_with_a_sluice_and_fords;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
