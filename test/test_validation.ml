@@ -504,7 +504,13 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
        { base with
          skittish;
          faction = Some `Folk;
-         skills = [ Test_fixtures.minimal_entity_reference ] })
+         skills = [ Test_fixtures.minimal_entity_reference ] });
+  let hit_and_run = Some true in
+  check bool "a hit-and-run monster" true (ok { base with hit_and_run; faction = Some `Wilds });
+  check bool "a hit-and-run structure is invalid" false (ok { base with hit_and_run; structure = Some true });
+  check bool "a hit-and-run lurker is invalid" false (ok { base with hit_and_run; lurks = Some true });
+  check bool "a hit-and-run animal is invalid" false
+    (ok { base with hit_and_run; skittish; faction = Some `Folk })
 ;;
 
 module QuestNodeIdValidationTests = struct

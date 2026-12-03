@@ -326,7 +326,8 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
 ;;
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
-   is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts) *)
+   is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
+   fighter is no structure, nest, lurker or animal *)
 let validate_character_body (c : Character_t.character) =
   let flag = Option.value ~default:false in
   let side_ok faction = Option.fold ~none:true ~some:faction c.faction in
@@ -342,7 +343,10 @@ let validate_character_body (c : Character_t.character) =
         && c.skills = []
         && Option.fold ~none:false ~some:(function `Folk -> true | _ -> false) c.faction)
   in
-  ambient_ok && skittish_ok
+  let hit_and_run_ok =
+    (not (flag c.hit_and_run)) || (plain && (not (flag c.lurks)) && Option.is_none c.skittish)
+  in
+  ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
