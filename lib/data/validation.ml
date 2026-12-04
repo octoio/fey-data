@@ -123,6 +123,11 @@ let validate_quest (quest : Quest_t.quest) =
   validate_quest_node_ids quest && quest_optional_placement_ok ~in_parallel:false quest.root
 ;;
 
+(* The flanker's arrival status is the flanker's: no arrival without a flanker *)
+let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
+  Option.is_some drains.flanker || Option.is_none drains.flanker_arrives_under
+;;
+
 (* A controlled summon is steered for its lifetime, so it needs one *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   match node.controlled with
