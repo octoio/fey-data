@@ -210,27 +210,57 @@ let escort_character_errors definitions =
     (escorted_characters definitions)
 ;;
 
-(* Every spawn of a quest tree, and every (character, anchor) a Rehome of it names *)
+(* Every spawn a quest's actions make: its Spawn actions and the groups its StartReinforcements send *)
 let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_spawns children
   | `Protect { child; _ } -> quest_spawns child
-  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Action { action = `Spawn { spawn; _ } | `StartReinforcements { spawn; _ }; _ } -> [ spawn ]
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
 
-(* Tier eligibility includes the groups emitted by Channel objectives. Keep this traversal
-   separate: other quest validations intentionally inspect only scripted Spawn actions. *)
+(* Whether the character [reference] names is hostile to the party, read from the Balance entity's
+   faction_relations as fey_core's [Relations::hostile_to_party] reads them: a pair holds both ways, a
+   faction is its own friend, an unlisted pair is neutral, an absent faction is Neutral. No Balance: nothing
+   is hostile *)
+let hostile_to_party definitions =
+  let relations =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Balance { entity; _ } -> entity.Data.Balance_t.faction_relations
+        | _ -> [])
+      definitions
+  in
+  let hostile faction =
+    faction <> `Adventurers
+    && List.exists
+         (fun (pair : Data.Balance_t.faction_relation) ->
+           pair.relation = `Hostile
+           && ((pair.a = `Adventurers && pair.b = faction) || (pair.b = `Adventurers && pair.a = faction)))
+         relations
+  in
+  fun reference ->
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          hostile (Option.value entity.Data.Character_t.faction ~default:`Neutral)
+          && Dataset.entity_reference_of_entity_definition definition = reference
+        | _ -> false)
+      definitions
+;;
+
+(* Tier eligibility also counts the groups emitted by Channel objectives *)
 let rec tier_quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map tier_quest_spawns children
   | `Protect { child; _ } -> tier_quest_spawns child
-  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
-  | `Action { action = `StartReinforcements { spawn; _ }; _ } -> [ spawn ]
   | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
-  | `Action _ | `Objective _ | `Wait _ -> []
+  | `Action _ as node -> quest_spawns node
+  | `Objective _ | `Wait _ -> []
 ;;
 
 let tiered_quest_spawn_error_messages definitions =
@@ -243,18 +273,7 @@ let tiered_quest_spawn_error_messages definitions =
         | _ -> false)
       definitions
   in
-  let hostile reference =
-    List.exists
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Character { entity; _ } ->
-          (match entity.Data.Character_t.faction with
-           | Some (`Wilds | `Slimes | `Crypt) ->
-             Dataset.entity_reference_of_entity_definition definition = reference
-           | _ -> false)
-        | _ -> false)
-      definitions
-  in
+  let hostile = hostile_to_party definitions in
   List.filter_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -335,18 +354,7 @@ let rehome_error_messages definitions =
 (* A spawn "set on the party" (target_adventurer_on_spawn) must be of a character hostile to it: an animal or a ward
    is never sent at the party *)
 let aggro_spawn_error_messages definitions =
-  let hostile_to_party reference =
-    List.exists
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Character { entity; _ } ->
-          (match entity.Data.Character_t.faction with
-           | Some (`Wilds | `Slimes | `Crypt) ->
-             Dataset.entity_reference_of_entity_definition definition = reference
-           | _ -> false)
-        | _ -> false)
-      definitions
-  in
+  let hostile_to_party = hostile_to_party definitions in
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -379,11 +387,7 @@ let tier_companion_error_messages definitions =
         predicate definition && Dataset.entity_reference_of_entity_definition definition = reference)
       definitions
   in
-  let hostile reference =
-    exists reference (function
-      | `Character { entity = { faction = Some (`Wilds | `Slimes | `Crypt); _ }; _ } -> true
-      | _ -> false)
-  in
+  let hostile = hostile_to_party definitions in
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -1399,6 +1403,69 @@ let auto_attack_error_messages definitions =
     definitions
 ;;
 
+(* A character's starting kit (starting_equipment, then starting_weapons) is all worn at once, by the rules of
+   fey_core's [Inventory::equip]: one piece per equipment category; one weapon in each hand, a two-hander taking
+   both; an off-hand weapon only of a category the main-hand weapon names in its off_hands. A non-player character
+   wears its kit with nothing in a bag, so a piece left over would sit unequipped (fey-rs #479) *)
+let kit_wear_error_messages definitions =
+  let find reference =
+    List.find_opt
+      (fun definition -> Dataset.entity_reference_of_entity_definition definition = reference)
+      definitions
+  in
+  let equipment =
+    List.filter_map (fun reference ->
+      match find reference with
+      | Some (`Equipment { entity; _ }) -> Some (reference.Data.Common_t.key, entity.Data.Equipment_t.category)
+      | _ -> None)
+  in
+  let weapons =
+    List.filter_map (fun reference ->
+      match find reference with
+      | Some (`Weapon { entity; _ }) -> Some (reference.Data.Common_t.key, entity.Data.Weapon_t.hand, entity)
+      | _ -> None)
+  in
+  let rec duplicate_categories = function
+    | [] -> []
+    | (key, category) :: rest ->
+      (match List.find_opt (fun (_, c) -> c = category) rest with
+       | Some (other, _) -> [ key, other ]
+       | None -> [])
+      @ duplicate_categories rest
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity; _ } ->
+        let pieces = equipment (Option.value entity.Data.Character_t.starting_equipment ~default:[]) in
+        let held = weapons (Option.value entity.starting_weapons ~default:[]) in
+        let in_hand hands = List.filter (fun (_, hand, _) -> List.mem hand hands) held in
+        let mains = in_hand [ `MainHand; `TwoHand ]
+        and offs = in_hand [ `OffHand; `TwoHand ] in
+        let names l = String.concat ", " (List.map (fun (k, _, _) -> k) l) in
+        List.map
+          (fun (a, b) ->
+            Printf.sprintf "Character %s: starting equipment %s and %s take the same slot" key a b)
+          (duplicate_categories pieces)
+        @ (if List.length mains > 1
+           then [ Printf.sprintf "Character %s: starting weapons %s cannot all be in the main hand" key (names mains) ]
+           else [])
+        @ (if List.length offs > 1
+           then [ Printf.sprintf "Character %s: starting weapons %s cannot all be in the off hand" key (names offs) ]
+           else [])
+        @ (match mains, offs with
+        | [ (main, `MainHand, main_entity) ], [ (off, `OffHand, off_entity) ]
+          when not (List.mem off_entity.Data.Weapon_t.category main_entity.Data.Weapon_t.off_hands) ->
+          [ Printf.sprintf
+              "Character %s: starting weapon %s does not allow %s in the off hand (its off_hands)"
+              key
+              main
+              off ]
+           | _ -> [])
+      | _ -> [])
+    definitions
+;;
+
 (* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
    feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
    with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
@@ -1716,6 +1783,7 @@ let validate_entity_definitions dataset =
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
+  let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let errors =
@@ -1751,6 +1819,7 @@ let validate_entity_definitions dataset =
        @ conversion_errors
        @ character_sheet_errors
        @ auto_attack_errors
+       @ kit_wear_errors
        @ free_skill_errors
        @ cleanse_errors)
   in

@@ -974,31 +974,45 @@ let test_a_cleanse_aimed_at_enemies_is_refused () =
   check int "a cleanse of the caster" 0 (List.length (cleanse_errors (`Self { mechanic_type = `Self }) `Any))
 ;;
 
-let aggro_spawn_errors ~faction =
+(* [action spawn] is the JSON of the action that makes the spawn record [spawn] *)
+let aggro_spawn_errors ?(action = Printf.sprintf {|{"type":"Spawn","spawn":%s}|}) ~faction () =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
       { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "Beast"; version = 1;
         id = "ownr:Character:Beast:1";
         entity = { minimal_character with Data.Character_t.faction = Some faction } }
   in
+  let spawn =
+    Printf.sprintf
+      {|{"spawn_count":1,"character":%s,"anchor":%s,"target_adventurer_on_spawn":true}|}
+      (ref_json "Character" "Beast") (ref_json "Anchor" "Pen")
+  in
   let root =
     Data.Quest_j.quest_node_internal_of_string
-      (Printf.sprintf
-         {|{"type":"Action","id":1,"name":"pour","action":{"type":"Spawn","spawn":{"spawn_count":1,"character":%s,"anchor":%s,"target_adventurer_on_spawn":true}}}|}
-         (ref_json "Character" "Beast") (ref_json "Anchor" "Pen"))
+      (Printf.sprintf {|{"type":"Action","id":1,"name":"pour","action":%s}|} (action spawn))
   in
   let quest : Data.Entity_t.entity_definition_internal =
     `Quest
       { Data.Entity_t.owner = "ownr"; entity_type = `Quest; key = "Q"; version = 1;
         id = "ownr:Quest:Q:1"; entity = { minimal_quest with Data.Quest_t.root } }
   in
-  Validate.aggro_spawn_error_messages [ character; quest ]
+  Validate.aggro_spawn_error_messages [ party_balance_entity_definition; character; quest ]
 ;;
 
 let test_only_a_hostile_spawn_may_be_set_on_the_party () =
-  check int "a monster" 0 (List.length (aggro_spawn_errors ~faction:`Wilds));
-  check int "a ward" 1 (List.length (aggro_spawn_errors ~faction:`Folk));
-  check int "a neutral" 1 (List.length (aggro_spawn_errors ~faction:`Neutral))
+  check int "a monster" 0 (List.length (aggro_spawn_errors ~faction:`Wilds ()));
+  check int "a ward" 1 (List.length (aggro_spawn_errors ~faction:`Folk ()));
+  check int "a neutral" 1 (List.length (aggro_spawn_errors ~faction:`Neutral ()))
+;;
+
+let test_a_bandits_spawn_may_be_set_on_the_party () =
+  check int "a bandit" 0 (List.length (aggro_spawn_errors ~faction:`Bandits ()))
+;;
+
+let test_a_reinforcement_spawn_is_checked_like_any_spawn () =
+  let action = Printf.sprintf {|{"type":"StartReinforcements","spawn":%s,"interval":20.0,"cap":2,"rewards":false}|} in
+  check int "a ward sent at the party by reinforcements" 1
+    (List.length (aggro_spawn_errors ~action ~faction:`Folk ()))
 ;;
 
 let ambient_spawn_errors ~team ~radius =
@@ -1623,17 +1637,57 @@ let completability_dataset root =
     ]
 ;;
 
+let kit_wear_errors ?(equipment = []) weapons =
+  let reference kind key = Data.Common_j.entity_reference_of_string (ref_json kind key) in
+  let weapon (key, category, hand) : Data.Entity_t.entity_definition_internal =
+    `Weapon
+      { Data.Entity_t.owner = "ownr"; entity_type = `Weapon; key; version = 1;
+        id = Printf.sprintf "ownr:Weapon:%s:1" key;
+        entity = { minimal_weapon with Data.Weapon_t.category; hand } }
+  in
+  let piece (key, category) : Data.Entity_t.entity_definition_internal =
+    `Equipment
+      { Data.Entity_t.owner = "ownr"; entity_type = `Equipment; key; version = 1;
+        id = Printf.sprintf "ownr:Equipment:%s:1" key;
+        entity = { minimal_equipment with Data.Equipment_t.category } }
+  in
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "Kitted"; version = 1;
+        id = "ownr:Character:Kitted:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.starting_equipment =
+              Some (List.map (fun (key, _) -> reference "Equipment" key) equipment);
+            starting_weapons = Some (List.map (fun (key, _, _) -> reference "Weapon" key) weapons) } }
+  in
+  List.length
+    (Validate.kit_wear_error_messages
+       ((character :: List.map weapon weapons) @ List.map piece equipment))
+;;
+
+let test_a_starting_kit_is_all_worn_at_once () =
+  let sword = "Sword", `OneHandSword, `MainHand in
+  check int "a sword and the shield it allows" 0 (kit_wear_errors [ sword; "Shield", `Shield, `OffHand ]);
+  check int "two swords for one main hand" 1 (kit_wear_errors [ sword; "Sword2", `OneHandSword, `MainHand ]);
+  check int "a sword and a focus it does not allow" 1 (kit_wear_errors [ sword; "Focus", `Focus, `OffHand ]);
+  check int "a two-hander and a shield" 1
+    (kit_wear_errors [ "Maul", `TwoHandMace, `TwoHand; "Shield", `Shield, `OffHand ]);
+  check int "a hood and a cap for one head" 1
+    (kit_wear_errors ~equipment:[ "Hood", `Head; "Cap", `Head ] [])
+;;
+
 let sequence_node id children =
   `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
 ;;
 
-let test_every_tiered_quest_flags_a_spawn () =
+let tiered_quest_flags_a_spawn ~faction =
   let hostile =
     match minimal_character_entity_definition with
     | `Character definition ->
       `Character
         { definition with
-          entity = { definition.entity with Data.Character_t.faction = Some `Wilds }
+          entity = { definition.entity with Data.Character_t.faction = Some faction }
         }
     | _ -> assert false
   in
@@ -1647,7 +1701,8 @@ let test_every_tiered_quest_flags_a_spawn () =
   in
   let dataset tier_adds =
     TestFixtures.create_dataset_with_definitions
-      [ ("data/json/character.json", hostile);
+      [ ("data/json/balance.json", party_balance_entity_definition);
+        ("data/json/character.json", hostile);
         ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
         ("data/json/quest.json", quest_definition_with_root (spawn_node tier_adds))
       ]
@@ -1668,6 +1723,10 @@ let test_every_tiered_quest_flags_a_spawn () =
        (errors (Some true)))
 ;;
 
+let test_every_tiered_quest_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Wilds
+
+let test_a_tiered_quest_of_bandits_only_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Bandits
+
 let test_tier_companion_validation_messages_name_the_quest () =
   let hostile = match minimal_character_entity_definition with
     | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Wilds } }
@@ -1681,7 +1740,8 @@ let test_tier_companion_validation_messages_name_the_quest () =
     let root = `Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } } in
     let quest = quest_definition_with_root root in
     let dataset = TestFixtures.create_dataset_with_definitions
-      [ ("data/json/character.json", hostile);
+      [ ("data/json/balance.json", party_balance_entity_definition);
+        ("data/json/character.json", hostile);
         ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
         ("data/json/quest.json", quest) ] in
     Validate.validate_entity_definitions dataset |> fun d ->
@@ -1704,7 +1764,7 @@ let test_tier_companion_validation_messages_name_the_quest () =
   let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
   let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
   let friendly_data = TestFixtures.create_dataset_with_definitions
-    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
+    [ ("data/json/balance.json", party_balance_entity_definition); ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
   let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
     List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
   check bool "nonhostile character identifies quest" true
@@ -2731,6 +2791,14 @@ let dataset_tests =
       `Quick
       test_only_a_hostile_spawn_may_be_set_on_the_party;
     test_case
+      "A Bandits spawn may be set on the party"
+      `Quick
+      test_a_bandits_spawn_may_be_set_on_the_party;
+    test_case
+      "A reinforcement spawn is checked like any spawn"
+      `Quick
+      test_a_reinforcement_spawn_is_checked_like_any_spawn;
+    test_case
       "Background life is spawned on an open area"
       `Quick
       test_background_life_is_spawned_on_an_open_area;
@@ -2760,6 +2828,8 @@ let dataset_tests =
       test_drop_item_entries_need_item_chances;
     test_case "Quest tiers" `Quick test_quest_tiers;
     test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
+    test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;
+    test_case "a_starting_kit_is_all_worn_at_once" `Quick test_a_starting_kit_is_all_worn_at_once;
     test_case "tier_companion_validation_messages_name_the_quest" `Quick test_tier_companion_validation_messages_name_the_quest;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
