@@ -12,6 +12,7 @@ type stage_theme =
   | Crypt
   | Swamp
   | Sewer
+  | Maze
   ]
 
 (* What an obstacle looks like on the client; the simulation never reads it. *)
