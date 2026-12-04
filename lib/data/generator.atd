@@ -192,6 +192,21 @@ type water_rules = {
   effects: ground_effect list <ocaml valid="Validation.list_min_length 1">;
 }
 
+(* Turns a Crypt into a maze (fey-rs #541, docs/design/mapgen.md "Maze"): a square grid of cells whose walls stand on the
+   cell boundaries, chambers of [chamber] x [chamber] cells (the entrance in a corner, the boss's at the centre, the
+   combat chambers at seeded free spots) and one-cell passages everywhere else, joined by a randomized depth-first
+   tree and a few short loops. *)
+type maze_rules = {
+  (* Cells per side of the square grid; odd, so the grid has a middle cell. *)
+  cells: int;
+  (* Cells per side of a chamber; odd, so a chamber has a middle cell. *)
+  chamber: int;
+  (* Share of the walls the tree left closed between two different rooms that are opened as loops (0 to 0.5). *)
+  loops: float;
+  (* A loop opens only between two rooms at most this many tree steps apart, so it never cuts the long way short. *)
+  loop_span: int;
+}
+
 (* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
    the camera. Its home stands at the trees' edge, and the strip from its home disc toward the camera, [open_clearance]
    units long, is clear of every tree's canopy, so no tree hides it. The generator checks that the clearings the spec
@@ -227,6 +242,8 @@ type generator_spec = {
      (fey-rs #333). *)
   ?water: water_rules option;
   ?wildlife: wildlife_rules option;
+  (* Turns a Crypt into a maze of narrow paths (fey-rs #541); a maze has no sewer and no gates. *)
+  ?maze: maze_rules option;
 }
 
 (* A generated stage's anchor is the [ordinal]-th (default 0, counted by room depth then room) anchor of [slot] in the

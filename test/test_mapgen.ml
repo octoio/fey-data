@@ -102,6 +102,7 @@ let crypt : G.generator_spec =
     par = None;
     gates = None;
     sewer = None;
+    maze = None;
     water = None;
     wildlife = None;
   }
@@ -473,6 +474,22 @@ let test_a_sewer_is_a_crypt_with_a_sluice_and_fords () =
     "forest"
     true
     (has_problem ~substring:"only a Crypt generator is a sewer" { crypt with sewer; generator = `Forest })
+;;
+
+let test_a_maze_is_a_crypt_without_sewer_or_gates () =
+  let maze : G.maze_rules option = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10 } in
+  let plain = { crypt with gates = None } in
+  check bool "a crypt maze" false (has_problem ~substring:"maze" { plain with maze });
+  check
+    bool
+    "gates"
+    true
+    (has_problem ~substring:"a maze has no sewer and no gates" { plain with maze; gates = Some gates_of_crypt });
+  check
+    bool
+    "forest"
+    true
+    (has_problem ~substring:"only a Crypt generator is a maze" { plain with maze; generator = `Forest })
 ;;
 
 let test_only_a_forest_or_a_swamp_has_water_rules () =
@@ -1024,6 +1041,7 @@ let () =
           test_case "Impossible pins are refused" `Quick test_impossible_pins_are_refused;
           test_case "Par must not be upside down" `Quick test_par_must_not_be_upside_down;
           test_case "A sewer is a crypt with a sluice and fords" `Quick test_a_sewer_is_a_crypt_with_a_sluice_and_fords;
+          test_case "A maze is a crypt without sewer or gates" `Quick test_a_maze_is_a_crypt_without_sewer_or_gates;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
           test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
