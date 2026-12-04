@@ -3,6 +3,7 @@ type achievement_type =
   | SlimeExterminator
   | BoarDefender
   | ActTwoCleared
+  | BanditBreaker
   ]
 
 type metadata <ocaml from="Common"> = abstract
