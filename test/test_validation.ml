@@ -476,6 +476,8 @@ let test_a_spawn_cannot_assault_and_target_the_adventurers () =
       character = make_entity_reference ~entity_type:`Character ();
       anchor = make_entity_reference ~entity_type:`Anchor ();
       target_adventurer_on_spawn = adventurer;
+      tier_adds = None;
+      tier_companions = None;
       assault
     }
   in
@@ -504,7 +506,13 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
        { base with
          skittish;
          faction = Some `Folk;
-         skills = [ Test_fixtures.minimal_entity_reference ] })
+         skills = [ Test_fixtures.minimal_entity_reference ] });
+  let hit_and_run = Some true in
+  check bool "a hit-and-run monster" true (ok { base with hit_and_run; faction = Some `Wilds });
+  check bool "a hit-and-run structure is invalid" false (ok { base with hit_and_run; structure = Some true });
+  check bool "a hit-and-run lurker is invalid" false (ok { base with hit_and_run; lurks = Some true });
+  check bool "a hit-and-run animal is invalid" false
+    (ok { base with hit_and_run; skittish; faction = Some `Folk })
 ;;
 
 module QuestNodeIdValidationTests = struct
@@ -534,7 +542,6 @@ module QuestNodeIdValidationTests = struct
   let quest_with_root root =
     { Data.Quest_t.metadata = { Data.Common_t.title = "t"; description = "d" };
       origin = `QuestBoard;
-      assignee = `Team;
       difficulty = make_entity_reference ~entity_type:`QuestDifficulty ();
       stage = make_entity_reference ~entity_type:`Stage ();
       root;
@@ -794,30 +801,21 @@ let obstacle_validation_tests =
 ;;
 
 module GateValidationTests = struct
-  let lever : Data.Common_t.entity_reference option =
-    Some { id = "Octoio:Anchor:Lever:1"; owner = "Octoio"; entity_type = `Anchor; key = "Lever"; version = 1 }
-  ;;
-
-  let gate ?(id = "g") opening lever side_x side_z : Data.Stage_t.gate =
+  let gate ?(id = "g") opening : Data.Stage_t.gate =
     { id;
       obstacle =
         { kind = `Wall; shape = `Box; x = 1.; z = 2.; radius = None; half_x = Some 2.; half_z = Some 0.5;
           yaw = None; blocks_sight = None; prop = None };
-      starts_open = None; opening; lever; side_x; side_z; drains = None; open_prop = None }
+      opening; open_prop = None }
   ;;
 
   let test_validate_gates () =
     check bool "absent" true (validate_gates None);
-    check bool "quest needs no lever" true (validate_gates (Some [ gate `Quest None None None ]));
-    check bool "interact needs a lever" false (validate_gates (Some [ gate `Interact None None None ]));
-    check bool "interact" true (validate_gates (Some [ gate `Interact lever None None ]));
-    check bool "from side needs a side" false (validate_gates (Some [ gate `FromSide lever None None ]));
-    check bool "from side" true (validate_gates (Some [ gate `FromSide lever (Some 0.) (Some 1.) ]));
-    check bool "from side, zero vector" false (validate_gates (Some [ gate `FromSide lever (Some 0.) (Some 0.) ]));
+    check bool "quest gate" true (validate_gates (Some [ gate `Quest ]));
     check bool "ids are unique" false
-      (validate_gates (Some [ gate `Quest None None None; gate `Quest None None None ]));
+      (validate_gates (Some [ gate `Quest; gate `Quest ]));
     check bool "two ids" true
-      (validate_gates (Some [ gate `Quest None None None; gate ~id:"h" `Quest None None None ]))
+      (validate_gates (Some [ gate `Quest; gate ~id:"h" `Quest ]))
   ;;
 end
 
@@ -825,7 +823,7 @@ let gate_validation_tests = [ "validate_gates", `Quick, GateValidationTests.test
 
 module GroundValidationTests = struct
   let zone shape radius half_x half_z : Data.Stage_t.ground_zone =
-    { id = None; kind = `Water; shape; x = 1.; z = 2.; radius; half_x; half_z; yaw = None; effects = None }
+    { kind = `Water; shape; x = 1.; z = 2.; radius; half_x; half_z; yaw = None; effects = None }
   ;;
 
   let test_validate_ground_zones () =
@@ -841,49 +839,6 @@ let ground_validation_tests =
   [ "validate_ground_zones", `Quick, GroundValidationTests.test_validate_ground_zones ]
 ;;
 
-module ZoneIdValidationTests = struct
-  let zone id : Data.Stage_t.ground_zone =
-    { id; kind = `Water; shape = `Circle; x = 1.; z = 2.; radius = Some 1.; half_x = None; half_z = None; yaw = None;
-      effects = None }
-  ;;
-
-  let drain drains : Data.Stage_t.gate =
-    { (GateValidationTests.gate `Quest None None None) with drains }
-  ;;
-
-  let stage ground gates : Data.Stage_t.stage =
-    { metadata = { Data.Common_t.title = "t"; description = "d" };
-      scene_name = "s";
-      theme_color = { Data.Common_t.r = 0.; g = 0.; b = 0.; a = 1. };
-      theme = `Farm;
-      thumbnail_reference = None;
-      anchors = [];
-      quest = None;
-      obstacles = None;
-      decor = None;
-      ground;
-      gates;
-      generator = None }
-  ;;
-
-  let test_validate_stage_zone_ids () =
-    check bool "no ground" true (validate_stage_zone_ids (stage None None));
-    check bool "ids are unique" false
-      (validate_stage_zone_ids (stage (Some [ zone (Some "a"); zone (Some "a") ]) None));
-    check bool "zones without an id may repeat" true
-      (validate_stage_zone_ids (stage (Some [ zone None; zone None; zone (Some "a") ]) None));
-    check bool "a drained zone exists" true
-      (validate_stage_zone_ids (stage (Some [ zone (Some "a") ]) (Some [ drain (Some [ "a" ]) ])));
-    check bool "a drained zone must exist" false
-      (validate_stage_zone_ids (stage (Some [ zone (Some "a") ]) (Some [ drain (Some [ "b" ]) ])));
-    check bool "nothing to drain on a stage without ground" false
-      (validate_stage_zone_ids (stage None (Some [ drain (Some [ "a" ]) ])))
-  ;;
-end
-
-let zone_id_validation_tests =
-  [ "validate_stage_zone_ids", `Quick, ZoneIdValidationTests.test_validate_stage_zone_ids ]
-;;
 
 module PresentationValidationTests = struct
   let test_layer_id () =
@@ -939,8 +894,6 @@ module PresentationValidationTests = struct
     check bool "scale too big" false (validate_prop_scale (Some 50.))
   ;;
 
-  let entry slot cue : Data.Weapon_class_t.animation_set_entry = { slot; cue; variant = 0 }
-
   let test_weapon_class_categories () =
     check bool "one" true (validate_weapon_class_categories [ `Bow ]);
     check bool "two" true (validate_weapon_class_categories [ `OneHandSword; `OneHandAxe ]);
@@ -960,17 +913,6 @@ module PresentationValidationTests = struct
     check bool "twice" false (validate_weapon_off_hands (weapon `MainHand [ `Shield; `Shield ]))
   ;;
 
-  let test_animation_set () =
-    check bool "empty" true (validate_animation_set []);
-    check bool "attack" true (validate_animation_set [ entry `BasicAttack `AttackShoot ]);
-    check bool "stance" true
-      (validate_animation_set
-         [ entry `Idle `Idle; entry `Walk `Walk; entry `Run `Run; entry `Hit `HitBlocked; entry `Death `Death ]);
-    check bool "an attack cue in the idle slot" false (validate_animation_set [ entry `Idle `AttackSlash ]);
-    check bool "an idle cue as the basic attack" false (validate_animation_set [ entry `BasicAttack `Idle ]);
-    check bool "a slot twice" false
-      (validate_animation_set [ entry `BasicAttack `AttackSlash; entry `BasicAttack `AttackStab ])
-  ;;
 end
 
 let presentation_validation_tests =
@@ -980,8 +922,7 @@ let presentation_validation_tests =
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
     "validate_stage_props", `Quick, PresentationValidationTests.test_stage_props;
     "validate_weapon_class_categories", `Quick, PresentationValidationTests.test_weapon_class_categories;
-    "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands;
-    "validate_animation_set", `Quick, PresentationValidationTests.test_animation_set
+    "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands
   ]
 ;;
 
@@ -1515,6 +1456,7 @@ let merchant_outfit_tests = [ "outfit is equipment", `Quick, MerchantOutfitTests
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
     { anchor_type = `Chest;
+      body = None;
       metadata = Test_fixtures.minimal_metadata;
       transform = Test_fixtures.minimal_transform;
       binding = None;
@@ -1922,7 +1864,6 @@ let () =
       ("Obstacle Validation", obstacle_validation_tests);
       ("Gate Validation", gate_validation_tests);
       ("Ground Validation", ground_validation_tests);
-      ("Zone Id Validation", zone_id_validation_tests);
       ("Presentation Validation", presentation_validation_tests);
       ("Revive Hit Validation", revive_hit_validation_tests);
       ("Channel Validation", channel_validation_tests);

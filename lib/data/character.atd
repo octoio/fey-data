@@ -1,7 +1,6 @@
 type metadata <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
 type vector3 <ocaml from="Common"> = abstract
-type color <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type stat_sheet <ocaml from="Stat"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
@@ -36,19 +35,8 @@ type monster_rank =
   | Boss
   ]
 
-type character_variant_color_type = 
-  [ Primary
-  ]
-
-type character_variant_color = 
-  { color_type <json name="type">: character_variant_color_type;
-    color: color;
-  }
-
-
 type character_variant = 
-  { colors: character_variant_color list;
-    scale: vector3;
+  { scale: vector3;
   }
 
 (* A monster that gets angrier the longer a fight lasts: [after] seconds after it entered combat, the
@@ -94,10 +82,11 @@ type character =
     ?body_radius: float option <ocaml valid="Validation.float_min_if_some 0.1">;
     (* The side the character fights for; absent = Neutral (attacked by nobody, attacks nobody) *)
     ?faction: faction option;
-    pivot_offset: vector3;
     (* The aggro radius in units: how far this character notices an enemy. Strictly positive. *)
     vision_range: float <ocaml valid="Validation.float_positive">;
-    auto_attack: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+    (* The skill the character attacks with when it has no weapon. Absent = no auto attack: only for what never
+       attacks, a structure (the barn doors) or an animal ([skittish]); every other character names one. *)
+    ?auto_attack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
     skills: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Skill">;
     stat_sheet: stat_sheet;
     drop_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
@@ -122,6 +111,10 @@ type character =
     (* true: the monster goes for whoever in reach carries a healing skill instead of the threat holder
        (a taunt still wins) *)
     ?hunts_healers: bool option;
+    (* true: a melee monster fights hit and run: it closes in, lands its attack, then backs off out of melee reach
+       until its attack is ready again (fey-rs docs/systems/ai.md, "Hit and run"). Absent = false. Never a structure,
+       a nest, a lurker or an animal (their brains never close in). *)
+    ?hit_and_run: bool option;
     (* true: the character is not slowed by water ground (stage [ground_zone]). Absent = false. *)
     ?swims: bool option;
     (* true: the character lurks until it acts: from its spawn it cannot be targeted or seen (only a ripple shows on

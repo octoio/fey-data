@@ -217,7 +217,7 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
     match node with
     | `Sequence { children; _ } | `Parallel { children; _ } ->
       List.iter (walk optional) children
-    | `Timer { child; _ } | `Protect { child; _ } -> walk optional child
+    | `Protect { child; _ } -> walk optional child
     | `Wait _ -> ()
     | `Objective { condition; is_optional; _ } ->
       let opt = optional || is_optional in

@@ -75,11 +75,6 @@ type generator_kind =
   | Swamp
   ]
 
-(* PerRun: the layout seed is derived from the master seed, the stage and the run counter (a new layout every run). *)
-type seed_policy =
-  [ PerRun
-  ]
-
 (* A point on the ground plane *)
 type plane_point = {
   x: float;
@@ -216,7 +211,6 @@ type generator_spec = {
   (* What the water of a Forest (ponds, river, fords) or a Swamp (the one water zone under the islands and boardwalks) does
      (fey-rs #333). *)
   ?water: water_rules option;
-  seed_policy: seed_policy;
 }
 
 (* A generated stage's anchor is the [ordinal]-th (default 0, counted by room depth then room) anchor of [slot] in the

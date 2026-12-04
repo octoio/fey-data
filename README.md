@@ -106,7 +106,7 @@ A configured path `../<repo>/...` names the sibling `<repo>` of this checkout, t
 ## Entity Types
 
 Supports various game entity types including:
-- **Combat**: weapon, weapon_class (the animation set of a weapon category), character, skill, equipment, status
+- **Combat**: weapon, weapon_class (weapon categories and held/sheathed model placements), character, skill, equipment, status
 - **Assets**: audio, animation, model, image, cursor; `visual.atd` (the model layer an item or monster is drawn with)
 - **System**: quality, stat, drop, affix, requirement
 - **Map generation**: stage (the `theme` it is drawn with, required; an optional `generator` spec), anchor (an optional `binding` to a generated slot), room_prefab (a hand-made room); see below

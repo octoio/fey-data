@@ -254,7 +254,7 @@ let test_extract_entity_reference_from_stage () =
 let test_a_stage_names_its_theme () =
   let stage theme =
     Printf.sprintf
-      {|{"metadata":{"title":"t","description":""},"scene_name":"s","theme_color":{"r":1,"g":1,"b":1,"a":1},%s"anchors":[]}|}
+      {|{"metadata":{"title":"t","description":""},"scene_name":"s",%s"anchors":[]}|}
       theme
   in
   let parses json =
@@ -275,7 +275,7 @@ let test_stage_ground_effect_status_is_a_reference () =
     { status; who = `Walkers; period = 1.; durations = []; magnitude = 1.; path_cost = None }
   in
   let zone : Data.Stage_t.ground_zone =
-    { id = Some "water"; kind = `Water; shape = `Circle; x = 0.; z = 0.; radius = Some 1.; half_x = None;
+    { kind = `Water; shape = `Circle; x = 0.; z = 0.; radius = Some 1.; half_x = None;
       half_z = None; yaw = None; effects = Some [ effect ] }
   in
   let stage : Data.Entity_t.entity_definition_internal =
@@ -614,6 +614,33 @@ let test_a_rehome_needs_an_animal_and_an_area () =
   check int "an anchor without a radius" 1 (List.length (rehome_errors ~skittish:true ~radius:None))
 ;;
 
+let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
+  Validate.auto_attack_error_messages
+    [ `Character
+        { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+          id = "ownr:Character:C:1";
+          entity =
+            { minimal_character with
+              Data.Character_t.faction = Some `Folk;
+              structure;
+              auto_attack = (if auto_attack then Some minimal_entity_reference else None);
+              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } } ]
+;;
+
+let test_only_what_never_attacks_goes_without_an_auto_attack () =
+  check int "a monster with one" 0 (List.length (auto_attack_errors ~auto_attack:true ()));
+  check int "a monster without one" 1 (List.length (auto_attack_errors ~auto_attack:false ()));
+  check int "a structure without one" 0
+    (List.length (auto_attack_errors ~structure:(Some true) ~auto_attack:false ()));
+  check int "a structure with one" 1
+    (List.length (auto_attack_errors ~structure:(Some true) ~auto_attack:true ()));
+  check int "structure false is no structure" 1
+    (List.length (auto_attack_errors ~structure:(Some false) ~auto_attack:false ()));
+  check int "an animal without one" 0
+    (List.length (auto_attack_errors ~skittish:true ~auto_attack:false ()));
+  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -760,7 +787,7 @@ let test_an_animal_area_holds_nothing_the_party_uses () =
       check int (at ^ ": a zone counts by its own radius (4 + 3)") 1
         (errors ~rehome
            (area_anchor_json
-              {|"type":"Zone","detection":"Trigger","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0},"show_vfx":false|}
+              {|"type":"Zone","radius":3.0,"color":{"r":1.0,"g":1.0,"b":1.0,"a":1.0}|}
               "6.5"));
       check int (at ^ ": an anchor of another stage is not in the way") 0
         (errors ~stage_has_it:false ~rehome (party_anchor "Portal" "1.0")))
@@ -1267,6 +1294,90 @@ let sequence_node id children =
   `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
 ;;
 
+let test_every_tiered_quest_flags_a_spawn () =
+  let hostile =
+    match minimal_character_entity_definition with
+    | `Character definition ->
+      `Character
+        { definition with
+          entity = { definition.entity with Data.Character_t.faction = Some `Wilds }
+        }
+    | _ -> assert false
+  in
+  let spawn_node tier_adds =
+    `Action
+      { Data.Quest_t.node_type = `Action;
+        id = 1;
+        name = "spawn";
+        action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn = { minimal_spawn with tier_adds } }
+      }
+  in
+  let dataset tier_adds =
+    TestFixtures.create_dataset_with_definitions
+      [ ("data/json/character.json", hostile);
+        ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
+        ("data/json/quest.json", quest_definition_with_root (spawn_node tier_adds))
+      ]
+  in
+  let errors tier_adds = (Validate.validate_entity_definitions (dataset tier_adds)).errors in
+  let message = "has hostile spawns and is played on tiers" in
+  check bool "unflagged hostile spawn is rejected" true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         Option.fold ~none:false ~some:(fun e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:message) error)
+       (errors None));
+  check bool "flagged hostile spawn is accepted" false
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         Option.fold ~none:false ~some:(fun e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:message) error)
+       (errors (Some true)))
+;;
+
+let test_tier_companion_validation_messages_name_the_quest () =
+  let hostile = match minimal_character_entity_definition with
+    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Wilds } }
+    | _ -> assert false
+  in
+  let companion ?(tier=minimal_quest_difficulty_reference) ?(character=minimal_character_reference) ?(count=2) ?(health_factor=None) () =
+    { Data.Spawn_t.tier; character; count; health_factor }
+  in
+  let errors_for companion =
+    let spawn = { minimal_spawn with tier_companions = Some [ companion ] } in
+    let root = `Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } } in
+    let quest = quest_definition_with_root root in
+    let dataset = TestFixtures.create_dataset_with_definitions
+      [ ("data/json/character.json", hostile);
+        ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
+        ("data/json/quest.json", quest) ] in
+    Validate.validate_entity_definitions dataset |> fun d ->
+      List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors
+  in
+  let contains text errors = List.exists (fun error -> Base.String.is_substring error ~substring:text) errors in
+  let named_quest errors = contains "CompletabilityQuest" errors in
+  let missing_tier_errors = errors_for (companion ~tier:{ minimal_quest_difficulty_reference with key = "Missing"; id = "ownr:QuestDifficulty:Missing:1" } ()) in
+  check bool (String.concat " | " missing_tier_errors) true (named_quest missing_tier_errors && contains "tier companion references missing tier" missing_tier_errors);
+  let missing_character_errors = errors_for (companion ~character:{ minimal_character_reference with key = "Missing"; id = "ownr:Character:Missing:1" } ()) in
+  check bool (String.concat " | " missing_character_errors) true (named_quest missing_character_errors && contains "tier companion references missing character" missing_character_errors);
+  let count_errors = errors_for (companion ~count:0 ()) in
+  check bool "invalid count identifies quest" true (named_quest count_errors && contains "count must be at least 1" count_errors);
+  let factor_errors = errors_for (companion ~health_factor:(Some 0.) ()) in
+  check bool "invalid factor identifies quest" true (named_quest factor_errors && contains "health_factor must be greater than 0 and at most 1" factor_errors);
+  let friendly = match minimal_character_entity_definition with
+    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Folk } }
+    | _ -> assert false
+  in
+  let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
+  let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
+  let friendly_data = TestFixtures.create_dataset_with_definitions
+    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
+  let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
+    List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
+  check bool "nonhostile character identifies quest" true
+    (named_quest friendly_errors && contains "not hostile to the party" friendly_errors)
+;;
+
 let interact_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
   List.filter
@@ -1365,11 +1476,22 @@ let weapon_class_definition key categories =
 ;;
 
 let test_a_category_is_in_one_weapon_class () =
-  let count defs = List.length (weapon_class_errors defs) in
+  let errors defs = weapon_class_errors defs in
+  let count defs = List.length (errors defs) in
   check int "disjoint classes" 0
     (count [ weapon_class_definition "Swords" [ `OneHandSword; `OneHandAxe ]; weapon_class_definition "Bows" [ `Bow ] ]);
   check int "a shared category" 1
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])
+    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ]);
+  let message =
+    match (List.hd (errors [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])).error with
+    | Some error -> Atdgen_runtime.Util.Validation.string_of_error error
+    | None -> Alcotest.fail "the repeated category needs an error message"
+  in
+  List.iter
+    (fun name ->
+      check bool ("message names " ^ name) true
+        (Base.String.is_substring message ~substring:name))
+    [ "Dagger"; "Swords"; "Knives" ]
 ;;
 
 let pair_models : Data.Weapon_class_t.weapon_class_model list =
@@ -1532,8 +1654,9 @@ let character_with_sheet key character_type (sheet : Data.Stat_t.stat_sheet) =
         : Data.Entity_t.character_entity_definition) )
 ;;
 
-(* The base sheet of a character a player can be is written exactly by the display rule of each stat *)
-let test_a_player_sheet_is_what_the_card_writes () =
+(* The base sheet of every character, a player's or a monster's, is written exactly by the display rule of each
+   stat (#453, fey-rs #473) *)
+let test_a_character_sheet_is_what_the_card_writes () =
   let stats =
     [ stat_displayed `Armor "Armor" ~format:`Flat ~decimals:0;
       stat_displayed `CriticalChance "Crit" ~format:`Percent ~decimals:1;
@@ -1542,17 +1665,18 @@ let test_a_player_sheet_is_what_the_card_writes () =
   in
   let sheet = { minimal_stat_sheet with armor = 6.0; critical_chance = 0.055; health_regen = 0.44 } in
   let errors kind sheet = sheet_errors (character_with_sheet "Hero" kind sheet :: stats) in
-  check int "a sheet that shows is accepted" 0 (List.length (errors `Adventurer sheet));
+  check int "a player sheet that shows is accepted" 0 (List.length (errors `Adventurer sheet));
+  check int "a monster sheet that shows is accepted" 0 (List.length (errors `Slime sheet));
   check int "a folded armor is refused" 1 (List.length (errors `Adventurer { sheet with armor = 5.75 }));
   check int "a folded critical chance is refused" 1
     (List.length (errors `Adventurer { sheet with critical_chance = 0.0505 }));
-  check int "a monster keeps its folded sheet" 0 (List.length (errors `Slime { sheet with armor = 5.75 }));
-  match errors `Adventurer { sheet with armor = 5.75 } with
+  check int "a monster's folded armor is refused" 1 (List.length (errors `Slime { sheet with armor = 5.75 }));
+  match errors `Slime { sheet with health_regen = 0.274 } with
   | [ text ] ->
     List.iter
       (fun part ->
         check bool ("the error names " ^ part) true (Base.String.is_substring text ~substring:part))
-      [ "Hero"; "Armor"; "5.75"; "5 and 6" ]
+      [ "Hero"; "HealthRegen"; "0.274"; "steps of 0.01"; "0.27 and 0.28" ]
   | _ -> Alcotest.fail "expected one error"
 ;;
 
@@ -1896,6 +2020,7 @@ let chest_definition ~min_quality guard : Data.Entity_t.entity_definition_intern
       entity =
         `Chest
           { Data.Anchor_t.anchor_type = `Chest;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding = None;
@@ -2365,6 +2490,10 @@ let dataset_tests =
       `Quick
       test_a_rehome_needs_an_animal_and_an_area;
     test_case
+      "Only what never attacks goes without an auto attack"
+      `Quick
+      test_only_what_never_attacks_goes_without_an_auto_attack;
+    test_case
       "Only a hostile spawn may be set on the party"
       `Quick
       test_only_a_hostile_spawn_may_be_set_on_the_party;
@@ -2397,6 +2526,8 @@ let dataset_tests =
       `Quick
       test_drop_item_entries_need_item_chances;
     test_case "Quest tiers" `Quick test_quest_tiers;
+    test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
+    test_case "tier_companion_validation_messages_name_the_quest" `Quick test_tier_companion_validation_messages_name_the_quest;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
     test_case
@@ -2432,7 +2563,7 @@ let dataset_tests =
     test_case "An objective title fits the board card" `Quick test_an_objective_title_fits_the_board_card;
     test_case "A quest message fits the tracker" `Quick test_a_quest_message_fits_the_tracker;
     test_case "A point gain shows on the card" `Quick test_a_point_gain_shows_on_the_card;
-    test_case "A player sheet is what the card writes" `Quick test_a_player_sheet_is_what_the_card_writes;
+    test_case "A character sheet is what the card writes" `Quick test_a_character_sheet_is_what_the_card_writes;
     test_case
       "A kill objective may lean on the least the drains pour"
       `Quick

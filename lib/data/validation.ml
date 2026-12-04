@@ -74,7 +74,7 @@ let rec collect_quest_node_ids (node : Quest_t.quest_node_internal) =
   match node with
   | `Sequence { id; children; _ } | `Parallel { id; children; _ }
     -> id :: List.concat_map collect_quest_node_ids children
-  | `Timer { id; child; _ } | `Protect { id; child; _ } -> id :: collect_quest_node_ids child
+  | `Protect { id; child; _ } -> id :: collect_quest_node_ids child
   | `Objective { id; _ } | `Action { id; _ } | `Wait { id; _ } -> [ id ]
 ;;
 
@@ -90,7 +90,7 @@ let quest_node_flags (node : Quest_t.quest_node_internal) =
   | `Protect { optional; bonus_achievement; _ }
   | `Wait { optional; bonus_achievement; _ } -> optional = Some true, bonus_achievement <> None
   | `Objective { is_optional; _ } -> is_optional, false
-  | `Sequence _ | `Parallel _ | `Timer _ -> false, false
+  | `Sequence _ | `Parallel _ -> false, false
   | `Action _ -> false, false
 ;;
 
@@ -104,7 +104,7 @@ let rec quest_optional_placement_ok ~in_parallel (node : Quest_t.quest_node_inte
     List.for_all (quest_optional_placement_ok ~in_parallel:true) children
   | `Sequence { children; _ } ->
     List.for_all (quest_optional_placement_ok ~in_parallel:false) children
-  | `Timer { child; _ } | `Protect { child; _ } ->
+  | `Protect { child; _ } ->
     quest_optional_placement_ok ~in_parallel:false child
   | `Objective _ | `Action _ | `Wait _ -> true
 ;;
@@ -326,7 +326,8 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
 ;;
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
-   is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts) *)
+   is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
+   fighter is no structure, nest, lurker or animal *)
 let validate_character_body (c : Character_t.character) =
   let flag = Option.value ~default:false in
   let side_ok faction = Option.fold ~none:true ~some:faction c.faction in
@@ -342,7 +343,10 @@ let validate_character_body (c : Character_t.character) =
         && c.skills = []
         && Option.fold ~none:false ~some:(function `Folk -> true | _ -> false) c.faction)
   in
-  ambient_ok && skittish_ok
+  let hit_and_run_ok =
+    (not (flag c.hit_and_run)) || (plain && (not (flag c.lurks)) && Option.is_none c.skittish)
+  in
+  ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
@@ -584,18 +588,9 @@ let validate_obstacle (o : Stage_t.obstacle) =
 let validate_obstacles (obstacles : Stage_t.obstacle list option) =
   Option.fold ~none:true ~some:(List.for_all validate_obstacle) obstacles
 
-(* A gate is a valid obstacle with a unique id. Interact and FromSide name a lever; FromSide also gives a side
-   vector that is not zero. *)
+(* A gate is a valid obstacle with a unique id. *)
 let validate_gate (g : Stage_t.gate) =
-  let finite = function Some x -> Float.is_finite x | None -> false in
   validate_obstacle g.obstacle
-  &&
-  match g.opening with
-  | `Quest -> true
-  | `Interact -> Option.is_some g.lever
-  | `FromSide ->
-    Option.is_some g.lever && finite g.side_x && finite g.side_z
-    && (Option.get g.side_x <> 0. || Option.get g.side_z <> 0.)
 
 let validate_gates (gates : Stage_t.gate list option) =
   match gates with
@@ -604,16 +599,6 @@ let validate_gates (gates : Stage_t.gate list option) =
     let ids = List.map (fun (g : Stage_t.gate) -> g.id) gates in
     List.for_all validate_gate gates
     && List.length (List.sort_uniq String.compare ids) = List.length ids
-
-(* The ids of a stage's ground zones are unique, and every zone a gate drains exists *)
-let validate_stage_zone_ids (s : Stage_t.stage) =
-  let zones = Option.value s.ground ~default:[] in
-  let ids = List.filter_map (fun (z : Stage_t.ground_zone) -> z.id) zones in
-  let drained =
-    List.concat_map (fun (g : Stage_t.gate) -> Option.value g.drains ~default:[]) (Option.value s.gates ~default:[])
-  in
-  List.length (List.sort_uniq String.compare ids) = List.length ids
-  && List.for_all (fun d -> List.mem d ids) drained
 
 (* Same shape rule as an obstacle: a circle needs a radius, a box both half extents *)
 let validate_ground_zone (z : Stage_t.ground_zone) =
@@ -698,30 +683,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
   || (w.hand = `MainHand
      && List.for_all (fun c -> c = `Shield || c = `Focus) w.off_hands
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
-;;
-
-(* The cue a slot plays: an attack cue for the basic attack, the locomotion cues for idle, walk and run, the
-   hit and death cues for the rest *)
-let animation_slot_takes_cue (slot : Weapon_class_t.animation_slot) (cue : Animation_t.animation_cue)
-  =
-  match slot, cue with
-  | `Idle, `Idle | `Walk, `Walk | `Run, `Run | `Death, `Death -> true
-  | `Hit, (`Hit | `HitBlocked) -> true
-  | ( `BasicAttack,
-      ( `AttackGeneric | `AttackUnarmed | `AttackStab | `AttackSlash | `AttackThrust
-      | `AttackCrush | `AttackWand | `AttackShield | `AttackDual | `AttackTwoHandSlash
-      | `AttackTwoHandChop | `AttackTwoHandThrust | `AttackTwoHandStaff | `AttackShoot ) )
-    -> true
-  | _ -> false
-;;
-
-(* One entry per slot, each with a cue that fits its slot *)
-let validate_animation_set (entries : Weapon_class_t.animation_set_entry list) =
-  let slots = List.map (fun (e : Weapon_class_t.animation_set_entry) -> e.slot) entries in
-  List.length slots = List.length (List.sort_uniq compare slots)
-  && List.for_all
-       (fun (e : Weapon_class_t.animation_set_entry) -> animation_slot_takes_cue e.slot e.cue)
-       entries
 ;;
 
 (* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)

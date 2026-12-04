@@ -142,7 +142,7 @@ let interact_error_messages definitions =
     match node with
     | `Sequence { children; _ } | `Parallel { children; _ } ->
       List.concat_map interact_anchors children
-    | `Timer { child; _ } | `Protect { child; _ } -> interact_anchors child
+    | `Protect { child; _ } -> interact_anchors child
     | `Objective { condition = `Channel { anchors; _ }; _ } -> anchors
     | `Objective _ | `Action _ | `Wait _ -> []
   in
@@ -171,16 +171,67 @@ let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_spawns children
-  | `Timer { child; _ } | `Protect { child; _ } -> quest_spawns child
+  | `Protect { child; _ } -> quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
   | `Action _ | `Objective _ | `Wait _ -> []
+;;
+
+(* Tier eligibility includes the groups emitted by Channel objectives. Keep this traversal
+   separate: other quest validations intentionally inspect only scripted Spawn actions. *)
+let rec tier_quest_spawns (node : Data.Quest_t.quest_node_internal) =
+  match node with
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
+    List.concat_map tier_quest_spawns children
+  | `Protect { child; _ } -> tier_quest_spawns child
+  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
+  | `Action _ | `Objective _ | `Wait _ -> []
+;;
+
+let tiered_quest_spawn_error_messages definitions =
+  let has_tier reference =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `QuestDifficulty { entity = { tier = Some _; _ }; _ } ->
+          Dataset.entity_reference_of_entity_definition definition = reference
+        | _ -> false)
+      definitions
+  in
+  let hostile reference =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          (match entity.Data.Character_t.faction with
+           | Some (`Wilds | `Slimes | `Crypt) ->
+             Dataset.entity_reference_of_entity_definition definition = reference
+           | _ -> false)
+        | _ -> false)
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } when has_tier entity.difficulty ->
+        let hostile_spawns = List.filter (fun (s : Data.Spawn_t.spawn) -> hostile s.character) (tier_quest_spawns entity.root) in
+        if hostile_spawns <> [] && not (List.exists (fun (s : Data.Spawn_t.spawn) -> s.tier_adds = Some true) hostile_spawns)
+        then
+          Some
+            (Printf.sprintf
+               "Quest %s has hostile spawns and is played on tiers, but no spawn is flagged for tier adds"
+               (Data.Common_j.string_of_entity_reference
+                  (Dataset.entity_reference_of_entity_definition definition)))
+        else None
+      | _ -> None)
+    definitions
 ;;
 
 let rec quest_rehomes (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_rehomes children
-  | `Timer { child; _ } | `Protect { child; _ } -> quest_rehomes child
+  | `Protect { child; _ } -> quest_rehomes child
   | `Action { action = `Rehome { character; anchor; _ }; _ } -> [ character, anchor ]
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
@@ -270,6 +321,47 @@ let aggro_spawn_error_messages definitions =
                    (Data.Common_j.string_of_entity_reference spawn.character))
             else None)
           (quest_spawns entity.root)
+      | _ -> [])
+    definitions
+;;
+
+(* Tier companions are authored on a quest spawn, so all cross-entity and range errors name
+   that quest. A missing health factor means the authored default of 1.0. *)
+let tier_companion_error_messages definitions =
+  let exists reference predicate =
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        predicate definition && Dataset.entity_reference_of_entity_definition definition = reference)
+      definitions
+  in
+  let hostile reference =
+    exists reference (function
+      | `Character { entity = { faction = Some (`Wilds | `Slimes | `Crypt); _ }; _ } -> true
+      | _ -> false)
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } ->
+        let quest = Data.Common_j.string_of_entity_reference (Dataset.entity_reference_of_entity_definition definition) in
+        List.concat_map
+          (fun (spawn : Data.Spawn_t.spawn) ->
+            Option.value spawn.tier_companions ~default:[]
+            |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) ->
+              let errors = ref [] in
+              let add message = errors := message :: !errors in
+              if not (exists companion.tier (function `QuestDifficulty { entity = { tier = Some _; _ }; _ } -> true | _ -> false)) then
+                add (Printf.sprintf "Quest %s tier companion references missing tier %s" quest (Data.Common_j.string_of_entity_reference companion.tier));
+              if not (exists companion.character (function `Character _ -> true | _ -> false)) then
+                add (Printf.sprintf "Quest %s tier companion references missing character %s" quest (Data.Common_j.string_of_entity_reference companion.character));
+              if companion.count < 1 then add (Printf.sprintf "Quest %s tier companion count must be at least 1" quest);
+              let factor = Option.value companion.health_factor ~default:1.0 in
+              if classify_float factor = FP_nan || classify_float factor = FP_infinite || factor <= 0. || factor > 1. then
+                add (Printf.sprintf "Quest %s tier companion health_factor must be greater than 0 and at most 1" quest);
+              if exists companion.character (function `Character _ -> true | _ -> false) && not (hostile companion.character) then
+                add (Printf.sprintf "Quest %s tier companion character %s is not hostile to the party" quest (Data.Common_j.string_of_entity_reference companion.character));
+              List.rev !errors))
+          (tier_quest_spawns entity.root)
       | _ -> [])
     definitions
 ;;
@@ -497,8 +589,8 @@ let chest_error_messages definitions =
 
 (* A KillSpecific objective is only completable if enough characters of the
    required types are spawned by actions that are not strictly after it in
-   execution order. Sequence children run in order; Parallel/Timer branches
-   run concurrently, so every spawn inside the same concurrent subtree counts. *)
+   execution order. Sequence children run in order; Parallel branches run
+   concurrently, so every spawn inside the same concurrent subtree counts. *)
 let quest_completability_error_messages definitions =
   let character_type_by_reference =
     List.filter_map
@@ -559,7 +651,7 @@ let quest_completability_error_messages definitions =
     | `Action { action; _ } -> action_spawn_counts action
     | `Sequence { children; _ } -> List.concat_map subtree_spawns children
     | `Parallel { children; _ } -> List.concat_map subtree_spawns children
-    | `Timer { child; _ } | `Protect { child; _ } -> subtree_spawns child
+    | `Protect { child; _ } -> subtree_spawns child
     | `Objective _ | `Wait _ -> []
   in
   let available_count character_types available =
@@ -604,7 +696,7 @@ let quest_completability_error_messages definitions =
     | `Parallel { children; _ } ->
       let concurrent = available @ List.concat_map subtree_spawns children in
       List.concat_map (fun child -> walk quest_reference child concurrent) children
-    | `Timer { child; _ } | `Protect { child; _ } ->
+    | `Protect { child; _ } ->
       walk quest_reference child (available @ subtree_spawns child)
   in
   List.concat_map
@@ -818,7 +910,7 @@ let tier_error_messages definitions =
         | _ -> [])
       definitions
   in
-  duplicate_errors @ base_errors @ custom_errors @ gate_errors
+  duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions @ tier_companion_error_messages definitions
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
@@ -1031,7 +1123,7 @@ let text_too_long ~entity ~text ~screen ~max value =
 let rec quest_texts (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } -> List.concat_map quest_texts children
-  | `Timer { child; _ } | `Protect { child; _ } -> quest_texts child
+  | `Protect { child; _ } -> quest_texts child
   | `Objective { name; metadata; _ } -> [ `Objective_title (name, metadata.Data.Common_t.title) ]
   | `Action { name; action = `Message { message; _ }; _ } -> [ `Message (name, message) ]
   | `Action _ | `Wait _ -> []
@@ -1134,10 +1226,9 @@ let sheet_stats (sheet : Data.Stat_t.stat_sheet) : (Data.Stat_t.stat_type * floa
   ]
 ;;
 
-(* A character a player can be (type Adventurer: the data names no other mark) starts with a sheet the card
-   writes as it is: each base value is a whole number of the smallest change its stat's display shows (#453).
-   Monsters keep the fractions folded into their sheets (fey-rs #473) *)
-let player_sheet_error_messages definitions =
+(* Every character's sheet is what its stats' displays write as it is: each base value is a whole number of the
+   smallest change its stat's display shows (players #453, every character since fey-rs #473) *)
+let character_sheet_error_messages definitions =
   let displays =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -1149,7 +1240,7 @@ let player_sheet_error_messages definitions =
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
-      | `Character { key; entity = { character_type = `Adventurer; stat_sheet; _ }; _ } ->
+      | `Character { key; entity = { stat_sheet; _ }; _ } ->
         List.filter_map
           (fun (stat_type, value) ->
             match List.assoc_opt stat_type displays with
@@ -1162,14 +1253,42 @@ let player_sheet_error_messages definitions =
               else
                 Some
                   (Printf.sprintf
-                     "Character %s: base %s %g does not show as it is; the nearest values that show are %g and %g"
+                     "Character %s: base %s %g does not show as it is in steps of %g; the nearest values that show are %g and %g"
                      key
                      (stat_type_name stat_type)
                      value
+                     step
                      (Float.floor steps *. step)
                      (Float.ceil steps *. step)))
           (sheet_stats stat_sheet)
       | _ -> [])
+    definitions
+;;
+
+(* What never attacks names no auto attack, everything else names one: a structure (the barn doors) and an animal
+   (skittish) have none, a monster or a hero without one is a data error (fey-rs #444) *)
+let auto_attack_error_messages definitions =
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity; _ } ->
+        let never_attacks =
+          entity.Data.Character_t.structure = Some true || Option.is_some entity.skittish
+        in
+        (match never_attacks, entity.auto_attack with
+         | true, Some attack ->
+           Some
+             (Printf.sprintf
+                "Character %s: a structure or an animal never attacks, so it names no auto attack (it names %s)"
+                key
+                attack.key)
+         | false, None ->
+           Some
+             (Printf.sprintf
+                "Character %s: names no auto attack; only a structure or an animal (skittish) goes without one"
+                key)
+         | true, None | false, Some _ -> None)
+      | _ -> None)
     definitions
 ;;
 
@@ -1485,7 +1604,8 @@ let validate_entity_definitions dataset =
   let animal_area_errors = animal_area_error_messages (take_definitions dataset) in
   let status_errors = Status_check.error_messages (take_definitions dataset) in
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
-  let player_sheet_errors = player_sheet_error_messages (take_definitions dataset) in
+  let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
+  let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1515,7 +1635,8 @@ let validate_entity_definitions dataset =
        @ animal_area_errors
        @ status_errors
        @ conversion_errors
-       @ player_sheet_errors)
+       @ character_sheet_errors
+       @ auto_attack_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

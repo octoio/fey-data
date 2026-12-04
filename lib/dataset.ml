@@ -194,7 +194,8 @@ let extract_entity_reference_from_projectile_entity
 ;;
 
 let extract_entity_reference_from_spawn (spawn : Data.Spawn_t.spawn) =
-  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault
+  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault @
+  (Option.value spawn.tier_companions ~default:[] |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) -> [ companion.tier; companion.character ]))
 ;;
 
 let extract_entity_reference_from_quest_condition
@@ -239,7 +240,6 @@ let rec extract_entity_reference_from_quest_node
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map extract_entity_reference_from_quest_node children
-  | `Timer { child; _ } -> extract_entity_reference_from_quest_node child
   | `Protect { character; child; _ } ->
     character :: extract_entity_reference_from_quest_node child
   | `Wait _ -> []
@@ -306,7 +306,8 @@ let extract_entity_reference_from_entity_definition
   | `SoundBank { entity; _ } -> extract_entity_reference_from_sound_bank_entity entity
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->
-    [ entity.hit_sound; entity.foot_step_sound; entity.auto_attack; entity.drop_table ]
+    [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
+    @ extract_from_option_entity_reference entity.auto_attack
     @ extract_from_option_entity_reference entity.death_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
@@ -326,9 +327,6 @@ let extract_entity_reference_from_entity_definition
     entity.anchors
     @ extract_from_option_entity_reference entity.thumbnail_reference
     @ extract_from_option_entity_reference entity.quest
-    @ List.concat_map
-        (fun (g : Data.Stage_t.gate) -> extract_from_option_entity_reference g.lever)
-        (Option.value entity.gates ~default:[])
     @ List.concat_map
         (fun (z : Data.Stage_t.ground_zone) ->
           List.map (fun (e : Data.Generator_t.ground_effect) -> e.status) (Option.value z.effects ~default:[]))

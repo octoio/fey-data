@@ -102,7 +102,6 @@ let crypt : G.generator_spec =
     gates = None;
     sewer = None;
     water = None;
-    seed_policy = `PerRun
   }
 ;;
 
@@ -229,6 +228,8 @@ let spawn_node id anchor : Data.Quest_t.quest_node_internal =
                 character;
                 anchor;
                 target_adventurer_on_spawn = false;
+                tier_adds = None;
+                tier_companions = None;
                 assault = None
               }
           }
@@ -409,6 +410,8 @@ let gates_of_crypt : G.gate_rules =
                 character;
                 anchor = anchor_ref "GatePack";
                 target_adventurer_on_spawn = false;
+                tier_adds = None;
+                tier_companions = None;
                 assault = None
               }
             ]
@@ -534,6 +537,7 @@ let shrine_definition key binding : Data.Entity_t.entity_definition_internal =
       entity =
         `HealingShrine
           { Data.Anchor_t.anchor_type = `HealingShrine;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
@@ -553,6 +557,7 @@ let lever_definition key binding : Data.Entity_t.entity_definition_internal =
       entity =
         `Lever
           { Data.Anchor_t.anchor_type = `Lever;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
@@ -571,6 +576,7 @@ let chest_definition key guard binding : Data.Entity_t.entity_definition_interna
       entity =
         `Chest
           { Data.Anchor_t.anchor_type = `Chest;
+            body = None;
             metadata = minimal_metadata;
             transform = minimal_transform;
             binding;
@@ -752,7 +758,7 @@ let test_a_gated_stage_needs_its_levers_and_its_gate_pack () =
     true
     (mentions ~substring:"must be bound with every" (errors (stage [ single; pack ])));
   let elsewhere = anchor_definition "Pack" (Some (binding `PackSpawn 0)) in
-  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; assault = None } ] } } } in
+  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; tier_adds = None; tier_companions = None; assault = None } ] } } } in
   check
     bool
     "the wake spawn must stand on the gate pack"

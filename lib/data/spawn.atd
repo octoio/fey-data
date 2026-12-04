@@ -10,5 +10,16 @@ type spawn = {
   character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
   target_adventurer_on_spawn: bool;
+  (* Tier adds join this spawn and spend the quest's carry; absent: no tier adds. *)
+  ?tier_adds: bool option;
+  (* Additional characters present only at the named run tier; they do not use tier-add carry. *)
+  ?tier_companions: tier_companion list option;
   ?assault: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
 } <ocaml valid="Validation.validate_spawn">
+
+type tier_companion = {
+  tier: entity_reference <ocaml valid="Validation.entity_reference_of_type `QuestDifficulty">;
+  character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  count: int <ocaml valid="Validation.int_min 1">;
+  ?health_factor: float option;
+}
