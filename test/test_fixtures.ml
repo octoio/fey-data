@@ -256,8 +256,7 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 (* Minimal valid weapon class *)
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
-    categories = [ `OneHandSword ];
-    models = None
+    categories = [ `OneHandSword ]
   }
 ;;
 

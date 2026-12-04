@@ -1,21 +1,6 @@
 type metadata <ocaml from="Common"> = abstract
 type weapon_category <ocaml from="Weapon"> = abstract
-type model_anchor_position <ocaml from="Model"> = abstract
-
-(* One model a weapon of the class shows: the socket it is held in when drawn and the socket it hangs on when put
-   away. *)
-type weapon_class_model = {
-  held: model_anchor_position;
-  sheathed: model_anchor_position;
-}
-
-(* A weapon class groups weapon categories. A weapon belongs to the class listing its category (a weapon names
-   another class itself to override it); a category is in at most one class. [models] is how a weapon of the class is worn, one entry per
-   model shown (daggers are a pair: one in each hand, one on each hip); absent = one model, in the socket of the
-   weapon's [hand], put away on its [sheathe_location]. A class with a model in each hand takes both hands: its
-   weapons are [TwoHand]. *)
 type weapon_class = {
   metadata: metadata;
   categories: weapon_category list <ocaml valid="Validation.validate_weapon_class_categories">;
-  ?models: weapon_class_model list option <ocaml valid="Validation.validate_weapon_class_models_if_some">;
 }

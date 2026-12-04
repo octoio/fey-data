@@ -677,20 +677,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
-(* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)
-   and put away on a hip or the back, no two held in one hand or put away on one place *)
-let validate_weapon_class_models (models : Weapon_class_t.weapon_class_model list) =
-  let held = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.held) models in
-  let away = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.sheathed) models in
-  let distinct l = List.length l = List.length (List.sort_uniq compare l) in
-  models <> []
-  && distinct held
-  && distinct away
-  && List.for_all (fun h -> h = `MainHandAnchor || h = `OffHandAnchor || h = `TwoHandAnchor) held
-  && List.for_all (fun a -> a = `HipLeftAnchor || a = `HipRightAnchor || a = `BackAnchor) away
-;;
-
-let validate_weapon_class_models_if_some = Option.fold ~none:true ~some:validate_weapon_class_models
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
 let prefab_id_regex = Re.Perl.compile_pat "^[a-z0-9]+(\\.[a-z0-9_]+)+$"
