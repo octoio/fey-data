@@ -337,7 +337,10 @@ type quest_action_node = {
   action: quest_action_internal;
 }
 
-(* The party guards the living instances of [character] while [child] runs, and completes with the child. *)
+(* The party guards the living instances of [character] while [child] runs: the quest is lost when fewer than
+   [at_least] of them live, and the node completes with the child. It shows as a line of the tracker, named [title]:
+   the protected one's health bar when one guard is on the stage, the count of the living (alive/most) when more
+   (fey-rs docs/systems/quests.md, "Protect"). [fallen] is the end card's headline when it is lost. *)
 type quest_protect_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
@@ -348,7 +351,7 @@ type quest_protect_node = {
   character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   (* The headline of the end card when this node is lost. *)
   fallen: string <ocaml valid="Validation.string_min_length 1">;
-  (* The quest falls below this many living guards. Defaults to one. *)
+  (* The quest is lost when fewer than this many guards live; one by default. *)
   ?at_least: int option <ocaml valid="Validation.int_min_if_some 1">;
   (* Gold added to each player's reward for each guard alive at the win. *)
   ?gold_each: int option <ocaml valid="Validation.int_min_if_some 0">;
