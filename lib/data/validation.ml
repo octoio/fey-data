@@ -466,7 +466,6 @@ let validate_entity_definition_internal
   | `Image { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
-  | `AnimationSource { owner; id; entity_type; key; version; _ }
   | `Projectile { owner; id; entity_type; key; version; _ }
   | `Quest { owner; id; entity_type; key; version; _ }
   | `Anchor { owner; id; entity_type; key; version; _ }

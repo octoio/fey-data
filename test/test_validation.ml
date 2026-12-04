@@ -876,6 +876,23 @@ module PresentationValidationTests = struct
     { prop; x; z = 2.; yaw = None; scale }
   ;;
 
+  let test_animation_keys () =
+    let valid animations =
+      let node : Data.Skill_t.skill_action_animation_node =
+        { skill_action_node_type = `Animation;
+          name = "Swing";
+          show_progress = false;
+          duration = 1.;
+          animations
+        }
+      in
+      Data.Skill_v.validate_skill_action_animation_node [] node = None
+    in
+    check bool "ordered clip keys" true (valid [ "DaggerHumanoidAttack0"; "DaggerHumanoidAttack1" ]);
+    check bool "empty key" false (valid [ "DaggerHumanoidAttack0"; "" ]);
+    check bool "missing keys" false (valid [])
+  ;;
+
   let test_stage_props () =
     check bool "absent" true (validate_stage_props None);
     check bool "props" true (validate_stage_props (Some [ stage_prop "fence"; stage_prop ~scale:1.5 "lamp" ]));
@@ -911,6 +928,7 @@ let presentation_validation_tests =
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
     "validate_prop_name", `Quick, PresentationValidationTests.test_prop_name;
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
+    "validate_animation_keys", `Quick, PresentationValidationTests.test_animation_keys;
     "validate_stage_props", `Quick, PresentationValidationTests.test_stage_props;
     "validate_weapon_class_categories", `Quick, PresentationValidationTests.test_weapon_class_categories;
     "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands
