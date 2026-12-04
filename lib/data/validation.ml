@@ -39,10 +39,6 @@ let plain_message s = string_min_length 1 s && plain_text s
 
 let plain_message_if_some (s : string option) = Option.fold ~none:true ~some:plain_message s
 
-let vector2_between min max { x; y } =
-  float_between min.x max.x x && float_between min.y max.y y
-;;
-
 let vector3_between (min : vector3) (max : vector3) ({ x; y; z } : vector3) =
   float_between min.x max.x x
   && float_between min.y max.y y
@@ -463,7 +459,6 @@ let validate_entity_definition_internal
   | `AudioClip { owner; id; entity_type; key; version; _ }
   | `Sound { owner; id; entity_type; key; version; _ }
   | `Image { owner; id; entity_type; key; version; _ }
-  | `SoundBank { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
   | `AnimationSource { owner; id; entity_type; key; version; _ }
@@ -481,9 +476,6 @@ let validate_entity_definition_internal
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_quest_difficulty_type entity.difficulty_type
-  | `Cursor { owner; id; entity_type; key; version; entity } ->
-    validate_entity_definition ~owner ~entity_type ~key ~version ~id
-    && key = Entity_util.string_of_cursor_type entity.cursor_type
   | `Stat { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_stat_type entity.stat_type
@@ -715,20 +707,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
-(* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)
-   and put away on a hip or the back, no two held in one hand or put away on one place *)
-let validate_weapon_class_models (models : Weapon_class_t.weapon_class_model list) =
-  let held = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.held) models in
-  let away = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.sheathed) models in
-  let distinct l = List.length l = List.length (List.sort_uniq compare l) in
-  models <> []
-  && distinct held
-  && distinct away
-  && List.for_all (fun h -> h = `MainHandAnchor || h = `OffHandAnchor || h = `TwoHandAnchor) held
-  && List.for_all (fun a -> a = `HipLeftAnchor || a = `HipRightAnchor || a = `BackAnchor) away
-;;
-
-let validate_weapon_class_models_if_some = Option.fold ~none:true ~some:validate_weapon_class_models
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
 let prefab_id_regex = Re.Perl.compile_pat "^[a-z0-9]+(\\.[a-z0-9_]+)+$"

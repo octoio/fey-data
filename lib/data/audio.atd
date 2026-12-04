@@ -16,13 +16,3 @@ type sound = {
     ?pack_sample: string option;
 }
 
-type sound_bank = {
-    hit_miss: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    item_received: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    gold_received: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    level_up: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    menu_open: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    menu_close: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    equipped: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-    message: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
-}

@@ -9,11 +9,9 @@ type animation_cue =
   | AttackUnarmed
   | AttackStab
   | AttackSlash
-  | AttackThrust
   | AttackCrush
   | AttackWand
   | AttackShield
-  | AttackDual
   | AttackTwoHandSlash
   | AttackTwoHandChop
   | AttackTwoHandThrust
@@ -23,7 +21,6 @@ type animation_cue =
   | CastSummon
   | CastAttack
   | CastChannel
-  | HitBlocked
   ]
 
 type animation_source = {

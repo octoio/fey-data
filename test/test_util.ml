@@ -123,18 +123,6 @@ let test_string_of_entity_type_equipment () =
   check bool "Data.Entity_util.string_of_entity_type should not be empty" true (String.length result > 0)
 ;;
 
-let test_string_of_cursor_type_basic () =
-  (* Test cursor type conversion *)
-  let cursor_type = `General in
-  let result = Data.Entity_util.string_of_cursor_type cursor_type in
-  check
-    bool
-    "Data.Entity_util.string_of_cursor_type should not contain quotes"
-    true
-    (not (String.contains result '"' || String.contains result '\''));
-  check bool "Data.Entity_util.string_of_cursor_type should not be empty" true (String.length result > 0)
-;;
-
 let test_string_of_stat_type_basic () =
   (* Test stat type conversion *)
   let stat_type = `Health in
@@ -343,7 +331,6 @@ let () =
           test_case "entity type character" `Quick test_string_of_entity_type_character;
           test_case "entity type skill" `Quick test_string_of_entity_type_skill;
           test_case "entity type equipment" `Quick test_string_of_entity_type_equipment;
-          test_case "cursor type basic" `Quick test_string_of_cursor_type_basic;
           test_case "stat type basic" `Quick test_string_of_stat_type_basic;
           test_case "quality type common" `Quick test_string_of_quality_type_common;
           test_case "quality type rare" `Quick test_string_of_quality_type_rare
