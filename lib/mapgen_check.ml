@@ -169,6 +169,8 @@ let spec_problems
     | _ -> push "a sewer has a locked gate (its sluice) and no shortcut gates (loops are fords)");
   if Option.is_some spec.water && spec.generator = `Crypt
   then push "only a Forest or a Swamp generator has water rules";
+  if Option.is_some spec.wildlife && spec.generator <> `Forest
+  then push "only a Forest generator has wildlife rules";
   List.rev !out
 ;;
 

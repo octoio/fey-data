@@ -1421,6 +1421,17 @@ let nest_validation_tests =
   [ "generated nest", `Quick, NestValidationTests.test_generated_nest ]
 ;;
 
+let wildlife_validation_tests =
+  let valid open_clearance = Data.Generator_v.validate_wildlife_rules [] { open_clearance } = None in
+  [ ( "open clearance is positive",
+      `Quick,
+      fun () ->
+        check bool "16.5" true (valid 16.5);
+        check bool "zero" false (valid 0.);
+        check bool "negative" false (valid (-1.)) )
+  ]
+;;
+
 module BodyRadiusValidationTests = struct
   (* The minimal character is not a valid entity on its own (placeholder references): the radius counts only
      when it changes what the validator says about it. *)
@@ -1874,6 +1885,7 @@ let () =
       ("Enrage Validation", enrage_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
+      ("Wildlife Validation", wildlife_validation_tests);
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
