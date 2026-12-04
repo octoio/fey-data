@@ -297,6 +297,29 @@ let minimal_balance_entity_definition : Data.Entity_t.entity_definition_internal
     }
 ;;
 
+(* A balance whose faction relations are the shipped ones toward the party: the monster factions are hostile
+   to the Adventurers, the Folk friendly *)
+let party_balance_entity_definition : Data.Entity_t.entity_definition_internal =
+  let pair b relation = { Data.Balance_t.a = `Adventurers; b; relation } in
+  `Balance
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Balance;
+      key = "Global";
+      version = 1;
+      id = "ownr:Balance:Global:1";
+      entity =
+        { minimal_balance with
+          faction_relations =
+            [ pair `Folk `Friendly;
+              pair `Wilds `Hostile;
+              pair `Slimes `Hostile;
+              pair `Crypt `Hostile;
+              pair `Bandits `Hostile
+            ]
+        }
+    }
+;;
+
 (* Minimal valid personal quest *)
 let minimal_personal_quest =
   { Data.Personal_quest_t.metadata = minimal_metadata;

@@ -18,13 +18,14 @@ type character_type =
    (hostile, neutral or friendly), decided by the game rules, not per character. Players are Adventurers. Folk is
    what the party protects (the barn doors): friendly to the Adventurers, hostile to the monster factions, never
    chosen by a monster except on an order (the spawn's [assault]), and not part of the party (fey-rs
-   docs/systems/factions.md). *)
+   docs/systems/factions.md). Bandits are a monster faction with the same allies and enemies as Wilds. *)
 type faction =
   [ Adventurers
   | Wilds
   | Slimes
   | Crypt
   | Neutral
+  | Bandits
   | Folk
   ]
 
@@ -87,7 +88,8 @@ type character =
     (* The aggro radius in units: how far this character notices an enemy. Strictly positive. *)
     vision_range: float <ocaml valid="Validation.float_positive">;
     (* The skill the character attacks with when it has no weapon. Absent = no auto attack: only for what never
-       attacks, a structure (the barn doors) or an animal ([skittish]); every other character names one. *)
+       attacks, a structure (the barn doors), an animal ([skittish]) or a character a quest's Escort names (the
+       traveller brain never casts); every other character names one. *)
     ?auto_attack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
     skills: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Skill">;
     stat_sheet: stat_sheet;
@@ -136,8 +138,8 @@ type character =
     ?ambient: bool option;
     (* Present: the character is an animal, see [skittish] *)
     ?skittish: skittish option;
-    (* Player characters: the equipment and weapons a new character starts with (equipped on creation);
-       absent = nothing *)
+    (* Starting equipment and weapons. Player items roll and are equipped from the bag. Other characters
+       spawn with Common base items equipped directly, with no rolled affixes or loot value. Absent = nothing. *)
     ?starting_equipment: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Equipment">;
     ?starting_weapons: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Weapon">;
     (* Player characters: the personal quest a new character opens with (fey-rs #356); absent = none *)
