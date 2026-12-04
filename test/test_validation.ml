@@ -500,7 +500,7 @@ let test_a_spawn_cannot_assault_and_target_the_adventurers () =
 
 let test_ambient_and_skittish_need_the_right_kind_of_character () =
   let base = Test_fixtures.minimal_character in
-  let skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } in
+  let skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } in
   let ok c = validate_character_body c in
   check bool "a plain character" true (ok base);
   check bool "an ambient Folk" true (ok { base with ambient = Some true; faction = Some `Folk });
@@ -509,6 +509,9 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   check bool "an ambient structure is invalid" false
     (ok { base with ambient = Some true; faction = Some `Folk; structure = Some true });
   check bool "a skittish Folk" true (ok { base with skittish; faction = Some `Folk });
+  let wild = Some { Data.Character_t.alarm_radius = 10.0; stroll_pace = 0.25; wild = Some true } in
+  check bool "a wild skittish Folk (a deer)" true (ok { base with skittish = wild; faction = Some `Folk });
+  check bool "a wild one is still Folk only" false (ok { base with skittish = wild; faction = Some `Neutral });
   check bool "a skittish Neutral is invalid" false (ok { base with skittish; faction = Some `Neutral });
   check bool "a skittish character with no faction is invalid" false (ok { base with skittish });
   check bool "a skittish character with a skill is invalid" false
@@ -1428,6 +1431,17 @@ let nest_validation_tests =
   [ "generated nest", `Quick, NestValidationTests.test_generated_nest ]
 ;;
 
+let wildlife_validation_tests =
+  let valid open_clearance = Data.Generator_v.validate_wildlife_rules [] { open_clearance } = None in
+  [ ( "open clearance is positive",
+      `Quick,
+      fun () ->
+        check bool "16.5" true (valid 16.5);
+        check bool "zero" false (valid 0.);
+        check bool "negative" false (valid (-1.)) )
+  ]
+;;
+
 module BodyRadiusValidationTests = struct
   (* The minimal character is not a valid entity on its own (placeholder references): the radius counts only
      when it changes what the validator says about it. *)
@@ -1881,6 +1895,7 @@ let () =
       ("Enrage Validation", enrage_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
+      ("Wildlife Validation", wildlife_validation_tests);
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);

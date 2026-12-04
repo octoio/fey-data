@@ -51,6 +51,11 @@ type anchor_slot =
   | ChestGuard
   (* in a room that holds a drain only a call opens (the Rat King's heap): the quest's [call_anchor] drains, no room is asked for *)
   | CallSpawn
+  (* a spot beside a forest path away from the fights and the nests, where small wildlife hides: a few per layout, no
+     room is asked for *)
+  | ForestThicket
+  (* the forest thicket farthest from the party's entry, where the deer keep: one per layout at most *)
+  | ForestDeepThicket
   ]
 
 (* The theme turns it into units *)
@@ -187,6 +192,14 @@ type water_rules = {
   effects: ground_effect list <ocaml valid="Validation.list_min_length 1">;
 }
 
+(* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
+   the camera. Its home stands at the trees' edge, and the strip from its home disc toward the camera, [open_clearance]
+   units long, is clear of every tree's canopy, so no tree hides it. The generator checks that the clearings the spec
+   can make hold that strip; a layout with no spot that keeps it places fewer animals. *)
+type wildlife_rules = {
+  open_clearance: float <ocaml valid="Validation.float_positive">;
+}
+
 (* What the generator needs besides the seed. [version]: the generator version the spec was tuned for. [party_size]
    (default 4) and [corridor_width] (default 8; raised to the party minimum) size the corridors. [fill]: the role of
    main-path rooms no requirement claims. [max_attempts] (default 64): derived seeds tried before giving up.
@@ -211,6 +224,7 @@ type generator_spec = {
   (* What the water of a Forest (ponds, river, fords) or a Swamp (the one water zone under the islands and boardwalks) does
      (fey-rs #333). *)
   ?water: water_rules option;
+  ?wildlife: wildlife_rules option;
 }
 
 (* A generated stage's anchor is the [ordinal]-th (default 0, counted by room depth then room) anchor of [slot] in the

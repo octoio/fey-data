@@ -583,7 +583,7 @@ let rehome_errors ~skittish ~radius =
         entity =
           { minimal_character with
             Data.Character_t.faction = Some `Folk;
-            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } }
+            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } }
   in
   let anchor : Data.Entity_t.entity_definition_internal =
     `Anchor
@@ -624,7 +624,7 @@ let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
               Data.Character_t.faction = Some `Folk;
               structure;
               auto_attack = (if auto_attack then Some minimal_entity_reference else None);
-              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } } ]
+              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } } ]
 ;;
 
 let test_only_what_never_attacks_goes_without_an_auto_attack () =
@@ -851,7 +851,7 @@ let animal_area_errors ?(stage_has_it = true) ~rehome ~other () =
           { minimal_character with
             Data.Character_t.faction = Some `Folk;
             ambient = Some true;
-            skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } } }
+            skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } } }
   in
   let action =
     if rehome
