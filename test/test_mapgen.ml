@@ -95,6 +95,7 @@ let crypt : G.generator_spec =
     pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
+    corridor_body_class = None;
     fill = `Combat;
     max_attempts = Some 64;
     candidates = Some 3;

@@ -188,7 +188,8 @@ type water_rules = {
 }
 
 (* What the generator needs besides the seed. [version]: the generator version the spec was tuned for. [party_size]
-   (default 4) and [corridor_width] (default 8; raised to the party minimum) size the corridors. [fill]: the role of
+   (default 4), [corridor_width] (default 8), and optional [corridor_body_class] (largest nav radius
+   admitted; when set, replaces the party width minimum) size the corridors. [fill]: the role of
    main-path rooms no requirement claims. [max_attempts] (default 64): derived seeds tried before giving up.
    [candidates] (default 1): valid layouts scored, the best is kept. *)
 type generator_spec = {
@@ -200,6 +201,7 @@ type generator_spec = {
   ?pinned: pinned_prefab list option;
   ?party_size: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
+  ?corridor_body_class: float option;
   fill: room_role;
   ?max_attempts: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?candidates: int option <ocaml valid="Validation.int_min_if_some 1">;
