@@ -36,7 +36,6 @@ let entity_reference_of_entity_definition
   | `Status { id; owner; entity_type; key; version; _ }
   | `Model { id; owner; entity_type; key; version; _ }
   | `Image { id; owner; entity_type; key; version; _ }
-  | `Cursor { id; owner; entity_type; key; version; _ }
   | `Stat { id; owner; entity_type; key; version; _ }
   | `Quality { id; owner; entity_type; key; version; _ }
   | `AudioClip { id; owner; entity_type; key; version; _ }
@@ -277,7 +276,6 @@ let extract_entity_reference_from_entity_definition
     [ entity.icon_reference ]
     @ extract_entity_reference_from_triggers entity.triggers
   | `SkillBook { entity; _ } -> [ entity.icon_reference ]
-  | `Cursor { entity; _ } -> [ entity.icon_reference ]
   | `Sound { entity; _ } -> entity.audio_references
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->

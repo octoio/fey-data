@@ -29,10 +29,6 @@ let plain_message s = string_min_length 1 s && plain_text s
 
 let plain_message_if_some (s : string option) = Option.fold ~none:true ~some:plain_message s
 
-let vector2_between min max { x; y } =
-  float_between min.x max.x x && float_between min.y max.y y
-;;
-
 let vector3_between (min : vector3) (max : vector3) ({ x; y; z } : vector3) =
   float_between min.x max.x x
   && float_between min.y max.y y
@@ -450,9 +446,6 @@ let validate_entity_definition_internal
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_quest_difficulty_type entity.difficulty_type
-  | `Cursor { owner; id; entity_type; key; version; entity } ->
-    validate_entity_definition ~owner ~entity_type ~key ~version ~id
-    && key = Entity_util.string_of_cursor_type entity.cursor_type
   | `Stat { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_stat_type entity.stat_type

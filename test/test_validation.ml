@@ -3,7 +3,6 @@ open Data.Common_t
 open Data.Validation
 
 (* Test data creation helpers *)
-let make_vector2 x y = { x; y }
 let make_vector3 x y z = { x; y; z }
 let make_size width height = { width; height }
 let make_int_range (min : int) (max : int) : int_range = { min; max }
@@ -135,26 +134,6 @@ end
 
 (* Vector and geometry validation tests *)
 module GeometryValidationTests = struct
-  let test_vector2_between () =
-    let min_vec = make_vector2 0.0 0.0 in
-    let max_vec = make_vector2 10.0 10.0 in
-    let valid_vec = make_vector2 5.0 5.0 in
-    let invalid_vec_x = make_vector2 (-1.0) 5.0 in
-    let invalid_vec_y = make_vector2 5.0 15.0 in
-    check bool "vector2_between valid" true (vector2_between min_vec max_vec valid_vec);
-    check
-      bool
-      "vector2_between invalid x"
-      false
-      (vector2_between min_vec max_vec invalid_vec_x);
-    check
-      bool
-      "vector2_between invalid y"
-      false
-      (vector2_between min_vec max_vec invalid_vec_y);
-    check bool "vector2_between edge case" true (vector2_between min_vec max_vec max_vec)
-  ;;
-
   let test_vector3_between () =
     let min_vec = make_vector3 0.0 0.0 0.0 in
     let max_vec = make_vector3 10.0 10.0 10.0 in
@@ -454,8 +433,7 @@ let string_validation_tests =
 ;;
 
 let geometry_validation_tests =
-  [ ("vector2_between", `Quick, GeometryValidationTests.test_vector2_between);
-    ("vector3_between", `Quick, GeometryValidationTests.test_vector3_between);
+  [ ("vector3_between", `Quick, GeometryValidationTests.test_vector3_between);
     ("size_between", `Quick, GeometryValidationTests.test_size_between)
   ]
 ;;

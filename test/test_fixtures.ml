@@ -550,27 +550,6 @@ let minimal_image_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid cursor *)
-let minimal_vector2 = { Data.Common_t.x = 0.0; y = 0.0 }
-
-let minimal_cursor =
-  { Data.Cursor_t.cursor_type = `General;
-    icon_reference = minimal_entity_reference;
-    hot_spot = minimal_vector2
-  }
-;;
-
-let minimal_cursor_entity_definition : Data.Entity_t.entity_definition_internal =
-  `Cursor
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `Cursor;
-      key = "MinimalCursor";
-      version = 1;
-      id = "ownr:Cursor:MinimalCursor:1";
-      entity = minimal_cursor
-    }
-;;
-
 (* Minimal valid stat *)
 let minimal_stat =
   { Data.Stat_t.metadata = minimal_metadata;

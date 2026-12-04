@@ -167,27 +167,6 @@
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
 
 (rule
- (targets cursor_j.ml cursor_j.mli)
- (deps cursor.atd)
- (mode fallback)
- (action
-  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets cursor_t.ml cursor_t.mli)
- (deps cursor.atd)
- (mode fallback)
- (action
-  (run atdgen -t %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets cursor_v.ml cursor_v.mli)
- (deps cursor.atd)
- (mode fallback)
- (action
-  (run atdgen -v %{deps} -deriving-conv "eq,show")))
-
-(rule
  (targets drop_j.ml drop_j.mli)
  (deps drop.atd)
  (mode fallback)
@@ -740,9 +719,6 @@
   common_j
   common_t
   common_v
-  cursor_j
-  cursor_t
-  cursor_v
   drop_j
   drop_t
   drop_v

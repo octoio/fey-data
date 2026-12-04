@@ -48,7 +48,6 @@ let test_entity_parity_comprehensive () =
       ("status", minimal_status_entity_definition, `Status);
       ("model", minimal_model_entity_definition, `Model);
       ("image", minimal_image_entity_definition, `Image);
-      ("cursor", minimal_cursor_entity_definition, `Cursor);
       ("stat", minimal_stat_entity_definition, `Stat);
       ("quality", minimal_quality_entity_definition, `Quality);
       ("audio_clip", minimal_audio_clip_entity_definition, `AudioClip);
