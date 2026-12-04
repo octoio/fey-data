@@ -46,6 +46,9 @@ After validation, coverage and the index passed, `gamedata` writes `data_stamp_p
 ## Status names (not an entity)
 `lib/status_check.ml` (run by `Validate.validate_entity_definitions`): a status is never titled after a stat (its key or title, read without case, spaces or a trailing "Modifier"), a StatChange status is applied as a gain or as a loss only (the sign of its scalers against the stat's `lower_is_better`), and its `vfx.effect` family (`buff/` or `debuff/`) agrees. One status per meaning. Tests: `test/test_status_check.ml`.
 
+## Free skills (#478)
+`Validate.free_skill_error_messages` (run by `Validate.validate_entity_definitions`): only a basic attack costs no mana. It refuses a free skill on a character's `skills` that is not its `auto_attack`, a free skill a book can teach (quality above `None`) that is no weapon's `basic_attack`, and a free skill cast by a skill's trigger unless that owner skill is a basic attack (a weapon's or a character's auto attack). Skills are matched by entity id. fey-console shows the same rule in its character and skill editors (`src/utils/free-skill-check.ts`); keep both sides in step. Tests: `test/test_dataset.ml`.
+
 ## Portrait metadata (not an entity)
 `lib/data/portrait.atd` types the portrait pipeline output (`portraits.json`); `dune exec portraitcheck -- <path>...` validates files against it (`lib/portrait_check.ml`). `(string * T) list <json repr="object">` is how JSON maps are declared (Rust `BTreeMap`). The pipeline lives in the private `fey-assets` repo; its `pipeline/build.py` calls the checker when `../fey-data` is present. Characters are 3D models: the `model_family` of a character (`character.atd`) is the family of its model in a pack.
 

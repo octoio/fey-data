@@ -1045,6 +1045,100 @@ let basic_attack_swing_error_messages definitions =
     definitions
 ;;
 
+(* A skill that is not a basic attack costs mana, for monsters as for players (#478). A character's skill list holds no
+   free skill but its auto attack, a skill a book can teach (a quality above None) is free only when it is a weapon's
+   basic attack, and the skill a skill's trigger casts is free only when that owner skill is a basic attack (a weapon's
+   or a character's auto attack): a basic attack's follow-up (FollowUpCut, cast by the swords' Slash and Great Sweep)
+   is free, a free skill behind a paid skill's trigger is refused. No item or status trigger casts a skill today. *)
+let free_skill_error_messages definitions =
+  let skills =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Skill { id; key; entity; _ } -> Some (id, (key, entity))
+        | _ -> None)
+      definitions
+  in
+  let free id =
+    match List.assoc_opt id skills with
+    | Some (_, skill) -> skill.Data.Skill_t.cost.mana = 0
+    | None -> false
+  in
+  let weapon_attacks =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Weapon { entity = { basic_attack = Some attack; _ }; _ } -> Some attack.id
+        | _ -> None)
+      definitions
+  in
+  let character_errors =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { key; entity; _ } ->
+          let basic = Option.map (fun (r : Data.Common_t.entity_reference) -> r.id) entity.auto_attack in
+          List.filter_map
+            (fun (skill : Data.Common_t.entity_reference) ->
+              if free skill.id && basic <> Some skill.id
+              then
+                Some
+                  (Printf.sprintf
+                     "Character %s: its skill %s costs no mana; only its basic attack (auto_attack) is free"
+                     key
+                     skill.key)
+              else None)
+            entity.skills
+        | _ -> [])
+      definitions
+  in
+  let learnable_errors =
+    List.filter_map
+      (fun (id, (key, (skill : Data.Skill_t.skill))) ->
+        if skill.quality <> `None && skill.cost.mana = 0 && not (List.mem id weapon_attacks)
+        then
+          Some
+            (Printf.sprintf
+               "Skill %s: a skill book can teach it and it costs no mana; only a weapon's basic attack is free"
+               key)
+        else None)
+      skills
+  in
+  let basic_attacks =
+    weapon_attacks
+    @ List.filter_map
+        (fun (definition : Data.Entity_t.entity_definition_internal) ->
+          match definition with
+          | `Character { entity = { auto_attack = Some attack; _ }; _ } -> Some attack.id
+          | _ -> None)
+        definitions
+  in
+  let trigger_errors =
+    List.concat_map
+      (fun (id, (key, (skill : Data.Skill_t.skill))) ->
+        if List.mem id basic_attacks
+        then []
+        else
+          List.concat_map
+            (fun (trigger : Data.Trigger_t.trigger) ->
+              List.filter_map
+                (fun (effect : Data.Trigger_t.trigger_effect) ->
+                  match effect.skill with
+                  | Some cast when free cast.id ->
+                    Some
+                      (Printf.sprintf
+                         "Skill %s: its trigger %s casts %s, which costs no mana; only a basic attack's trigger may cast a free skill"
+                         key
+                         trigger.key
+                         cast.key)
+                  | _ -> None)
+                trigger.effects)
+            (Option.value skill.triggers ~default:[]))
+      skills
+  in
+  character_errors @ learnable_errors @ trigger_errors
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -1606,6 +1700,7 @@ let validate_entity_definitions dataset =
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
+  let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1636,7 +1731,8 @@ let validate_entity_definitions dataset =
        @ status_errors
        @ conversion_errors
        @ character_sheet_errors
-       @ auto_attack_errors)
+       @ auto_attack_errors
+       @ free_skill_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

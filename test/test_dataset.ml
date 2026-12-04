@@ -641,6 +641,95 @@ let test_only_what_never_attacks_goes_without_an_auto_attack () =
   check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()))
 ;;
 
+(* #478: a skill of quality [quality] and mana [mana], on a monster's skill list or its auto attack, and maybe a
+   weapon's basic attack *)
+let free_skill_errors ?(quality = `None) ?(auto = false) ?(listed = true) ?(weapon = false) ~mana () =
+  let skill : Data.Entity_t.entity_definition_internal =
+    `Skill
+      { Data.Entity_t.owner = "ownr"; entity_type = `Skill; key = "S"; version = 1; id = "ownr:Skill:S:1";
+        entity = { minimal_skill with Data.Skill_t.quality; cost = { Data.Skill_t.mana } } }
+  in
+  let reference =
+    { minimal_entity_reference with entity_type = `Skill; key = "S"; id = "ownr:Skill:S:1" }
+  in
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.auto_attack = (if auto then Some reference else None);
+            skills = (if listed then [ reference ] else []) } }
+  in
+  let weapons =
+    if weapon
+    then
+      [ `Weapon
+          ({ owner = "ownr"; entity_type = `Weapon; key = "Blade"; version = 1; id = "ownr:Weapon:Blade:1";
+             entity = { minimal_weapon with basic_attack = Some reference } }
+            : Data.Entity_t.weapon_entity_definition) ]
+    else []
+  in
+  Validate.free_skill_error_messages ([ skill; character ] @ weapons)
+;;
+
+let test_a_free_skill_is_refused_unless_it_is_a_basic_attack () =
+  check (list string) "a monster's free cast, named"
+    [ "Character C: its skill S costs no mana; only its basic attack (auto_attack) is free" ]
+    (free_skill_errors ~mana:0 ());
+  check (list string) "a free skill a book teaches, named"
+    [ "Skill S: a skill book can teach it and it costs no mana; only a weapon's basic attack is free" ]
+    (free_skill_errors ~quality:`Common ~listed:false ~mana:0 ())
+;;
+
+let test_a_paid_skill_and_the_basic_attacks_pass () =
+  check int "a paid monster skill" 0 (List.length (free_skill_errors ~mana:3 ()));
+  check int "a free auto attack on the list" 0 (List.length (free_skill_errors ~auto:true ~mana:0 ()));
+  check int "a weapon's free basic attack a book teaches" 0
+    (List.length (free_skill_errors ~quality:`Common ~listed:false ~weapon:true ~mana:0 ()));
+  check int "a free skill on no list that no book teaches (a trigger's)" 0
+    (List.length (free_skill_errors ~listed:false ~mana:0 ()))
+;;
+
+(* A skill O whose trigger casts the free skill F; O costs [owner_mana] and is the basic attack of a weapon when
+   [basic]. *)
+let trigger_cast_errors ~basic ~owner_mana =
+  let reference key = { minimal_entity_reference with entity_type = `Skill; key; id = "ownr:Skill:" ^ key ^ ":1" } in
+  let skill key entity : Data.Entity_t.entity_definition_internal =
+    `Skill
+      { Data.Entity_t.owner = "ownr"; entity_type = `Skill; key; version = 1; id = "ownr:Skill:" ^ key ^ ":1";
+        entity }
+  in
+  let trigger : Data.Trigger_t.trigger =
+    { key = "Cut"; on = `Hit; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+      min_stacks = None; max_chain = None; terminal = None;
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
+  in
+  let owner =
+    skill "O"
+      { minimal_skill with quality = `None; cost = { Data.Skill_t.mana = owner_mana }; triggers = Some [ trigger ] }
+  in
+  let follow_up = skill "F" { minimal_skill with quality = `None; cost = { Data.Skill_t.mana = 0 } } in
+  let weapons =
+    if basic
+    then
+      [ `Weapon
+          ({ owner = "ownr"; entity_type = `Weapon; key = "Blade"; version = 1; id = "ownr:Weapon:Blade:1";
+             entity = { minimal_weapon with basic_attack = Some (reference "O") } }
+            : Data.Entity_t.weapon_entity_definition) ]
+    else []
+  in
+  Validate.free_skill_error_messages ([ owner; follow_up ] @ weapons)
+;;
+
+let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
+  check (list string) "a paid skill's trigger casts a free skill, named"
+    [ "Skill O: its trigger Cut casts F, which costs no mana; only a basic attack's trigger may cast a free skill" ]
+    (trigger_cast_errors ~basic:false ~owner_mana:3);
+  check int "a basic attack's trigger casts a free follow-up" 0
+    (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -2493,6 +2582,18 @@ let dataset_tests =
       "Only what never attacks goes without an auto attack"
       `Quick
       test_only_what_never_attacks_goes_without_an_auto_attack;
+    test_case
+      "A free skill is refused unless it is a basic attack"
+      `Quick
+      test_a_free_skill_is_refused_unless_it_is_a_basic_attack;
+    test_case
+      "A paid skill and the basic attacks pass"
+      `Quick
+      test_a_paid_skill_and_the_basic_attacks_pass;
+    test_case
+      "A free skill behind a paid skill's trigger is refused"
+      `Quick
+      test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
     test_case
       "Only a hostile spawn may be set on the party"
       `Quick
