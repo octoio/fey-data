@@ -487,6 +487,15 @@ let unreached_entities dataset : Data.Common_t.entity_reference list =
   unreached_from_graph (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) roots) edges
 ;;
 
+let unreached_entity_errors dataset =
+  unreached_entities dataset
+  |> List.map (fun (reference : Data.Common_t.entity_reference) ->
+       Printf.sprintf
+         "%s %s is reached from no root: reference it from content, or remove it"
+         (Data.Common_j.string_of_entity_type reference.entity_type)
+         reference.key)
+;;
+
 (* Guard the graph against an extractor/walker mismatch: a reached definition must not point
    at an entity classified as unreached. This is also checked by gamedata on the real dataset. *)
 let unreached_set_is_closed dataset =

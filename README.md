@@ -2,6 +2,8 @@
 
 A type-safe data pipeline for game development that validates JSON entity definitions and generates the Rust serde types of the game.
 
+Validation rejects an entity reached from no declared game-data root; reference it from content or remove it. The root rules and the by-value weapon-category edge are declared in `lib/dataset.ml`.
+
 ## What it does
 
 This OCaml-based tool processes JSON game data files (weapons, characters, skills, etc.) and generates the serde types of the Rust game (`fey-rs`), while validating entity relationships and ensuring data integrity.

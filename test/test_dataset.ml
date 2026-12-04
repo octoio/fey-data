@@ -154,6 +154,30 @@ let test_unreached_reference_cycle () =
     [ first.id; second.id ] (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) unreached)
 ;;
 
+let test_validation_rejects_an_unreached_entity () =
+  let orphan =
+    match minimal_skill_entity_definition with
+    | `Skill d -> `Skill { d with key = "OrphanSkill"; id = "ownr:Skill:OrphanSkill:1"; entity = { d.entity with quality = `None } }
+    | _ -> assert false
+  in
+  let validated =
+    Validate.validate_entity_definitions
+      (TestFixtures.create_dataset_with_definitions [ "data/json/orphan.skill.json", orphan ])
+  in
+  let found =
+    List.exists
+      (fun ({ error; _ } : Dataset.dataset_error) ->
+        match error with
+        | Some e ->
+          Base.String.is_substring
+            (Atdgen_runtime.Util.Validation.string_of_error e)
+            ~substring:"OrphanSkill is reached from no root: reference it from content, or remove it"
+        | None -> false)
+      validated.errors
+  in
+  check bool "orphan entity is rejected with both remedies" true found
+;;
+
 let test_equipment_icon_reference_is_followed_by_reachability () =
   let image_ref =
     { Data.Common_t.owner = "ownr";
@@ -2774,6 +2798,7 @@ let dataset_tests =
     ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
     ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
+    ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
     ; test_case "Weapon category reaches matching class" `Quick test_weapon_category_reaches_exactly_its_matching_weapon_class
   ]
