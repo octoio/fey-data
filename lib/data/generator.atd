@@ -192,9 +192,10 @@ type water_rules = {
   effects: ground_effect list <ocaml valid="Validation.list_min_length 1">;
 }
 
-(* Where a Forest keeps its wild animals (fey-rs #11): a wild animal's spawn point and its whole home disc keep
-   [open_clearance] units of open ground from every tree, so no tree hides it from the camera. The generator checks
-   that the clearings the spec can make hold it; a layout with no spot that keeps it places fewer animals. *)
+(* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
+   the camera. Its home stands at the trees' edge, and the strip from its home disc toward the camera, [open_clearance]
+   units long, is clear of every tree's canopy, so no tree hides it. The generator checks that the clearings the spec
+   can make hold that strip; a layout with no spot that keeps it places fewer animals. *)
 type wildlife_rules = {
   open_clearance: float <ocaml valid="Validation.float_positive">;
 }
