@@ -476,20 +476,73 @@ let test_a_sewer_is_a_crypt_with_a_sluice_and_fords () =
     (has_problem ~substring:"only a Crypt generator is a sewer" { crypt with sewer; generator = `Forest })
 ;;
 
+(* A maze spec modelled on TheMaze: the entrance, the centre and the combat chambers only *)
+let maze_spec : G.generator_spec =
+  { crypt with
+    requirements =
+      [ requirement `Entrance 1 1 `Small; requirement `Boss 1 1 `Small; requirement `Combat 4 5 `Small ];
+    gates = None;
+    pinned = None;
+    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25 }
+  }
+;;
+
 let test_a_maze_is_a_crypt_without_sewer_or_gates () =
-  let maze : G.maze_rules option = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10 } in
-  let plain = { crypt with gates = None } in
-  check bool "a crypt maze" false (has_problem ~substring:"maze" { plain with maze });
+  check (list string) "a crypt maze" [] (problems maze_spec);
   check
     bool
     "gates"
     true
-    (has_problem ~substring:"a maze has no sewer and no gates" { plain with maze; gates = Some gates_of_crypt });
+    (has_problem ~substring:"a maze has no sewer and no gates" { maze_spec with gates = Some gates_of_crypt });
   check
     bool
     "forest"
     true
-    (has_problem ~substring:"only a Crypt generator is a maze" { plain with maze; generator = `Forest })
+    (has_problem ~substring:"only a Crypt generator is a maze" { maze_spec with generator = `Forest })
+;;
+
+(* a maze holds the entrance, the centre (the boss's) and combat chambers, one entrance and one centre *)
+let test_a_maze_holds_only_its_entrance_centre_and_combat_rooms () =
+  let with_req r = { maze_spec with requirements = maze_spec.requirements @ [ r ] } in
+  check
+    bool
+    "rest"
+    true
+    (has_problem ~substring:"a maze has no rest room" (with_req (requirement `Rest 1 1 `Small)));
+  check
+    bool
+    "two boss rooms"
+    true
+    (has_problem
+       ~substring:"a maze has exactly one boss room"
+       { maze_spec with requirements = replace_role `Boss (requirement `Boss 1 2 `Small) maze_spec.requirements })
+;;
+
+(* TheMazeQuest's demands on TheMaze: the chest and its guard stand in the maze's centre, so they ask for the boss's
+   room and no treasure room (fey_core quest::role_of) *)
+let test_the_maze_quest_asks_for_no_treasure_room () =
+  let demands : Mapgen_check.slot_demand list =
+    [ { slot = `PackSpawn; count = 4; optional = false };
+      { slot = `BossSpawn; count = 1; optional = false };
+      { slot = `ExitPortal; count = 1; optional = false };
+      { slot = `Chest; count = 1; optional = false };
+      { slot = `ChestGuard; count = 1; optional = false }
+    ]
+  in
+  let raised = Mapgen_check.apply_demands maze_spec demands in
+  check
+    bool
+    "no treasure room"
+    false
+    (List.exists (fun (r : G.room_requirement) -> r.role = `Treasure) raised.requirements);
+  check (list string) "still a maze" [] (problems raised)
+;;
+
+(* a swamp's shrine stands on the boss island, so a swamp quest's shrine asks for no rest room *)
+let test_a_swamp_shrine_asks_for_no_rest_room () =
+  let swamp = { crypt with generator = `Swamp; requirements = [ requirement `Entrance 1 1 `Medium ] } in
+  let raised = Mapgen_check.apply_demands swamp [ { slot = `Shrine; count = 1; optional = false } ] in
+  check bool "no rest room" false (List.exists (fun (r : G.room_requirement) -> r.role = `Rest) raised.requirements)
 ;;
 
 let test_only_a_forest_or_a_swamp_has_water_rules () =
@@ -1042,6 +1095,10 @@ let () =
           test_case "Par must not be upside down" `Quick test_par_must_not_be_upside_down;
           test_case "A sewer is a crypt with a sluice and fords" `Quick test_a_sewer_is_a_crypt_with_a_sluice_and_fords;
           test_case "A maze is a crypt without sewer or gates" `Quick test_a_maze_is_a_crypt_without_sewer_or_gates;
+          test_case
+            "A maze holds only its entrance, centre and combat rooms"
+            `Quick
+            test_a_maze_holds_only_its_entrance_centre_and_combat_rooms;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
           test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
@@ -1055,6 +1112,8 @@ let () =
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;
           test_case "Water and cocoon demands ask for no room" `Quick test_water_and_cocoon_demands_ask_for_no_room;
           test_case "A chest guard demand asks for a treasure room" `Quick test_a_chest_guard_demand_asks_for_a_treasure_room;
+          test_case "The maze quest asks for no treasure room" `Quick test_the_maze_quest_asks_for_no_treasure_room;
+          test_case "A swamp shrine asks for no rest room" `Quick test_a_swamp_shrine_asks_for_no_rest_room;
           test_case "Lever and gate pack demands ask for no room" `Quick test_lever_and_gate_pack_demands_ask_for_no_room
         ] );
       ( "Dataset rules",

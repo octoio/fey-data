@@ -205,6 +205,8 @@ type maze_rules = {
   loops: float;
   (* A loop opens only between two rooms at most this many tree steps apart, so it never cuts the long way short. *)
   loop_span: int;
+  (* Passage cells with one opening (dead ends) the finished maze holds: [min, max]; a layout outside it is re-rolled. *)
+  dead_ends: int_range;
 }
 
 (* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
