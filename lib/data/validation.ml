@@ -15,6 +15,16 @@ let string_min_length min s = String.length s >= min
 let string_min_length_if_some min (s : string option) = Option.fold ~none:true ~some:(string_min_length min) s
 let string_length_between min max s = string_min_length min s && string_max_length max s
 
+let validate_faction_relations relations =
+  let pair relation =
+    if relation.Balance_t.a = relation.b then None
+    else Some (min relation.a relation.b, max relation.a relation.b)
+  in
+  let pairs = List.filter_map pair relations in
+  List.length pairs = List.length relations
+  && List.length (List.sort_uniq compare pairs) = List.length pairs
+;;
+
 (* A tag is a '<' closed by a later '>': presentation markup (Unity rich text) has no place in game data *)
 let string_has_tag s =
   match String.index_opt s '<' with

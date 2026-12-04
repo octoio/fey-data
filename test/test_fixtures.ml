@@ -275,6 +275,7 @@ let minimal_weapon_class_entity_definition : Data.Entity_t.entity_definition_int
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    faction_relations = [];
     party_health = 1.0;
     party_damage = 1.0;
     party_mana = 1.0;

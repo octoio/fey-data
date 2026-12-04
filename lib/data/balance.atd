@@ -1,4 +1,13 @@
 type metadata <ocaml from="Common"> = abstract
+type faction <ocaml from="Character"> = abstract
+type faction_relation_kind = [ Hostile | Friendly ]
+
+(* A faction is friendly to itself (and is not listed); an unlisted pair is neutral; pairs are unordered. *)
+type faction_relation = {
+  a: faction;
+  b: faction;
+  relation: faction_relation_kind;
+}
 
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
@@ -8,6 +17,7 @@ type metadata <ocaml from="Common"> = abstract
    with the level). *)
 type balance = {
   metadata: metadata;
+  faction_relations: faction_relation list <ocaml valid="Validation.validate_faction_relations">;
   party_health: float <ocaml valid="Validation.float_min 0.01">;
   party_damage: float <ocaml valid="Validation.float_min 0.01">;
   party_mana: float <ocaml valid="Validation.float_min 0.01">;
