@@ -56,9 +56,6 @@ let spec_problems
   if c.branch_len.min > c.branch_len.max
   then pushf "branch length [%d, %d]: min > max" c.branch_len.min c.branch_len.max;
   if Option.value spec.party_size ~default:4 = 0 then push "party size 0";
-  (match spec.wall_torch_spacing with
-   | Some spacing when spacing < 1. -> push "wall_torch_spacing must be at least 1"
-   | _ -> ());
   let longest = c.main_path.max in
   let farthest_reqs = List.filter farthest spec.requirements in
   if List.length farthest_reqs > 1
