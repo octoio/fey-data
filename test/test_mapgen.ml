@@ -95,6 +95,7 @@ let crypt : G.generator_spec =
     pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
+    corridor_body_class = None;
     fill = `Combat;
     max_attempts = Some 64;
     candidates = Some 3;
@@ -215,7 +216,7 @@ let test_par_must_not_be_upside_down () =
 let anchor_ref key = reference `Anchor key
 let character = minimal_character_reference
 
-let spawn_node id anchor : Data.Quest_t.quest_node_internal =
+let spawn_node_with_character id anchor character : Data.Quest_t.quest_node_internal =
   `Action
     { Data.Quest_t.node_type = `Action;
       id;
@@ -234,6 +235,9 @@ let spawn_node id anchor : Data.Quest_t.quest_node_internal =
               }
           }
     }
+;;
+
+let spawn_node id anchor = spawn_node_with_character id anchor character
 ;;
 
 let quest_of children : Data.Quest_t.quest =
@@ -652,6 +656,39 @@ let test_a_sound_generated_stage_has_no_errors () =
   check (list string) "no errors" [] (errors sound_world)
 ;;
 
+let test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors () =
+  let wide_ref = reference `Character "WideSpawn" in
+  let character_data : Data.Character_t.character =
+    { minimal_character with body_radius = Some 0.6 }
+  in
+  let wide_character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Character;
+        key = "WideSpawn";
+        version = 1;
+        id = wide_ref.id;
+        entity = character_data
+      }
+  in
+  let narrow_spec = { crypt with corridor_body_class = Some 0.5 } in
+  let world =
+    prefabs
+    @ [ wide_character;
+        anchor_definition "Spawn" (Some (binding `PlayerSpawn 0));
+        anchor_definition "Pack0" (Some (binding `PackSpawn 0));
+        stage_definition [ "Spawn"; "Pack0" ] (Some narrow_spec);
+        quest_definition (quest_of [ spawn_node_with_character 1 (anchor_ref "Pack0") wide_ref ])
+      ]
+  in
+  let messages = errors world in
+  check
+    bool
+    "names the character and radius"
+    true
+    (mentions ~substring:"WideSpawn:1 (radius 0.6)" messages)
+;;
+
 let test_a_static_stage_is_not_checked () =
   check
     (list string)
@@ -995,6 +1032,7 @@ let () =
         ] );
       ( "Dataset rules",
         [ test_case "A sound generated stage has no errors" `Quick test_a_sound_generated_stage_has_no_errors;
+          test_case "The corridor class names an oversized quest spawn" `Quick test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors;
           test_case "A static stage is not checked" `Quick test_a_static_stage_is_not_checked;
           test_case "Every anchor needs a binding" `Quick test_every_anchor_of_a_generated_stage_needs_a_binding;
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;

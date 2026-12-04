@@ -201,6 +201,7 @@ type generator_spec = {
   ?pinned: pinned_prefab list option;
   ?party_size: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
+  ?corridor_body_class: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   fill: room_role;
   ?max_attempts: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?candidates: int option <ocaml valid="Validation.int_min_if_some 1">;

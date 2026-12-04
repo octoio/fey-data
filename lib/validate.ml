@@ -1425,6 +1425,56 @@ let generator_error_messages definitions =
       (fun (p : Data.Room_prefab_t.room_prefab) -> p.generator)
       (List.assoc_opt reference prefabs)
   in
+  let character_defs =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          Some ((Dataset.entity_reference_of_entity_definition definition).id, entity)
+        | _ -> None)
+      definitions
+  in
+  let character_radius (c : Data.Character_t.character) =
+    match c.body_radius with
+    | Some radius -> radius
+    | None ->
+      let base =
+        match c.character_type with
+        | `Adventurer -> 0.4
+        | `Slime -> 0.5
+        | `Boar | `Beast -> 0.6
+      in
+      base
+      *. Option.fold
+           ~none:1.0
+           ~some:(fun (v : Data.Character_t.character_variant) -> v.scale.x)
+           c.variant
+  in
+  let rec spawned_by_node (node : Data.Quest_t.quest_node_internal) =
+    let spawn_characters (s : Data.Spawn_t.spawn) =
+      s.character.id
+      :: List.map
+           (fun (c : Data.Spawn_t.tier_companion) -> c.character.id)
+           (Option.value s.tier_companions ~default:[])
+    in
+    match node with
+    | `Sequence n -> List.concat_map spawned_by_node n.children
+    | `Parallel n -> List.concat_map spawned_by_node n.children
+    | `Protect n -> n.character.id :: spawned_by_node n.child
+    | `Wait _ -> []
+    | `Objective n ->
+      (match n.condition with
+       | `Channel c -> List.concat_map spawn_characters c.spawns
+       | _ -> [])
+    | `Action n ->
+      (match n.action with
+       | `Spawn a -> spawn_characters a.spawn
+       | `StartEscalation a -> [ a.spawn.id ]
+       | `StartDrains a -> [ a.spawn.id ]
+       | `SpawnAtRemains a -> [ a.character.id; a.remains_of.id ]
+       | `Rehome a -> [ a.character.id ]
+       | _ -> [])
+  in
   let prefab_errors =
     List.concat_map
       (fun (reference, (p : Data.Room_prefab_t.room_prefab)) ->
@@ -1473,6 +1523,37 @@ let generator_error_messages definitions =
             List.map
               (fun m -> Printf.sprintf "Stage %s generator: %s" stage_name m)
               (Mapgen_check.spec_problems ~prefab_kind spec)
+          in
+          let class_errors =
+            match spec.corridor_body_class with
+            | None -> []
+            | Some admitted ->
+              let quest_characters =
+                definitions
+                |> List.filter_map (fun (d : Data.Entity_t.entity_definition_internal) ->
+                     match d with
+                     | `Quest { entity; _ } when entity.stage.id = stage_name ->
+                       Some (spawned_by_node entity.root)
+                     | _ -> None)
+                |> List.concat
+              in
+              let adventurers =
+                character_defs
+                |> List.filter_map (fun (id, (c : Data.Character_t.character)) ->
+                     if c.character_type = `Adventurer then Some id else None)
+              in
+              List.sort_uniq String.compare (quest_characters @ adventurers)
+              |> List.filter_map (fun id ->
+                   match List.assoc_opt id character_defs with
+                   | Some character when character_radius character > admitted ->
+                     Some
+                       (Printf.sprintf
+                          "Stage %s corridor body class %g does not admit character %s (radius %g)"
+                          stage_name
+                          admitted
+                          id
+                          (character_radius character))
+                   | _ -> None)
           in
           let bindings =
             List.filter_map
@@ -1640,7 +1721,7 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
         | _ -> [])
       definitions
   in
