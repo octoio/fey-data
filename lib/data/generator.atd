@@ -201,7 +201,6 @@ type generator_spec = {
   ?pinned: pinned_prefab list option;
   ?party_size: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
-  ?corridor_body_class: float option;
   (* Maximum spacing of wall torches on crypt rooms, metres. *)
   ?wall_torch_spacing: float option <ocaml valid="Validation.float_min_if_some 1.">;
   fill: room_role;

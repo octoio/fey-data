@@ -56,10 +56,6 @@ let spec_problems
   if c.branch_len.min > c.branch_len.max
   then pushf "branch length [%d, %d]: min > max" c.branch_len.min c.branch_len.max;
   if Option.value spec.party_size ~default:4 = 0 then push "party size 0";
-  (match spec.corridor_body_class with
-   | Some cls when not (List.mem cls [ 0.5; 0.75; 1.; 1.5; 2.25; 3.5 ]) ->
-     pushf "corridor_body_class %.2f is not a navigation class" cls
-   | _ -> ());
   (match spec.wall_torch_spacing with
    | Some spacing when spacing < 1. -> push "wall_torch_spacing must be at least 1"
    | _ -> ());
