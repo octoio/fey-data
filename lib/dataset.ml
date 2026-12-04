@@ -379,19 +379,11 @@ let reachability_root_key_errors definitions =
     reachability_root_keys
 ;;
 
-let reachability_property_root_types : Data.Common_t.entity_type list =
-  [ `Skill (* learned pool filters by quality: fey-rs/crates/fey_core/src/data.rs:GameData::learnable_skills *)
-  ; `Sound (* fey-rs/crates/fey_client/src/audio/book.rs:SoundBook::build includes pack_sample *)
-  ]
-;;
-
-(* A learned skill can be rolled by quality; a SoundBook voice needs a pack sample. *)
+(* The learned-skill pool uses quality; SoundBook::build adds sounds with pack samples. *)
 let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
   match definition with
-  | `Skill { entity; entity_type; _ } ->
-    List.mem entity_type reachability_property_root_types && entity.quality <> `None
-  | `Sound { entity; entity_type; _ } ->
-    List.mem entity_type reachability_property_root_types && Option.is_some entity.pack_sample
+  | `Skill { entity; _ } -> entity.quality <> `None
+  | `Sound { entity; _ } -> Option.is_some entity.pack_sample
   | _ -> false
 ;;
 
