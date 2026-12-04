@@ -60,6 +60,9 @@ let spec_problems
    | Some cls when not (List.mem cls [ 0.5; 0.75; 1.; 1.5; 2.25; 3.5 ]) ->
      pushf "corridor_body_class %.2f is not a navigation class" cls
    | _ -> ());
+  (match spec.wall_torch_spacing with
+   | Some spacing when spacing < 1. -> push "wall_torch_spacing must be at least 1"
+   | _ -> ());
   let longest = c.main_path.max in
   let farthest_reqs = List.filter farthest spec.requirements in
   if List.length farthest_reqs > 1

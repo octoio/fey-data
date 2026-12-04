@@ -96,6 +96,7 @@ let crypt : G.generator_spec =
     party_size = Some 4;
     corridor_width = Some 8.0;
     corridor_body_class = None;
+    wall_torch_spacing = None;
     fill = `Combat;
     max_attempts = Some 64;
     candidates = Some 3;
