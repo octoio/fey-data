@@ -183,6 +183,7 @@ let extract_entity_reference_from_quest_condition
   | `LitAtLeast { anchors; _ } -> anchors
   | `PickQuest _
   | `Teleport _ -> []
+  | `Escort { character; route; _ } -> character :: route
   | `Channel { anchors; spawns; _ } ->
     anchors @ List.concat_map extract_entity_reference_from_spawn spawns
 ;;
@@ -191,7 +192,8 @@ let extract_entity_reference_from_quest_action
   (action : Data.Quest_t.quest_action_internal)
   =
   match action with
-  | `Spawn { spawn; _ } -> extract_entity_reference_from_spawn spawn
+  | `Spawn { spawn; _ }
+  | `StartReinforcements { spawn; _ } -> extract_entity_reference_from_spawn spawn
   | `ActivateAnchor { anchor; _ }
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]

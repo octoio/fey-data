@@ -166,6 +166,35 @@ let interact_error_messages definitions =
     definitions
 ;;
 
+(* A traveller needs a mobile, non-ambient body. *)
+let escort_character_errors definitions =
+  let invalid =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } as definition
+          when entity.Data.Character_t.structure = Some true || entity.ambient = Some true || Option.is_some entity.nest ->
+          Some (Dataset.entity_reference_of_entity_definition definition)
+        | _ -> None)
+      definitions
+  in
+  let rec walk (node : Data.Quest_t.quest_node_internal) =
+    match node with
+    | `Sequence { children; _ } | `Parallel { children; _ } ->
+      List.concat_map walk children
+    | `Protect { child; _ } -> walk child
+    | `Objective { condition = `Escort { character; _ }; name; _ }
+      when List.mem character invalid ->
+      [ Printf.sprintf "Escort %s requires a mobile, non-ambient character: %s"
+          name (Data.Common_j.string_of_entity_reference character) ]
+    | _ -> []
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with `Quest { entity; _ } -> walk entity.root | _ -> [])
+    definitions
+;;
+
 (* Every spawn of a quest tree, and every (character, anchor) a Rehome of it names *)
 let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
@@ -184,6 +213,7 @@ let rec tier_quest_spawns (node : Data.Quest_t.quest_node_internal) =
     List.concat_map tier_quest_spawns children
   | `Protect { child; _ } -> tier_quest_spawns child
   | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Action { action = `StartReinforcements { spawn; _ }; _ } -> [ spawn ]
   | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
@@ -1680,6 +1710,7 @@ let validate_entity_definitions dataset =
        @ entity_reference_error_messages
        @ reachability_closed_errors
        @ unreached_entity_errors
+       @ escort_character_errors (take_definitions dataset)
        @ missing_code_key_root_errors
        @ anchor_ownership_errors
        @ chest_errors

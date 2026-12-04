@@ -71,6 +71,7 @@ type quest_condition_type =
   | PickQuest
   | Teleport
   | Channel
+  | Escort
   ]
 
 type quest_condition_kill_specific = {
@@ -118,6 +119,19 @@ type quest_condition_channel = {
   raises_book: bool;
 }
 
+(* The party escorts the living character of [character] (the first by id when several live).
+   While the objective is active it walks [route] anchor by anchor at its movement speed, only
+   while a living party member stands within [near] units of it, and it starts or goes on with a
+   leg only while a walkable way to that leg's anchor exists for its body (a standing barricade
+   or a shut gate holds it where it is). The objective is done when it stands in the zone of
+   the last anchor. It does not fail by itself: wrap it in a Protect of the same character. *)
+type quest_condition_escort = {
+  condition_type <json name="type">: quest_condition_type;
+  character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  route: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Anchor">;
+  near: float <ocaml valid="Validation.float_min 1.">;
+}
+
 type quest_condition_internal =
   [ KillSpecific of quest_condition_kill_specific
   | RemainingAtMost of quest_condition_remaining_at_most
@@ -125,6 +139,7 @@ type quest_condition_internal =
   | PickQuest of quest_condition_pick_quest
   | Teleport of quest_condition_teleport
   | Channel of quest_condition_channel
+  | Escort of quest_condition_escort
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Actions: fire-and-forget world mutations (no rollback) *)
@@ -139,6 +154,7 @@ type quest_action_type =
   | Message
   | EnableQuestBoardQuest
   | StartEscalation
+  | StartReinforcements
   | StartDrains
   | StopDrains
   | SpawnAtRemains
@@ -228,6 +244,20 @@ type quest_action_start_escalation = {
   rewards: bool;
 }
 
+(* From now on a group [spawn] arrives at the spawn's anchor every [interval] seconds,
+   placed and ordered as a Spawn action places it. A due group waits while a living party
+   member stands within the Director's wave distance of the anchor (a group is never seen
+   appearing) or while [cap] characters the reinforcements brought live; the next interval
+   counts from the group's arrival. Without [rewards] its monsters give no XP and no loot,
+   as the nests' brood. It ends with the stage. *)
+type quest_action_start_reinforcements = {
+  action_type <json name="type">: quest_action_type;
+  spawn: spawn;
+  interval: float <ocaml valid="Validation.float_min 10.">;
+  cap: int <ocaml valid="Validation.int_min 1">;
+  rewards: bool;
+}
+
 (* The drains pour: every anchor [anchor] expands to (a template, [every]) is a drain of the stage. A living player within
    reach of a drain that still has batches wakes it; a second later it pours a batch of [batch] (min..max) [spawn]
    monsters, aimed at the party, and rests [gap] seconds before its next one. A drain has [batches] (min..max) batches,
@@ -284,6 +314,7 @@ type quest_action_internal =
   | Message of quest_action_message
   | EnableQuestBoardQuest of quest_action_enable_quest_board_quest
   | StartEscalation of quest_action_start_escalation
+  | StartReinforcements of quest_action_start_reinforcements
   | StartDrains of quest_action_start_drains
   | StopDrains of quest_action
   | SpawnAtRemains of quest_action_spawn_at_remains
