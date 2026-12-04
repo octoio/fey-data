@@ -9,6 +9,16 @@ let make_size width height = { width; height }
 let make_int_range (min : int) (max : int) : int_range = { min; max }
 let make_float_range (min : float) (max : float) : float_range = { min; max }
 
+let test_faction_relation_validation () =
+  let open Data.Balance_t in
+  let hostile = { a = `Adventurers; b = `Wilds; relation = `Hostile } in
+  check bool "self relation rejected" false (validate_faction_relations [{ hostile with b = `Adventurers }]);
+  check bool "duplicate unordered pair rejected" false
+    (validate_faction_relations [hostile; { hostile with a = `Wilds; b = `Adventurers }]);
+  check bool "distinct pairs accepted" true
+    (validate_faction_relations [hostile; { hostile with a = `Wilds; b = `Slimes }])
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -1882,6 +1892,7 @@ let () =
       ("Vfx Key Validation", vfx_key_tests);
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
+      ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
     ]
   in
   run "Validation Module Tests" all_tests
