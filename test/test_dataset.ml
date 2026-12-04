@@ -255,7 +255,24 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
   check bool "drop table reaches equipment and equipment icon" false
     (List.exists
        (fun (r : Data.Common_t.entity_reference) -> r.entity_type = `Image)
-       (Dataset.unreached_entities dataset))
+       (Dataset.unreached_entities dataset));
+  let definitions = Dataset.take_definitions dataset in
+  let broken_edges =
+    Dataset.reachability_edges definitions
+    |> List.map (fun ((source : Data.Common_t.entity_reference), targets) ->
+         if source.entity_type = `DropTable && source.key = "Monster"
+         then source, []
+         else source, targets)
+  in
+  check bool "independent closure scan catches an omitted extractor edge" false
+    (Dataset.unreached_set_is_closed_with_edges dataset broken_edges);
+  let closure_errors = Dataset.unreached_set_closure_errors_with_edges dataset broken_edges in
+  check bool "closure error names the missing edge" true
+    (List.exists
+       (fun error ->
+          Base.String.is_substring error
+            ~substring:"Missing reachability edge: \"DropTable\" Monster -> \"Equipment\" MinimalEquipment")
+       closure_errors)
 ;;
 
 (* Test Entity Reference Extraction *)

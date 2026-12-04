@@ -1497,10 +1497,7 @@ let generator_error_messages definitions =
 ;;
 
 let validate_entity_definitions dataset =
-  let reachability_closed_errors =
-    if Dataset.unreached_set_is_closed dataset then []
-    else [ "Entity reachability is inconsistent: a reached entity references an unreached entity" ]
-  in
+  let reachability_closed_errors = Dataset.unreached_set_closure_errors dataset in
   let unreached_entity_errors = Dataset.unreached_entity_errors dataset in
   let missing_code_key_root_errors =
     Dataset.reachability_root_key_errors (take_definitions dataset)

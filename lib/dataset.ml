@@ -426,21 +426,30 @@ let unreached_from_graph root_ids edges : Data.Common_t.entity_reference list =
     refs
 ;;
 
-let unreached_entities dataset : Data.Common_t.entity_reference list =
-  let definitions = take_definitions dataset in
-  let edges =
-    List.map
-      (fun definition ->
-         let source = entity_reference_of_entity_definition definition in
-         let references = extract_entity_reference_from_entity_definition definition in
-         source, references)
-      definitions
-  in
+let reachability_edges definitions =
+  List.map
+    (fun definition ->
+       let source = entity_reference_of_entity_definition definition in
+       let references = extract_entity_reference_from_entity_definition definition in
+       source, references)
+    definitions
+;;
+
+let reachability_roots definitions =
+  List.filter is_reachability_root definitions
+  |> List.map entity_reference_of_entity_definition
+;;
+
+let unreached_entities_with_edges definitions edges : Data.Common_t.entity_reference list =
   let roots =
-    List.filter is_reachability_root definitions
-    |> List.map entity_reference_of_entity_definition
+    reachability_roots definitions
   in
   unreached_from_graph (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) roots) edges
+;;
+
+let unreached_entities dataset : Data.Common_t.entity_reference list =
+  let definitions = take_definitions dataset in
+  unreached_entities_with_edges definitions (reachability_edges definitions)
 ;;
 
 let unreached_entity_errors dataset =
@@ -479,17 +488,54 @@ let independent_reference_ids definition =
 
 (* Guard the graph with a second scan of serialized entity JSON, independent of the reference
    extractor used to build the graph. *)
-let unreached_set_is_closed dataset =
+let unreached_set_closure_errors_with_edges dataset edges =
   let definitions = take_definitions dataset in
   let unreached_ids =
-    List.map (fun (r : Data.Common_t.entity_reference) -> r.id) (unreached_entities dataset)
+    List.map
+      (fun (r : Data.Common_t.entity_reference) -> r.id)
+      (unreached_entities_with_edges definitions edges)
   in
+  let reached (source : Data.Common_t.entity_reference) = not (List.mem source.id unreached_ids) in
   definitions
-  |> List.for_all (fun definition ->
+  |> List.concat_map (fun definition ->
        let source = entity_reference_of_entity_definition definition in
-       List.mem source.id unreached_ids
-       || List.for_all (fun id -> not (List.mem id unreached_ids))
-            (independent_reference_ids definition))
+       if not (reached source)
+       then []
+       else
+         independent_reference_ids definition
+         |> List.filter_map (fun target_id ->
+              if not (List.mem target_id unreached_ids)
+              then None
+              else
+                match
+                  List.find_opt
+                    (fun target ->
+                       (entity_reference_of_entity_definition target).id = target_id)
+                    definitions
+                with
+                | None -> None
+                | Some target ->
+                  let target = entity_reference_of_entity_definition target in
+                  Some
+                    (Printf.sprintf
+                       "Missing reachability edge: %s %s -> %s %s"
+                       (Data.Common_j.string_of_entity_type source.entity_type)
+                       source.key
+                       (Data.Common_j.string_of_entity_type target.entity_type)
+                       target.key)))
+;;
+
+let unreached_set_is_closed_with_edges dataset edges =
+  unreached_set_closure_errors_with_edges dataset edges = []
+;;
+
+let unreached_set_closure_errors dataset =
+  let definitions = take_definitions dataset in
+  unreached_set_closure_errors_with_edges dataset (reachability_edges definitions)
+;;
+
+let unreached_set_is_closed dataset = unreached_set_closure_errors dataset = []
+;;
 ;;
 
 let contains_error dataset =
