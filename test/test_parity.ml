@@ -54,7 +54,6 @@ let test_entity_parity_comprehensive () =
       ("sound", minimal_sound_entity_definition, `Sound);
       ("drop_table", minimal_drop_table_entity_definition, `DropTable);
       ("character", minimal_character_entity_definition, `Character);
-      ("animation_source", minimal_animation_source_entity_definition, `AnimationSource);
       ("projectile", minimal_projectile_entity_definition, `Projectile);
       ("quest", minimal_quest_entity_definition, `Quest);
       ("quest_difficulty", minimal_quest_difficulty_entity_definition, `QuestDifficulty);
@@ -150,16 +149,6 @@ let test_stat_sheet_parity_edge_cases () =
   check int "attack power should convert 25.0 to 25" 25 attack_power_result
 ;;
 
-(* Test animation parity: the cue round-trips through the single animation source *)
-let test_animation_parity_comprehensive () =
-  let result = test_animation_parity minimal_animation_source_internal in
-  check
-    (of_pp Data.Animation_t.pp_animation_cue)
-    "animation parity: cue"
-    `AttackGeneric
-    result
-;;
-
 let () =
   run
     "Professional Parity Tests"
@@ -175,12 +164,6 @@ let () =
             `Quick
             test_stat_sheet_parity_comprehensive;
           test_case "stat sheet edge cases" `Quick test_stat_sheet_parity_edge_cases
-        ] );
-      ( "animation_parity",
-        [ test_case
-            "comprehensive animation testing"
-            `Quick
-            test_animation_parity_comprehensive
         ] )
     ]
 ;;

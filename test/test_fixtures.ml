@@ -663,25 +663,6 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
     }
 ;;
 
-(* Minimal valid animation_source *)
-let minimal_animation_source_internal =
-  { Data.Animation_t.cue = `AttackGeneric;
-    variant = 0;
-    looping = false
-  }
-;;
-
-let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition_internal =
-  `AnimationSource
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `AnimationSource;
-      key = "MinimalAnimationSource";
-      version = 1;
-      id = "ownr:AnimationSource:MinimalAnimationSource:1";
-      entity = minimal_animation_source_internal
-    }
-;;
-
 let minimal_projectile_model =
   { Data.Projectile_t.model_type = `Pebble
   }

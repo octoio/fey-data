@@ -42,7 +42,6 @@ let entity_reference_of_entity_definition
   | `Sound { id; owner; entity_type; key; version; _ }
   | `DropTable { id; owner; entity_type; key; version; _ }
   | `Character { id; owner; entity_type; key; version; _ }
-  | `AnimationSource { id; owner; entity_type; key; version; _ }
   | `Projectile { id; owner; entity_type; key; version; _ }
   | `Quest { id; owner; entity_type; key; version; _ }
   | `QuestDifficulty { id; owner; entity_type; key; version; _ }
@@ -78,7 +77,7 @@ let extract_entity_reference_from_skill_entity
         []
         children
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
-    | `Animation { animations; _ } -> animations
+    | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
     | `Hit { hit_effect; _ } -> [ hit_effect.hit_sound ]
     | `Delay _ -> []
@@ -324,7 +323,6 @@ let extract_entity_reference_from_entity_definition
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
-  | `AnimationSource _
   | `AudioClip _
   | `Quality _
   | `Stat _
