@@ -730,6 +730,38 @@ let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
     (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
 ;;
 
+(* #49: a skill whose tree is one Cleanse node of [mechanic] and [target] *)
+let cleanse_errors (mechanic : Data.Effect_t.effect_target_mechanic_internal) target =
+  let open Data.Requirement_v in
+  let cleanse =
+    `Cleanse
+      { Data.Skill_t.skill_action_node_type = `Cleanse; name = "Wash"; target_mechanic = mechanic; target }
+  in
+  let root =
+    Data.Skill_v.create_skill_action_requirement_node ~skill_action_node_type:`Requirement ~name:"root"
+      ~requirements:(create_requirement_evaluation ~operator:`All ~requirements:[] ())
+      ~child:cleanse ()
+  in
+  Validate.cleanse_error_messages
+    [ `Skill
+        { Data.Entity_t.owner = "ownr"; entity_type = `Skill; key = "S"; version = 1; id = "ownr:Skill:S:1";
+          entity = { minimal_skill with Data.Skill_t.execution_root = root } } ]
+;;
+
+let test_a_cleanse_aimed_at_enemies_is_refused () =
+  let selected = `Selected { Data.Effect_t.mechanic_type = `Selected } in
+  check (list string) "a cleanse of the selected enemy, named"
+    [ "Skill S: Cleanse node Wash aims at enemies; a cleanse takes harm off allies or the caster (target Ally, or a Self mechanic)" ]
+    (cleanse_errors selected `Enemy);
+  check int "a cleanse of any selected character" 1 (List.length (cleanse_errors selected `Any));
+  check int "a cleanse of the enemy team" 1
+    (List.length (cleanse_errors (`Team { mechanic_type = `Team; team = `Enemy }) `Ally));
+  check int "a cleanse of the selected ally" 0 (List.length (cleanse_errors selected `Ally));
+  check int "a cleanse of the allied team" 0
+    (List.length (cleanse_errors (`Team { mechanic_type = `Team; team = `Ally }) `Ally));
+  check int "a cleanse of the caster" 0 (List.length (cleanse_errors (`Self { mechanic_type = `Self }) `Any))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -2594,6 +2626,10 @@ let dataset_tests =
       "A free skill behind a paid skill's trigger is refused"
       `Quick
       test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
+    test_case
+      "A cleanse aimed at enemies is refused"
+      `Quick
+      test_a_cleanse_aimed_at_enemies_is_refused;
     test_case
       "Only a hostile spawn may be set on the party"
       `Quick
