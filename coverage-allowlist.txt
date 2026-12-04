@@ -5,7 +5,6 @@
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
 achievement.unlock_kind.ItemPool: built: unlocks.rs:87 adds the unlocked equipment to the runtime item pool
 character.character.director_cost: default: when the field is absent (director.rs:291)
-character.character.starting_equipment: default: empty when the field is absent (persist.rs:237)
 character.faction.Neutral: default: default faction (skills.rs:434)
 character.monster_rank.Normal: default: a rank-less monster is Normal (stage_models.rs:169)
 effect.character_team.Enemy: built: built from the faction at run time (render.rs:1275)
@@ -26,11 +25,6 @@ projectile.projectile_arc.on_end: built: projectile runtime executes on_end impa
 projectile.projectile_beam.on_end: for #439: beam projectiles never end by themselves and validation requires this empty
 projectile.projectile_homing.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 projectile.projectile_straight.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
-quest.quest_action_internal.StartReinforcements: for #479: the Long Span quest uses it once part b's quest merges into span479a
-quest.quest_action_type.StartReinforcements: for #479: the Long Span quest uses it once part b's quest merges into span479a
-quest.quest_condition_escort.route: for #479: the Long Span quest uses it once part b's quest merges into span479a
-quest.quest_condition_internal.Escort: for #479: the Long Span quest uses it once part b's quest merges into span479a
-quest.quest_condition_type.Escort: for #479: the Long Span quest uses it once part b's quest merges into span479a
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
 quest.quest_wait_node.bonus_achievement: default: absent unless a Wait node earns a bonus (reader quest/tree.rs:577)
