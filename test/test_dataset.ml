@@ -143,6 +143,28 @@ let test_starting_character_is_a_key_root () =
     (List.exists (fun r -> r.Data.Common_t.entity_type = `Status) unreached)
 ;;
 
+let test_missing_code_key_root_names_key_and_reader () =
+  let dataset = TestFixtures.create_dataset_with_definitions [] in
+  let validated = Validate.validate_entity_definitions dataset in
+  let errors =
+    List.filter_map
+      (fun ({ error; _ } : Dataset.dataset_error) ->
+        Option.map Atdgen_runtime.Util.Validation.string_of_error error)
+      validated.errors
+  in
+  check bool "missing code key names Adventurer" true
+    (List.exists
+       (fun error -> Base.String.is_substring error ~substring:"Character\" Adventurer is missing")
+       errors);
+  check bool "missing code key asks to check its Rust reader" true
+    (List.exists
+       (fun error ->
+          Base.String.is_substring
+            error
+            ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_server/src/net.rs:72")
+       errors)
+;;
+
 let test_unreached_reference_cycle () =
   let reference key =
     Data.Common_t.
@@ -2797,6 +2819,7 @@ let dataset_tests =
     ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
     ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
     ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
+    ; test_case "Missing code key root names reader" `Quick test_missing_code_key_root_names_key_and_reader
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability

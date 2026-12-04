@@ -26,6 +26,8 @@ If linking fails against OpenSSL after a Homebrew upgrade, the `ssl` bindings we
 - `dune exec gamedata` rejects every entity reached from no root and tells the author to reference it from content or remove it.
 - The roots table is in `lib/dataset.ml`: wholesale readers, the learnable-skill quality predicate, named Rust keys, plus the Weapon.category-to-WeaponClass derived edge.
 - Add a root only when Rust reads that type wholesale, by a rule over a field, or by a named key; never add one to keep unused content.
+- A declared code-key root whose entity is missing fails `gamedata` validation and has a `dune runtest` fixture; its error names the key and the Rust reader to check.
+- Conversely, a Rust key reader omitted from the table leaves that entity unreached, so `gamedata` reports it until the reader is added to the table.
 
 ## Data stamp
 The texts a screen in fey-rs shows whole have one limit each, in characters (not bytes), in `lib/validate.ml` (`text_length_error_messages`): a skill's description 200 (`skill_description_max`, the skill card, #450), a status description 160 (`status_description_max`, an item's effect line), a quest description 220 (`quest_description_max`, the six lines of the board card), an objective's title 120 (`objective_title_max`, the board card and the accepted banner), a quest's Message 160 (`quest_message_max`, the foot of the tracker) (#457). The client has no cut of its own, so the validation is the one owner of each number. Tests: `test/test_dataset.ml`.

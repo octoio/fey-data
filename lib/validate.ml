@@ -1559,6 +1559,9 @@ let validate_entity_definitions dataset =
     else [ "Entity reachability is inconsistent: a reached entity references an unreached entity" ]
   in
   let unreached_entity_errors = Dataset.unreached_entity_errors dataset in
+  let missing_code_key_root_errors =
+    Dataset.reachability_root_key_errors (take_definitions dataset)
+  in
   let entity_definition_references = extract_entity_reference_definition dataset in
   let entity_reference_definitions_duplication_errors =
     List.filter
@@ -1623,6 +1626,7 @@ let validate_entity_definitions dataset =
        @ entity_reference_error_messages
        @ reachability_closed_errors
        @ unreached_entity_errors
+       @ missing_code_key_root_errors
        @ anchor_ownership_errors
        @ chest_errors
        @ quest_anchor_subset_errors

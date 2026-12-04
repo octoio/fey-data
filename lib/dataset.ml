@@ -352,24 +352,46 @@ let reachability_root_types : Data.Common_t.entity_type list =
 ;;
 
 (* Literal keys used by non-test runtime code, with their reader. *)
-let reachability_root_keys : (Data.Common_t.entity_type * string) list =
-  [ `Character, "Adventurer" (* default player: fey-rs/crates/fey_server/src/net.rs:72 *)
-  ; `Character, "WildBoar" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:22 *)
-  ; `Character, "GreenSlime" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:24 *)
-  ; `Character, "RedSlime" (* scenario group: fey-rs/crates/fey_server/src/scenario.rs:25 *)
-  ; `Stage, "TheVillage" (* default botrun stage: fey-rs/crates/fey_core/src/botrun.rs:37 *)
-  ; `Weapon, "OldBranch" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:16 *)
-  ; `Weapon, "RustySword" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:17 *)
-  ; `Weapon, "RustyGreatSword" (* scenario: fey-rs/crates/fey_server/src/scenario.rs:18 *)
-  ; `Status, "Oathbreaker" (* oath failure: fey-rs/crates/fey_core/src/personal.rs:38 *)
-  ; `Status, "SoulShuffle" (* edge and shuffle effects: fey-rs/crates/fey_client/src/render_edge.rs:33, fey-rs/crates/fey_client/src/shuffle.rs:117 *)
-  ; `Skill, "SiphonBeam" (* save migration target: fey-rs/crates/fey_core/src/sim/persist.rs:27 *)
-  ; `Sound, "VocalRat" (* drain cue: fey-rs/crates/fey_client/src/audio/sfx.rs:653 *)
-  ; `Sound, "DrainRumble" (* drain cue: fey-rs/crates/fey_client/src/audio/sfx.rs:654 *)
-  ; `Status, "Bleed" (* host dev scenario: fey-rs/crates/fey_server/src/host.rs:485 *)
-  ; `SkillBook, "SkillBook" (* level-up reward: fey-rs/crates/fey_core/src/sim/items.rs:27 *)
-  ; `DropTable, "Monster" (* monster loot: fey-rs/crates/fey_core/src/sim/items.rs:32 *)
+let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
+  [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:72" (* default player *)
+  ; `Character, "WildBoar", "fey-rs/crates/fey_server/src/scenario.rs:22" (* scenario group *)
+  ; `Character, "GreenSlime", "fey-rs/crates/fey_server/src/scenario.rs:24" (* scenario group *)
+  ; `Character, "RedSlime", "fey-rs/crates/fey_server/src/scenario.rs:25" (* scenario group *)
+  ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:37" (* default botrun stage *)
+  ; `Weapon, "OldBranch", "fey-rs/crates/fey_server/src/scenario.rs:16" (* scenario *)
+  ; `Weapon, "RustySword", "fey-rs/crates/fey_server/src/scenario.rs:17" (* scenario *)
+  ; `Weapon, "RustyGreatSword", "fey-rs/crates/fey_server/src/scenario.rs:18" (* scenario *)
+  ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/personal.rs:38" (* oath failure *)
+  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:33, fey-rs/crates/fey_client/src/shuffle.rs:117" (* edge and shuffle effects *)
+  ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:27" (* save migration target *)
+  ; `Sound, "VocalRat", "fey-rs/crates/fey_client/src/audio/sfx.rs:653" (* drain cue *)
+  ; `Sound, "DrainRumble", "fey-rs/crates/fey_client/src/audio/sfx.rs:654" (* drain cue *)
+  ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:485" (* host dev scenario *)
+  ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:27" (* level-up reward *)
+  ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:32" (* monster loot *)
   ]
+;;
+
+let reachability_root_key_errors definitions =
+  List.filter_map
+    (fun (entity_type, key, reader) ->
+       let exists =
+         List.exists
+           (fun definition ->
+             let reference = entity_reference_of_entity_definition definition in
+             reference.entity_type = entity_type && reference.key = key)
+           definitions
+       in
+       if exists
+       then None
+       else
+         Some
+           (Printf.sprintf
+              "Code-key root %s %s is missing; check its Rust reader cited in the roots table: %s"
+              (Data.Common_j.string_of_entity_type entity_type)
+              key
+              reader))
+    reachability_root_keys
 ;;
 
 let reachability_property_root_types : Data.Common_t.entity_type list =
@@ -387,7 +409,9 @@ let reachability_property_root (definition : Data.Entity_t.entity_definition_int
 let is_reachability_root definition =
   let reference = entity_reference_of_entity_definition definition in
   List.mem reference.entity_type reachability_root_types
-  || List.mem (reference.entity_type, reference.key) reachability_root_keys
+  || List.exists
+       (fun (entity_type, key, _) -> entity_type = reference.entity_type && key = reference.key)
+       reachability_root_keys
   || reachability_property_root definition
 ;;
 
