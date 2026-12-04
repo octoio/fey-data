@@ -48,12 +48,10 @@ let test_entity_parity_comprehensive () =
       ("status", minimal_status_entity_definition, `Status);
       ("model", minimal_model_entity_definition, `Model);
       ("image", minimal_image_entity_definition, `Image);
-      ("cursor", minimal_cursor_entity_definition, `Cursor);
       ("stat", minimal_stat_entity_definition, `Stat);
       ("quality", minimal_quality_entity_definition, `Quality);
       ("audio_clip", minimal_audio_clip_entity_definition, `AudioClip);
       ("sound", minimal_sound_entity_definition, `Sound);
-      ("sound_bank", minimal_sound_bank_entity_definition, `SoundBank);
       ("drop_table", minimal_drop_table_entity_definition, `DropTable);
       ("character", minimal_character_entity_definition, `Character);
       ("animation_source", minimal_animation_source_entity_definition, `AnimationSource);

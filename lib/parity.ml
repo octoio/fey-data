@@ -11,10 +11,8 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `AudioClip _ -> `AudioClip
   | `Sound _ -> `Sound
   | `Image _ -> `Image
-  | `Cursor _ -> `Cursor
   | `Stat _ -> `Stat
   | `Quality _ -> `Quality
-  | `SoundBank _ -> `SoundBank
   | `DropTable _ -> `DropTable
   | `Character _ -> `Character
   | `AnimationSource _ -> `AnimationSource

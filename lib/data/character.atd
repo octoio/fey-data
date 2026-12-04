@@ -71,6 +71,8 @@ type nest = {
 type skittish = {
   alarm_radius: float <ocaml valid="Validation.float_min 1.">;
   stroll_pace: float <ocaml valid="Validation.float_between 0.1 1.">;
+  (* also flees party members (a deer, a rabbit); absent = false *)
+  ?wild: bool option;
 }
 
 type character =

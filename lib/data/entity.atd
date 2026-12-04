@@ -6,12 +6,10 @@ type equipment <ocaml from="Equipment"> = abstract
 type status <ocaml from="Status"> = abstract
 type model <ocaml from="Model"> = abstract
 type image <ocaml from="Image"> = abstract
-type cursor <ocaml from="Cursor"> = abstract
 type stat <ocaml from="Stat"> = abstract
 type quality <ocaml from="Quality"> = abstract
 type audio_clip <ocaml from="Audio"> = abstract
 type sound <ocaml from="Audio"> = abstract
-type sound_bank <ocaml from="Audio"> = abstract
 type drop_table <ocaml from="Drop"> = abstract
 type character <ocaml from="Character"> = abstract
 type animation_source <ocaml from="Animation"> = abstract
@@ -109,16 +107,6 @@ type image_entity_definition =
     entity: image;
   }
 
-type cursor_entity_definition =
-  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
-    entity_type <json name="type">: entity_type;
-    key: string <ocaml valid="Validation.string_length_between 3 64">;
-    version: int <ocaml valid="Validation.int_min 0">;
-    id: string;
-    
-    entity: cursor;
-  }
-
 type stat_entity_definition =
   { owner: string <ocaml valid="Validation.string_length_between 3 64">;
     entity_type <json name="type">: entity_type;
@@ -157,16 +145,6 @@ type sound_entity_definition =
     id: string;
     
     entity: sound;
-  }
-
-type sound_bank_entity_definition =
-  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
-    entity_type <json name="type">: entity_type;
-    key: string <ocaml valid="Validation.string_length_between 3 64">;
-    version: int <ocaml valid="Validation.int_min 0">;
-    id: string;
-    
-    entity: sound_bank;
   }
 
 type drop_table_entity_definition =
@@ -307,12 +285,10 @@ type entity_definition_internal =
   | Status of status_entity_definition
   | Model of model_entity_definition
   | Image of image_entity_definition
-  | Cursor of cursor_entity_definition
   | Stat of stat_entity_definition
   | Quality of quality_entity_definition
   | AudioClip of audio_clip_entity_definition
   | Sound of sound_entity_definition
-  | SoundBank of sound_bank_entity_definition
   | DropTable of drop_table_entity_definition
   | Character of character_entity_definition
   | AnimationSource of animation_source_entity_definition

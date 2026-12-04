@@ -90,6 +90,191 @@ let test_dataset_field_accessors () =
     (List.length entity_refs)
 ;;
 
+let test_unreached_entities_uses_declared_roots_and_extracted_references () =
+  let low_quality_skill =
+    match minimal_skill_entity_definition with
+    | `Skill d -> `Skill { d with entity = { d.entity with quality = `None } }
+    | _ -> assert false
+  in
+  let sound key pack_sample =
+    match minimal_sound_entity_definition with
+    | `Sound d -> `Sound { d with key; id = "ownr:Sound:" ^ key ^ ":1"; entity = { d.entity with pack_sample } }
+    | _ -> assert false
+  in
+  let packaged_sound = sound "PackagedSound" (Some "voice/sample") in
+  let unbundled_sound = sound "UnbundledSound" None in
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/quest.json", minimal_quest_entity_definition;
+        "data/json/stage.json", minimal_stage_entity_definition;
+        "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
+        "data/json/skill.json", low_quality_skill;
+        "data/json/sound.json", packaged_sound;
+        "data/json/unbundled-sound.json", unbundled_sound ]
+  in
+  let unreached = Dataset.unreached_entities dataset in
+  check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
+  check bool "quest references reach stage" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Stage) unreached);
+  check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
+  check bool "a sound with a pack sample is a root" false
+    (List.exists (fun r -> r.Data.Common_t.key = "PackagedSound") unreached);
+  check bool "a sound without a pack sample is not a root" true
+    (List.exists (fun r -> r.Data.Common_t.key = "UnbundledSound") unreached);
+  check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
+;;
+
+let test_quality_skill_is_a_property_root () =
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/skill.json", minimal_skill_entity_definition ]
+  in
+  check bool "a non-None quality skill belongs to the learnable pool" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) (Dataset.unreached_entities dataset))
+;;
+
+let test_starting_character_is_a_key_root () =
+  let adventurer =
+    match minimal_character_entity_definition with
+    | `Character d -> `Character { d with key = "Adventurer"; id = "ownr:Character:Adventurer:1" }
+    | _ -> assert false
+  in
+  let oathbreaker =
+    match minimal_status_entity_definition with
+    | `Status d -> `Status { d with key = "Oathbreaker"; id = "ownr:Status:Oathbreaker:1" }
+    | _ -> assert false
+  in
+  let dataset = TestFixtures.create_dataset_with_definitions
+      [ "data/json/character.json", adventurer; "data/json/status.json", oathbreaker ] in
+  let unreached = Dataset.unreached_entities dataset in
+  check bool "the code named starting character is a root" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Character) unreached);
+  check bool "the code named status is a root" false
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Status) unreached)
+;;
+
+let test_missing_code_key_root_names_key_and_reader () =
+  let dataset = TestFixtures.create_dataset_with_definitions [] in
+  let validated = Validate.validate_entity_definitions dataset in
+  let errors =
+    List.filter_map
+      (fun ({ error; _ } : Dataset.dataset_error) ->
+        Option.map Atdgen_runtime.Util.Validation.string_of_error error)
+      validated.errors
+  in
+  check bool "missing code key names Adventurer" true
+    (List.exists
+       (fun error -> Base.String.is_substring error ~substring:"Character\" Adventurer is missing")
+       errors);
+  check bool "missing code key asks to check its Rust reader" true
+    (List.exists
+       (fun error ->
+          Base.String.is_substring
+            error
+       ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_server/src/net.rs:NetSettings::default")
+       errors)
+;;
+
+let test_unreached_reference_cycle () =
+  let reference key =
+    Data.Common_t.
+      { owner = "ownr"; entity_type = `Skill; key; version = 1; id = "ownr:Skill:" ^ key ^ ":1" }
+  in
+  let first = reference "First" and second = reference "Second" in
+  let unreached = Dataset.unreached_from_graph [] [ first, [ second ]; second, [ first ] ] in
+  check (list string) "a closed two-entity cycle stays unreachable"
+    [ first.id; second.id ] (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) unreached)
+;;
+
+let test_validation_rejects_an_unreached_entity () =
+  let orphan =
+    match minimal_skill_entity_definition with
+    | `Skill d -> `Skill { d with key = "OrphanSkill"; id = "ownr:Skill:OrphanSkill:1"; entity = { d.entity with quality = `None } }
+    | _ -> assert false
+  in
+  let validated =
+    Validate.validate_entity_definitions
+      (TestFixtures.create_dataset_with_definitions [ "data/json/orphan.skill.json", orphan ])
+  in
+  let found =
+    List.exists
+      (fun ({ error; _ } : Dataset.dataset_error) ->
+        match error with
+        | Some e ->
+          Base.String.is_substring
+            (Atdgen_runtime.Util.Validation.string_of_error e)
+            ~substring:"OrphanSkill is reached from no root: reference it from content, or remove it"
+        | None -> false)
+      validated.errors
+  in
+  check bool "orphan entity is rejected with both remedies" true found
+;;
+
+let test_equipment_icon_reference_is_followed_by_reachability () =
+  let image_ref =
+    { Data.Common_t.owner = "ownr";
+      entity_type = `Image;
+      key = "MinimalImage";
+      version = 1;
+      id = "ownr:Image:MinimalImage:1"
+    }
+  in
+  let equipment_ref =
+    { Data.Common_t.owner = "ownr";
+      entity_type = `Equipment;
+      key = "MinimalEquipment";
+      version = 1;
+      id = "ownr:Equipment:MinimalEquipment:1"
+    }
+  in
+  let equipment =
+    match minimal_equipment_entity_definition with
+    | `Equipment d -> `Equipment { d with entity = { d.entity with icon_reference = image_ref } }
+    | _ -> assert false
+  in
+  let drop_table =
+    match minimal_drop_table_entity_definition with
+    | `DropTable d ->
+      let entry : Data.Drop_t.equipment_drop =
+        { drop_type = `Equipment; weight = 1; equipment = equipment_ref; gate = None }
+      in
+      `DropTable
+        { d with
+          key = "Monster";
+          id = "ownr:DropTable:Monster:1";
+          entity = { d.entity with equipment_drops = [ `Equipment entry ] }
+        }
+    | _ -> assert false
+  in
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      [ "data/json/drop-table.json", drop_table;
+        "data/json/equipment.json", equipment;
+        "data/json/image.json", minimal_image_entity_definition ]
+  in
+  check bool "reachability classification is closed" true (Dataset.unreached_set_is_closed dataset);
+  check bool "drop table reaches equipment and equipment icon" false
+    (List.exists
+       (fun (r : Data.Common_t.entity_reference) -> r.entity_type = `Image)
+       (Dataset.unreached_entities dataset));
+  let definitions = Dataset.take_definitions dataset in
+  let broken_edges =
+    Dataset.reachability_edges definitions
+    |> List.map (fun ((source : Data.Common_t.entity_reference), targets) ->
+         if source.entity_type = `DropTable && source.key = "Monster"
+         then source, []
+         else source, targets)
+  in
+  check bool "independent closure scan catches an omitted extractor edge" false
+    (Dataset.unreached_set_is_closed_with_edges dataset broken_edges);
+  let closure_errors = Dataset.unreached_set_closure_errors_with_edges dataset broken_edges in
+  check bool "closure error names the missing edge" true
+    (List.exists
+       (fun error ->
+          Base.String.is_substring error
+            ~substring:"Missing reachability edge: \"DropTable\" Monster -> \"Equipment\" MinimalEquipment")
+       closure_errors)
+;;
+
 (* Test Entity Reference Extraction *)
 let test_entity_reference_of_entity_definition () =
   let weapon_entity_ref =
@@ -583,7 +768,7 @@ let rehome_errors ~skittish ~radius =
         entity =
           { minimal_character with
             Data.Character_t.faction = Some `Folk;
-            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } }
+            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } }
   in
   let anchor : Data.Entity_t.entity_definition_internal =
     `Anchor
@@ -624,7 +809,7 @@ let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
               Data.Character_t.faction = Some `Folk;
               structure;
               auto_attack = (if auto_attack then Some minimal_entity_reference else None);
-              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } else None) } } ]
+              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } } ]
 ;;
 
 let test_only_what_never_attacks_goes_without_an_auto_attack () =
@@ -730,6 +915,38 @@ let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
     (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
 ;;
 
+(* #49: a skill whose tree is one Cleanse node of [mechanic] and [target] *)
+let cleanse_errors (mechanic : Data.Effect_t.effect_target_mechanic_internal) target =
+  let open Data.Requirement_v in
+  let cleanse =
+    `Cleanse
+      { Data.Skill_t.skill_action_node_type = `Cleanse; name = "Wash"; target_mechanic = mechanic; target }
+  in
+  let root =
+    Data.Skill_v.create_skill_action_requirement_node ~skill_action_node_type:`Requirement ~name:"root"
+      ~requirements:(create_requirement_evaluation ~operator:`All ~requirements:[] ())
+      ~child:cleanse ()
+  in
+  Validate.cleanse_error_messages
+    [ `Skill
+        { Data.Entity_t.owner = "ownr"; entity_type = `Skill; key = "S"; version = 1; id = "ownr:Skill:S:1";
+          entity = { minimal_skill with Data.Skill_t.execution_root = root } } ]
+;;
+
+let test_a_cleanse_aimed_at_enemies_is_refused () =
+  let selected = `Selected { Data.Effect_t.mechanic_type = `Selected } in
+  check (list string) "a cleanse of the selected enemy, named"
+    [ "Skill S: Cleanse node Wash aims at enemies; a cleanse takes harm off allies or the caster (target Ally, or a Self mechanic)" ]
+    (cleanse_errors selected `Enemy);
+  check int "a cleanse of any selected character" 1 (List.length (cleanse_errors selected `Any));
+  check int "a cleanse of the enemy team" 1
+    (List.length (cleanse_errors (`Team { mechanic_type = `Team; team = `Enemy }) `Ally));
+  check int "a cleanse of the selected ally" 0 (List.length (cleanse_errors selected `Ally));
+  check int "a cleanse of the allied team" 0
+    (List.length (cleanse_errors (`Team { mechanic_type = `Team; team = `Ally }) `Ally));
+  check int "a cleanse of the caster" 0 (List.length (cleanse_errors (`Self { mechanic_type = `Self }) `Any))
+;;
+
 let aggro_spawn_errors ~faction =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -819,7 +1036,7 @@ let animal_area_errors ?(stage_has_it = true) ~rehome ~other () =
           { minimal_character with
             Data.Character_t.faction = Some `Folk;
             ambient = Some true;
-            skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } } }
+            skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } } }
   in
   let action =
     if rehome
@@ -1534,116 +1751,6 @@ let test_channel_round_trips_through_json () =
     (Data.Quest_j.quest_condition_internal_of_string
        (Data.Quest_j.string_of_quest_condition_internal condition)
      = condition)
-;;
-
-let weapon_class_errors defs =
-  let validated =
-    Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
-  in
-  List.filter
-    (fun ({ error; _ } : Dataset.dataset_error) ->
-      match error with
-      | Some e ->
-        Base.String.is_substring
-          (Atdgen_runtime.Util.Validation.string_of_error e)
-          ~substring:"is in the weapon classes"
-      | None -> false)
-    validated.errors
-;;
-
-let weapon_class_definition key categories =
-  ( "data/json/" ^ key ^ ".weaponclass.json",
-    `WeaponClass
-      ({ owner = "ownr";
-         entity_type = `WeaponClass;
-         key;
-         version = 1;
-         id = "ownr:WeaponClass:" ^ key ^ ":1";
-         entity = { minimal_weapon_class with categories }
-       }
-        : Data.Entity_t.weapon_class_entity_definition) )
-;;
-
-let test_a_category_is_in_one_weapon_class () =
-  let errors defs = weapon_class_errors defs in
-  let count defs = List.length (errors defs) in
-  check int "disjoint classes" 0
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `OneHandAxe ]; weapon_class_definition "Bows" [ `Bow ] ]);
-  check int "a shared category" 1
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ]);
-  let message =
-    match (List.hd (errors [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])).error with
-    | Some error -> Atdgen_runtime.Util.Validation.string_of_error error
-    | None -> Alcotest.fail "the repeated category needs an error message"
-  in
-  List.iter
-    (fun name ->
-      check bool ("message names " ^ name) true
-        (Base.String.is_substring message ~substring:name))
-    [ "Dagger"; "Swords"; "Knives" ]
-;;
-
-let pair_models : Data.Weapon_class_t.weapon_class_model list =
-  [ { held = `MainHandAnchor; sheathed = `HipRightAnchor };
-    { held = `OffHandAnchor; sheathed = `HipLeftAnchor }
-  ]
-;;
-
-let pair_hand_errors ~hand =
-  let knives =
-    ( "data/json/knives.weaponclass.json",
-      `WeaponClass
-        ({ owner = "ownr";
-           entity_type = `WeaponClass;
-           key = "Knives";
-           version = 1;
-           id = "ownr:WeaponClass:Knives:1";
-           entity = { minimal_weapon_class with categories = [ `Dagger ]; models = Some pair_models }
-         }
-          : Data.Entity_t.weapon_class_entity_definition) )
-  in
-  let dagger =
-    ( "data/json/knife.weapon.json",
-      `Weapon
-        ({ owner = "ownr";
-           entity_type = `Weapon;
-           key = "Knife";
-           version = 1;
-           id = "ownr:Weapon:Knife:1";
-           entity = { minimal_weapon with category = `Dagger; hand; off_hands = [] }
-         }
-          : Data.Entity_t.weapon_entity_definition) )
-  in
-  let validated =
-    Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions [ knives; dagger ])
-  in
-  List.length
-    (List.filter
-       (fun ({ error; _ } : Dataset.dataset_error) ->
-         match error with
-         | Some e ->
-           Base.String.is_substring
-             (Atdgen_runtime.Util.Validation.string_of_error e)
-             ~substring:"so it takes both hands"
-         | None -> false)
-       validated.errors)
-;;
-
-let test_a_weapon_of_a_pair_class_takes_both_hands () =
-  check int "a one-hand dagger of a pair class" 1 (pair_hand_errors ~hand:`MainHand);
-  check int "a two-hand dagger of a pair class" 0 (pair_hand_errors ~hand:`TwoHand)
-;;
-
-let test_the_models_of_a_weapon_class_are_one_per_hand_and_place () =
-  let valid = Data.Validation.validate_weapon_class_models in
-  check bool "the pair" true (valid pair_models);
-  check bool "no model" false (valid []);
-  check bool "two in one hand" false
-    (valid
-       [ { held = `MainHandAnchor; sheathed = `HipRightAnchor };
-         { held = `MainHandAnchor; sheathed = `HipLeftAnchor }
-       ]);
-  check bool "held on the hip" false (valid [ { held = `HipLeftAnchor; sheathed = `HipRightAnchor } ])
 ;;
 
 let conversion_errors defs =
@@ -2433,12 +2540,6 @@ let test_extract_entity_reference_integration () =
 
 (* Test entity type specific reference extraction *)
 let test_entity_specific_extractions () =
-  (* Test sound bank entity *)
-  let sound_bank_refs =
-    Dataset.extract_entity_reference_from_entity_definition
-      minimal_sound_bank_entity_definition
-  in
-  check bool "Sound bank has sound references" true (List.length sound_bank_refs > 0);
   (* Test drop table entity *)
   let drop_table_refs =
     Dataset.extract_entity_reference_from_entity_definition
@@ -2595,6 +2696,10 @@ let dataset_tests =
       `Quick
       test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
     test_case
+      "A cleanse aimed at enemies is refused"
+      `Quick
+      test_a_cleanse_aimed_at_enemies_is_refused;
+    test_case
       "Only a hostile spawn may be set on the party"
       `Quick
       test_only_a_hostile_spawn_may_be_set_on_the_party;
@@ -2652,10 +2757,6 @@ let dataset_tests =
       "Kill objective concurrent with spawn is completable"
       `Quick
       test_kill_objective_concurrent_with_spawn_is_completable;
-    test_case "A category is in one weapon class" `Quick test_a_category_is_in_one_weapon_class;
-    test_case "A weapon of a pair class takes both hands" `Quick test_a_weapon_of_a_pair_class_takes_both_hands;
-    test_case "The models of a weapon class are one per hand and place" `Quick
-      test_the_models_of_a_weapon_class_are_one_per_hand_and_place;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
@@ -2712,6 +2813,14 @@ let dataset_tests =
     test_case "Entity specific extractions" `Quick test_entity_specific_extractions;
     test_case "Error accumulation" `Quick test_error_accumulation;
     test_case "Definition accumulation" `Quick test_definition_accumulation
+    ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
+    ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
+    ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
+    ; test_case "Missing code key root names reader" `Quick test_missing_code_key_root_names_key_and_reader
+    ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
+    ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
+    ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
+
   ]
 ;;
 

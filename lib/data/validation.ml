@@ -15,6 +15,16 @@ let string_min_length min s = String.length s >= min
 let string_min_length_if_some min (s : string option) = Option.fold ~none:true ~some:(string_min_length min) s
 let string_length_between min max s = string_min_length min s && string_max_length max s
 
+let validate_faction_relations relations =
+  let pair relation =
+    if relation.Balance_t.a = relation.b then None
+    else Some (min relation.a relation.b, max relation.a relation.b)
+  in
+  let pairs = List.filter_map pair relations in
+  List.length pairs = List.length relations
+  && List.length (List.sort_uniq compare pairs) = List.length pairs
+;;
+
 (* A tag is a '<' closed by a later '>': presentation markup (Unity rich text) has no place in game data *)
 let string_has_tag s =
   match String.index_opt s '<' with
@@ -28,10 +38,6 @@ let plain_text s = not (string_has_tag s)
 let plain_message s = string_min_length 1 s && plain_text s
 
 let plain_message_if_some (s : string option) = Option.fold ~none:true ~some:plain_message s
-
-let vector2_between min max { x; y } =
-  float_between min.x max.x x && float_between min.y max.y y
-;;
 
 let vector3_between (min : vector3) (max : vector3) ({ x; y; z } : vector3) =
   float_between min.x max.x x
@@ -152,6 +158,26 @@ let validate_interrupt_node (n : Skill_t.skill_action_interrupt_node) =
   | Some _ -> false
 ;;
 
+(* A cleanse takes harm off allies or the caster, never off an enemy: its mechanic is Self, or it picks allies
+   (an Ally target, and a Team mechanic only of allies) *)
+let cleanse_aims_at_allies (n : Skill_t.skill_action_cleanse_node) =
+  match n.target_mechanic with
+  | `Self _ -> true
+  | `Team { team; _ } -> team = `Ally && n.target = `Ally
+  | `Selected _ | `Circle _ | `Rectangle _ | `Cone _ -> n.target = `Ally
+;;
+
+(* The Cleanse nodes of an action tree *)
+let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Cleanse n -> [ n ]
+  | `Sequence n -> List.concat_map cleanse_nodes n.children
+  | `Parallel n -> List.concat_map cleanse_nodes n.children
+  | `Requirement n -> cleanse_nodes n.child
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Interrupt _ -> []
+;;
+
 (* Whether a hit of the action tree satisfies [p] *)
 let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   match node with
@@ -159,7 +185,7 @@ let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
   | `Requirement n -> has_hit p n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ -> false
+  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
 ;;
 
 (* Whether a hit of the action tree revives *)
@@ -176,7 +202,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -433,7 +459,6 @@ let validate_entity_definition_internal
   | `AudioClip { owner; id; entity_type; key; version; _ }
   | `Sound { owner; id; entity_type; key; version; _ }
   | `Image { owner; id; entity_type; key; version; _ }
-  | `SoundBank { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
   | `AnimationSource { owner; id; entity_type; key; version; _ }
@@ -451,9 +476,6 @@ let validate_entity_definition_internal
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_quest_difficulty_type entity.difficulty_type
-  | `Cursor { owner; id; entity_type; key; version; entity } ->
-    validate_entity_definition ~owner ~entity_type ~key ~version ~id
-    && key = Entity_util.string_of_cursor_type entity.cursor_type
   | `Stat { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_stat_type entity.stat_type
@@ -685,20 +707,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
-(* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)
-   and put away on a hip or the back, no two held in one hand or put away on one place *)
-let validate_weapon_class_models (models : Weapon_class_t.weapon_class_model list) =
-  let held = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.held) models in
-  let away = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.sheathed) models in
-  let distinct l = List.length l = List.length (List.sort_uniq compare l) in
-  models <> []
-  && distinct held
-  && distinct away
-  && List.for_all (fun h -> h = `MainHandAnchor || h = `OffHandAnchor || h = `TwoHandAnchor) held
-  && List.for_all (fun a -> a = `HipLeftAnchor || a = `HipRightAnchor || a = `BackAnchor) away
-;;
-
-let validate_weapon_class_models_if_some = Option.fold ~none:true ~some:validate_weapon_class_models
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
 let prefab_id_regex = Re.Perl.compile_pat "^[a-z0-9]+(\\.[a-z0-9_]+)+$"

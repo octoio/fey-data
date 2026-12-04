@@ -103,6 +103,7 @@ let crypt : G.generator_spec =
     gates = None;
     sewer = None;
     water = None;
+    wildlife = None;
   }
 ;;
 
@@ -491,6 +492,13 @@ let test_only_a_forest_or_a_swamp_has_water_rules () =
   check bool "a swamp" false (has_problem ~substring:"water rules" { crypt with water; generator = `Swamp });
   check bool "a forest" false (has_problem ~substring:"water rules" { crypt with water; generator = `Forest });
   check bool "a crypt" true (has_problem ~substring:"only a Forest or a Swamp generator has water rules" { crypt with water })
+;;
+
+let test_only_a_forest_has_wildlife_rules () =
+  let wildlife : G.wildlife_rules option = Some { open_clearance = 16.5 } in
+  check bool "a forest" false (has_problem ~substring:"wildlife rules" { crypt with wildlife; generator = `Forest });
+  check bool "a crypt" true (has_problem ~substring:"only a Forest generator has wildlife rules" { crypt with wildlife });
+  check bool "a swamp" true (has_problem ~substring:"wildlife rules" { crypt with wildlife; generator = `Swamp })
 ;;
 
 (* ---- dataset rules ---- *)
@@ -1017,6 +1025,7 @@ let () =
           test_case "Par must not be upside down" `Quick test_par_must_not_be_upside_down;
           test_case "A sewer is a crypt with a sluice and fords" `Quick test_a_sewer_is_a_crypt_with_a_sluice_and_fords;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
+          test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
         ] );
       ( "Quest demands",

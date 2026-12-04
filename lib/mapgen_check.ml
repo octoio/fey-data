@@ -173,6 +173,8 @@ let spec_problems
     | _ -> push "a sewer has a locked gate (its sluice) and no shortcut gates (loops are fords)");
   if Option.is_some spec.water && spec.generator = `Crypt
   then push "only a Forest or a Swamp generator has water rules";
+  if Option.is_some spec.wildlife && spec.generator <> `Forest
+  then push "only a Forest generator has wildlife rules";
   List.rev !out
 ;;
 
@@ -198,6 +200,8 @@ let slot_order : anchor_slot -> int = function
   | `CallSpawn -> 16
   | `EntranceLamp -> 17
   | `Brazier -> 18
+  | `ForestThicket -> 19
+  | `ForestDeepThicket -> 20
 ;;
 
 type slot_demand =
@@ -289,7 +293,9 @@ let role_of_slot : anchor_slot -> room_role option = function
   | `Healing
   | `Lever
   | `GatePack
-  | `CallSpawn -> None
+  | `CallSpawn
+  | `ForestThicket
+  | `ForestDeepThicket -> None
 ;;
 
 let new_requirement role n size : room_requirement =

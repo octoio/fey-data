@@ -963,63 +963,6 @@ let run_ending_error_messages definitions =
       endings
 ;;
 
-(* A weapon class with a model in each hand (a pair of daggers) takes both hands: each weapon of its categories is
-   [TwoHand] *)
-let weapon_pair_hand_error_messages definitions =
-  let pairs =
-    List.concat_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `WeaponClass { key; entity = { Data.Weapon_class_t.models = Some models; categories; _ }; _ }
-          when List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `MainHandAnchor) models
-               && List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `OffHandAnchor) models
-          -> List.map (fun c -> c, key) categories
-        | _ -> [])
-      definitions
-  in
-  List.filter_map
-    (fun (definition : Data.Entity_t.entity_definition_internal) ->
-      match definition with
-      | `Weapon { key; entity; _ } when entity.Data.Weapon_t.hand <> `TwoHand ->
-        List.assoc_opt entity.category pairs
-        |> Option.map (fun cls ->
-          Printf.sprintf
-            "Weapon %s: its class %s holds a model in each hand, so it takes both hands (hand TwoHand)"
-            key
-            cls)
-      | _ -> None)
-    definitions
-;;
-
-(* A weapon category belongs to at most one weapon class, so a weapon finds its animation set without a tie *)
-let weapon_class_error_messages definitions =
-  let classes =
-    List.filter_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `WeaponClass { key; entity; _ } -> Some (key, entity.Data.Weapon_class_t.categories)
-        | _ -> None)
-      definitions
-  in
-  let categories =
-    List.sort_uniq compare (List.concat_map (fun (_, categories) -> categories) classes)
-  in
-  List.filter_map
-    (fun category ->
-      match List.filter (fun (_, cs) -> List.mem category cs) classes with
-      | _ :: _ :: _ as owners ->
-        Some
-          (Printf.sprintf
-             "Weapon category %s is in the weapon classes %s"
-             (Base.String.strip ~drop:(fun c -> c = '"')
-                (Data.Weapon_j.string_of_weapon_category category))
-             (String.concat ", " (List.sort compare (List.map fst owners))))
-      | _ -> None)
-    categories
-;;
-
-(* A weapon's basic attack that strikes in its own tree (a melee weapon: a bow, a wand and a staff launch a
-   projectile) has a swing timing, else the client plays a cast instead of the swing (#398) *)
 let basic_attack_swing_error_messages definitions =
   let skills =
     List.filter_map
@@ -1189,6 +1132,27 @@ let channel_error_messages definitions =
        | _ -> None)
       definitions
   ;;
+
+(* A Cleanse node takes harm off allies or the caster (#49): one aimed at enemies is refused *)
+let cleanse_error_messages definitions =
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Skill { key; entity = skill; _ } ->
+        List.filter_map
+          (fun (n : Data.Skill_t.skill_action_cleanse_node) ->
+            if Data.Validation.cleanse_aims_at_allies n
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Skill %s: Cleanse node %s aims at enemies; a cleanse takes harm off allies or the caster \
+                    (target Ally, or a Self mechanic)"
+                   key n.name))
+          (Data.Validation.cleanse_nodes (`Requirement skill.execution_root))
+      | _ -> [])
+    definitions
+;;
 
 (* The screens show these texts as written (#450, #457), so the validation owns how long each may be: the
    limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
@@ -1730,6 +1694,11 @@ let generator_error_messages definitions =
 ;;
 
 let validate_entity_definitions dataset =
+  let reachability_closed_errors = Dataset.unreached_set_closure_errors dataset in
+  let unreached_entity_errors = Dataset.unreached_entity_errors dataset in
+  let missing_code_key_root_errors =
+    Dataset.reachability_root_key_errors (take_definitions dataset)
+  in
   let entity_definition_references = extract_entity_reference_definition dataset in
   let entity_reference_definitions_duplication_errors =
     List.filter
@@ -1767,8 +1736,6 @@ let validate_entity_definitions dataset =
   let interact_errors = interact_error_messages (take_definitions dataset) in
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
-  let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
-  let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
@@ -1783,6 +1750,7 @@ let validate_entity_definitions dataset =
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
+  let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1792,6 +1760,9 @@ let validate_entity_definitions dataset =
         })
       (entity_reference_definitions_error_messages
        @ entity_reference_error_messages
+       @ reachability_closed_errors
+       @ unreached_entity_errors
+       @ missing_code_key_root_errors
        @ anchor_ownership_errors
        @ chest_errors
        @ quest_anchor_subset_errors
@@ -1799,8 +1770,6 @@ let validate_entity_definitions dataset =
        @ interact_errors
        @ drop_table_errors
        @ tier_errors
-       @ weapon_class_errors
-       @ weapon_pair_errors
        @ basic_attack_swing_errors
        @ text_length_errors
        @ generator_errors
@@ -1814,7 +1783,8 @@ let validate_entity_definitions dataset =
        @ conversion_errors
        @ character_sheet_errors
        @ auto_attack_errors
-       @ free_skill_errors)
+       @ free_skill_errors
+       @ cleanse_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

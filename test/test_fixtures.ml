@@ -256,8 +256,7 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 (* Minimal valid weapon class *)
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
-    categories = [ `OneHandSword ];
-    models = None
+    categories = [ `OneHandSword ]
   }
 ;;
 
@@ -275,6 +274,7 @@ let minimal_weapon_class_entity_definition : Data.Entity_t.entity_definition_int
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    faction_relations = [];
     party_health = 1.0;
     party_damage = 1.0;
     party_mana = 1.0;
@@ -387,7 +387,8 @@ let minimal_status =
     break_burst = None;
     triggers = None;
     vfx = None;
-    keeps_through_death = None
+    keeps_through_death = None;
+    cannot_be_cleansed = None
   }
 ;;
 
@@ -550,27 +551,6 @@ let minimal_image_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid cursor *)
-let minimal_vector2 = { Data.Common_t.x = 0.0; y = 0.0 }
-
-let minimal_cursor =
-  { Data.Cursor_t.cursor_type = `General;
-    icon_reference = minimal_entity_reference;
-    hot_spot = minimal_vector2
-  }
-;;
-
-let minimal_cursor_entity_definition : Data.Entity_t.entity_definition_internal =
-  `Cursor
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `Cursor;
-      key = "MinimalCursor";
-      version = 1;
-      id = "ownr:Cursor:MinimalCursor:1";
-      entity = minimal_cursor
-    }
-;;
-
 (* Minimal valid stat *)
 let minimal_stat =
   { Data.Stat_t.metadata = minimal_metadata;
@@ -645,30 +625,6 @@ let minimal_sound_entity_definition : Data.Entity_t.entity_definition_internal =
       version = 1;
       id = "ownr:Sound:MinimalSound:1";
       entity = minimal_sound
-    }
-;;
-
-(* Minimal valid sound_bank *)
-let minimal_sound_bank =
-  { Data.Audio_t.hit_miss = minimal_entity_reference;
-    item_received = minimal_entity_reference;
-    gold_received = minimal_entity_reference;
-    level_up = minimal_entity_reference;
-    menu_open = minimal_entity_reference;
-    menu_close = minimal_entity_reference;
-    equipped = minimal_entity_reference;
-    message = minimal_entity_reference
-  }
-;;
-
-let minimal_sound_bank_entity_definition : Data.Entity_t.entity_definition_internal =
-  `SoundBank
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `SoundBank;
-      key = "MinimalSoundBank";
-      version = 1;
-      id = "ownr:SoundBank:MinimalSoundBank:1";
-      entity = minimal_sound_bank
     }
 ;;
 
