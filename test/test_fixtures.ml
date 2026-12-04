@@ -387,7 +387,8 @@ let minimal_status =
     break_burst = None;
     triggers = None;
     vfx = None;
-    keeps_through_death = None
+    keeps_through_death = None;
+    cannot_be_cleansed = None
   }
 ;;
 
