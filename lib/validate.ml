@@ -1190,6 +1190,27 @@ let channel_error_messages definitions =
       definitions
   ;;
 
+(* A Cleanse node takes harm off allies or the caster (#49): one aimed at enemies is refused *)
+let cleanse_error_messages definitions =
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Skill { key; entity = skill; _ } ->
+        List.filter_map
+          (fun (n : Data.Skill_t.skill_action_cleanse_node) ->
+            if Data.Validation.cleanse_aims_at_allies n
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Skill %s: Cleanse node %s aims at enemies; a cleanse takes harm off allies or the caster \
+                    (target Ally, or a Self mechanic)"
+                   key n.name))
+          (Data.Validation.cleanse_nodes (`Requirement skill.execution_root))
+      | _ -> [])
+    definitions
+;;
+
 (* The screens show these texts as written (#450, #457), so the validation owns how long each may be: the
    limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
 let skill_description_max = 200 (* the skill card *)
@@ -1701,6 +1722,7 @@ let validate_entity_definitions dataset =
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
+  let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1732,7 +1754,8 @@ let validate_entity_definitions dataset =
        @ conversion_errors
        @ character_sheet_errors
        @ auto_attack_errors
-       @ free_skill_errors)
+       @ free_skill_errors
+       @ cleanse_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

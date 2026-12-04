@@ -63,6 +63,7 @@ type skill_action_node_type =
   | Projectile
   | Move
   | Interrupt
+  | Cleanse
   ]
 
 type skill_action_sequence_node = {
@@ -184,6 +185,17 @@ type skill_action_interrupt_node = {
   ?on_interrupt: status_effect option;
 } <ocaml valid="Validation.validate_interrupt_node">
 
+(* Takes every harmful status off each character the mechanic and team pick: every application put on by the world
+   (a hazard) or by a character hostile to the bearer, control and damage over time alike. What its bearer or its
+   allies put on it stays. Names no status: a new harmful status is cleansed without editing the skill. It aims at
+   allies or the caster only *)
+type skill_action_cleanse_node = {
+  skill_action_node_type <json name="type">: skill_action_node_type;
+  name: string;
+  target_mechanic: effect_target_mechanic_internal;
+  target: effect_target;
+}
+
 type skill_action_node_internal = 
   [ Sequence of skill_action_sequence_node
   | Parallel of skill_action_parallel_node
@@ -198,6 +210,7 @@ type skill_action_node_internal =
   | Projectile of skill_action_projectile_node
   | Move of skill_action_move_node
   | Interrupt of skill_action_interrupt_node
+  | Cleanse of skill_action_cleanse_node
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 type skill_indicator_position = 

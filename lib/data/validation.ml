@@ -152,6 +152,26 @@ let validate_interrupt_node (n : Skill_t.skill_action_interrupt_node) =
   | Some _ -> false
 ;;
 
+(* A cleanse takes harm off allies or the caster, never off an enemy: its mechanic is Self, or it picks allies
+   (an Ally target, and a Team mechanic only of allies) *)
+let cleanse_aims_at_allies (n : Skill_t.skill_action_cleanse_node) =
+  match n.target_mechanic with
+  | `Self _ -> true
+  | `Team { team; _ } -> team = `Ally && n.target = `Ally
+  | `Selected _ | `Circle _ | `Rectangle _ | `Cone _ -> n.target = `Ally
+;;
+
+(* The Cleanse nodes of an action tree *)
+let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Cleanse n -> [ n ]
+  | `Sequence n -> List.concat_map cleanse_nodes n.children
+  | `Parallel n -> List.concat_map cleanse_nodes n.children
+  | `Requirement n -> cleanse_nodes n.child
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Interrupt _ -> []
+;;
+
 (* Whether a hit of the action tree satisfies [p] *)
 let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   match node with
@@ -159,7 +179,7 @@ let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
   | `Requirement n -> has_hit p n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ -> false
+  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
 ;;
 
 (* Whether a hit of the action tree revives *)
@@ -176,7 +196,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
