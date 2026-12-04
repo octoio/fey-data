@@ -258,65 +258,6 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
        (Dataset.unreached_entities dataset))
 ;;
 
-let test_weapon_category_reaches_exactly_its_matching_weapon_class () =
-  let weapon =
-    match minimal_weapon_entity_definition with
-    | `Weapon d ->
-      `Weapon
-        { d with
-          key = "OldBranch";
-          id = "ownr:Weapon:OldBranch:1";
-          entity = { d.entity with category = `OneHandSword }
-        }
-    | _ -> assert false
-  in
-  let weapon_class key category =
-    match minimal_weapon_class_entity_definition with
-    | `WeaponClass d ->
-      `WeaponClass
-        { d with
-          key;
-          id = "ownr:WeaponClass:" ^ key ^ ":1";
-          entity = { d.entity with categories = [ category ] }
-        }
-    | _ -> assert false
-  in
-  let matching = weapon_class "SwordClass" `OneHandSword in
-  let unmatched = weapon_class "DaggerClass" `Dagger in
-  let dataset =
-    TestFixtures.create_dataset_with_definitions
-      [ "data/json/weapon.json", weapon;
-        "data/json/weaponclass-sword.json", matching;
-        "data/json/weaponclass-dagger.json", unmatched ]
-  in
-  let unreached = Dataset.unreached_entities dataset in
-  check bool "a weapon reaches its category class" false
-    (List.exists (fun (r : Data.Common_t.entity_reference) -> r.key = "SwordClass") unreached);
-  check bool "a class with no weapon of its category stays unreached" true
-    (List.exists (fun (r : Data.Common_t.entity_reference) -> r.key = "DaggerClass") unreached);
-  check bool "closure includes the by-value Weapon.category edge" true
-    (Dataset.unreached_set_is_closed dataset);
-  check bool "weapon category has exactly one class" true
-    (Dataset.weapon_class_category_errors (Dataset.take_definitions dataset) = []);
-  let missing =
-    TestFixtures.create_dataset_with_definitions
-      [ "data/json/weapon.json", weapon; "data/json/weaponclass-dagger.json", unmatched ]
-  in
-  let missing_errors = Dataset.weapon_class_category_errors (Dataset.take_definitions missing) in
-  check int "a missing category class is reported" 1 (List.length missing_errors);
-  check bool "the error names weapon and category" true
-    (String.length (List.hd missing_errors) > 0
-     && String.starts_with ~prefix:"Weapon OldBranch category \"OneHandSword\"" (List.hd missing_errors));
-  let duplicate =
-    TestFixtures.create_dataset_with_definitions
-      [ "data/json/weapon.json", weapon;
-        "data/json/weaponclass-sword.json", matching;
-        "data/json/weaponclass-second-sword.json", weapon_class "SecondSword" `OneHandSword ]
-  in
-  check int "duplicate category classes are reported" 1
-    (List.length (Dataset.weapon_class_category_errors (Dataset.take_definitions duplicate)))
-;;
-
 (* Test Entity Reference Extraction *)
 let test_entity_reference_of_entity_definition () =
   let weapon_entity_ref =
@@ -1674,53 +1615,6 @@ let test_channel_round_trips_through_json () =
      = condition)
 ;;
 
-let weapon_class_errors defs =
-  let validated =
-    Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
-  in
-  List.filter
-    (fun ({ error; _ } : Dataset.dataset_error) ->
-      match error with
-      | Some e ->
-        Base.String.is_substring
-          (Atdgen_runtime.Util.Validation.string_of_error e)
-          ~substring:"is in the weapon classes"
-      | None -> false)
-    validated.errors
-;;
-
-let weapon_class_definition key categories =
-  ( "data/json/" ^ key ^ ".weaponclass.json",
-    `WeaponClass
-      ({ owner = "ownr";
-         entity_type = `WeaponClass;
-         key;
-         version = 1;
-         id = "ownr:WeaponClass:" ^ key ^ ":1";
-         entity = { minimal_weapon_class with categories }
-       }
-        : Data.Entity_t.weapon_class_entity_definition) )
-;;
-
-let test_a_category_is_in_one_weapon_class () =
-  let errors defs = weapon_class_errors defs in
-  let count defs = List.length (errors defs) in
-  check int "disjoint classes" 0
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `OneHandAxe ]; weapon_class_definition "Bows" [ `Bow ] ]);
-  check int "a shared category" 1
-    (count [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ]);
-  let message =
-    match (List.hd (errors [ weapon_class_definition "Swords" [ `OneHandSword; `Dagger ]; weapon_class_definition "Knives" [ `Dagger ] ])).error with
-    | Some error -> Atdgen_runtime.Util.Validation.string_of_error error
-    | None -> Alcotest.fail "the repeated category needs an error message"
-  in
-  List.iter
-    (fun name ->
-      check bool ("message names " ^ name) true
-        (Base.String.is_substring message ~substring:name))
-    [ "Dagger"; "Swords"; "Knives" ]
-;;
-
 let pair_models : Data.Weapon_class_t.weapon_class_model list =
   [ { held = `MainHandAnchor; sheathed = `HipRightAnchor };
     { held = `OffHandAnchor; sheathed = `HipLeftAnchor }
@@ -2772,7 +2666,6 @@ let dataset_tests =
       "Kill objective concurrent with spawn is completable"
       `Quick
       test_kill_objective_concurrent_with_spawn_is_completable;
-    test_case "A category is in one weapon class" `Quick test_a_category_is_in_one_weapon_class;
     test_case "A weapon of a pair class takes both hands" `Quick test_a_weapon_of_a_pair_class_takes_both_hands;
     test_case "The models of a weapon class are one per hand and place" `Quick
       test_the_models_of_a_weapon_class_are_one_per_hand_and_place;
@@ -2839,7 +2732,7 @@ let dataset_tests =
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
-    ; test_case "Weapon category reaches matching class" `Quick test_weapon_category_reaches_exactly_its_matching_weapon_class
+
   ]
 ;;
 

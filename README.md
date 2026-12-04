@@ -2,7 +2,7 @@
 
 A type-safe data pipeline for game development that validates JSON entity definitions and generates the Rust serde types of the game.
 
-Validation rejects an entity reached from no declared game-data root; reference it from content or remove it. The root rules and the by-value weapon-category edge are declared in `lib/dataset.ml`.
+Validation rejects an entity reached from no declared game-data root; reference it from content or remove it. The root rules are declared in `lib/dataset.ml`.
 
 ## What it does
 

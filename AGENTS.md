@@ -24,7 +24,7 @@ If linking fails against OpenSSL after a Homebrew upgrade, the `ssl` bindings we
 
 ## Entity reachability
 - `dune exec gamedata` rejects every entity reached from no root and tells the author to reference it from content or remove it.
-- The roots table is in `lib/dataset.ml`: wholesale readers, the learnable-skill quality predicate, named Rust keys, plus the Weapon.category-to-WeaponClass derived edge.
+- The roots table is in `lib/dataset.ml`: wholesale readers, the learnable-skill quality predicate, and named Rust keys. A `WeaponClass` is reached only by an Achievement reward reference.
 - Add a root only when Rust reads that type wholesale, by a rule over a field, or by a named key; never add one to keep unused content.
 - A declared code-key root whose entity is missing fails `gamedata` validation and has a `dune runtest` fixture; its error names the key and the Rust reader to check.
 - Conversely, a Rust key reader omitted from the table leaves that entity unreached, so `gamedata` reports it until the reader is added to the table.

@@ -991,35 +991,6 @@ let weapon_pair_hand_error_messages definitions =
     definitions
 ;;
 
-(* A weapon category belongs to at most one weapon class, so a weapon finds its animation set without a tie *)
-let weapon_class_error_messages definitions =
-  let classes =
-    List.filter_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `WeaponClass { key; entity; _ } -> Some (key, entity.Data.Weapon_class_t.categories)
-        | _ -> None)
-      definitions
-  in
-  let categories =
-    List.sort_uniq compare (List.concat_map (fun (_, categories) -> categories) classes)
-  in
-  List.filter_map
-    (fun category ->
-      match List.filter (fun (_, cs) -> List.mem category cs) classes with
-      | _ :: _ :: _ as owners ->
-        Some
-          (Printf.sprintf
-             "Weapon category %s is in the weapon classes %s"
-             (Base.String.strip ~drop:(fun c -> c = '"')
-                (Data.Weapon_j.string_of_weapon_category category))
-             (String.concat ", " (List.sort compare (List.map fst owners))))
-      | _ -> None)
-    categories
-;;
-
-(* A weapon's basic attack that strikes in its own tree (a melee weapon: a bow, a wand and a staff launch a
-   projectile) has a swing timing, else the client plays a cast instead of the swing (#398) *)
 let basic_attack_swing_error_messages definitions =
   let skills =
     List.filter_map
@@ -1599,8 +1570,6 @@ let validate_entity_definitions dataset =
   let interact_errors = interact_error_messages (take_definitions dataset) in
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
-  let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
-  let weapon_class_category_errors = Dataset.weapon_class_category_errors (take_definitions dataset) in
   let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
@@ -1634,8 +1603,6 @@ let validate_entity_definitions dataset =
        @ interact_errors
        @ drop_table_errors
        @ tier_errors
-       @ weapon_class_errors
-       @ weapon_class_category_errors
        @ weapon_pair_errors
        @ basic_attack_swing_errors
        @ text_length_errors
