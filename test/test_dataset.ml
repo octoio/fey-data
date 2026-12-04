@@ -946,6 +946,110 @@ let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
     (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
 ;;
 
+(* #484: armour rules with one job (Head) and the four purposes, each drawing Armor (sized) *)
+let armour_rule purpose events : Data.Balance_t.purpose_rule =
+  { purpose; primary = [ `Vit ]; lines = [ `Armor ]; trigger_events = events }
+;;
+
+let armour_rules : Data.Balance_t.armour_rules =
+  { minimal_armour_rules with
+    jobs = [ { slot = `Head; stat = `MagicResist; size = minimal_rarity_sizes } ];
+    line_sizes = [ { stat = `Armor; size = minimal_rarity_sizes } ];
+    purposes =
+      [ armour_rule `Guardian [ `DamageTaken; `Dodge ];
+        armour_rule `Mender [ `Heal ];
+        armour_rule `Striker [ `Hit; `Crit; `Kill ];
+        armour_rule `Arcanist [ `Hit; `Kill ] ] }
+;;
+
+let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+        entity = { minimal_balance with armour = rules } }
+  in
+  let equipment : Data.Entity_t.entity_definition_internal =
+    `Equipment
+      { Data.Entity_t.owner = "ownr"; entity_type = `Equipment; key = "Cap"; version = 1; id = "ownr:Equipment:Cap:1";
+        entity = piece }
+  in
+  Validate.armour_error_messages [ balance; equipment ]
+;;
+
+let armour_trigger on : Data.Trigger_t.trigger =
+  { key = "Thorns"; on; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+    min_stacks = None; max_chain = None; terminal = None; effects = [] }
+;;
+
+let test_an_armour_piece_without_a_purpose_is_refused () =
+  check (list string) "no purpose" [ "Equipment Cap: it lists no purpose" ]
+    (armour_errors { minimal_equipment with purposes = [] });
+  check (list string) "a purpose twice" [ "Equipment Cap: it lists the purpose Mender twice" ]
+    (armour_errors { minimal_equipment with purposes = [ `Mender; `Guardian; `Mender ] });
+  check (list string) "one purpose passes" [] (armour_errors minimal_equipment);
+  check (list string) "four purposes pass" []
+    (armour_errors { minimal_equipment with purposes = [ `Guardian; `Mender; `Striker; `Arcanist ] })
+;;
+
+let test_an_armour_piece_without_its_slots_job_is_refused () =
+  check (list string) "a slot with no job" [ "Equipment Cap: its slot Feet has no job in the armour rules" ]
+    (armour_errors { minimal_equipment with category = `Feet })
+;;
+
+let test_an_armour_trigger_outside_its_purposes_events_is_refused () =
+  check (list string) "a heal trigger on a Striker piece"
+    [ "Equipment Cap: its trigger Thorns fires on Heal, which the purpose Striker does not allow" ]
+    (armour_errors { minimal_equipment with purposes = [ `Striker ]; triggers = Some [ armour_trigger `Heal ] });
+  check (list string) "a hit trigger on a piece of four purposes"
+    [ "Equipment Cap: its trigger Thorns fires on Hit, which the purpose Guardian does not allow";
+      "Equipment Cap: its trigger Thorns fires on Hit, which the purpose Mender does not allow" ]
+    (armour_errors
+       { minimal_equipment with
+         purposes = [ `Guardian; `Mender; `Striker; `Arcanist ];
+         triggers = Some [ armour_trigger `Hit ] });
+  check (list string) "a damage-taken trigger on a Guardian piece passes" []
+    (armour_errors { minimal_equipment with triggers = Some [ armour_trigger `DamageTaken ] })
+;;
+
+let test_bad_armour_rules_are_refused () =
+  let job = List.hd armour_rules.jobs in
+  check (list string) "a slot with two jobs" [ "Armour rules: the slot Head has two jobs" ]
+    (armour_errors ~rules:{ armour_rules with jobs = [ job; { job with stat = `Armor } ] } minimal_equipment);
+  check (list string) "a purpose with no rule and one with two"
+    [ "Armour rules: the purpose Mender has no rule"; "Armour rules: the purpose Arcanist has two rules" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Mender then { rule with purpose = `Arcanist } else rule)
+               armour_rules.purposes }
+       minimal_equipment);
+  check (list string) "a purpose with no primary"
+    [ "Armour rules: the purpose Guardian has no primary stat" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Guardian then { rule with primary = [] } else rule)
+               armour_rules.purposes }
+       minimal_equipment);
+  check (list string) "a line with no size"
+    [ "Armour rules: the purpose Mender draws the line Mana, which has no size in line_sizes" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Mender then { rule with lines = [ `Armor; `Mana ] } else rule)
+               armour_rules.purposes }
+       minimal_equipment)
+;;
+
 (* #49: a skill whose tree is one Cleanse node of [mechanic] and [target] *)
 let cleanse_errors (mechanic : Data.Effect_t.effect_target_mechanic_internal) target =
   let open Data.Requirement_v in
@@ -2819,6 +2923,13 @@ let dataset_tests =
       "A free skill behind a paid skill's trigger is refused"
       `Quick
       test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
+    test_case "An armour piece without a purpose is refused" `Quick test_an_armour_piece_without_a_purpose_is_refused;
+    test_case "An armour piece without its slot's job is refused" `Quick test_an_armour_piece_without_its_slots_job_is_refused;
+    test_case
+      "An armour trigger outside its purposes' events is refused"
+      `Quick
+      test_an_armour_trigger_outside_its_purposes_events_is_refused;
+    test_case "Bad armour rules are refused" `Quick test_bad_armour_rules_are_refused;
     test_case
       "A cleanse aimed at enemies is refused"
       `Quick

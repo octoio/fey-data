@@ -1,5 +1,10 @@
 type metadata <ocaml from="Common"> = abstract
 type faction <ocaml from="Character"> = abstract
+type equipment_category <ocaml from="Equipment"> = abstract
+type purpose <ocaml from="Equipment"> = abstract
+type stat_type <ocaml from="Stat"> = abstract
+type trigger_on <ocaml from="Trigger"> = abstract
+type int_range <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
 
 (* A faction is friendly to itself (and is not listed); an unlisted pair is neutral; pairs are unordered. *)
@@ -7,6 +12,64 @@ type faction_relation = {
   a: faction;
   b: faction;
   relation: faction_relation_kind;
+}
+
+(* One value per rarity *)
+type rarity_sizes = {
+  common: float;
+  uncommon: float;
+  rare: float;
+  epic: float;
+  legendary: float;
+}
+
+(* One count range per rarity *)
+type rarity_counts = {
+  common: int_range;
+  uncommon: int_range;
+  rare: int_range;
+  epic: int_range;
+  legendary: int_range;
+}
+
+(* The job of an armour slot: the stat every piece of that slot gives, at its rarity's size *)
+type slot_job = {
+  slot: equipment_category;
+  stat: stat_type;
+  size: rarity_sizes;
+}
+
+(* The size of an extra line of armour, by rarity *)
+type line_size = {
+  stat: stat_type;
+  size: rarity_sizes;
+}
+
+(* What an armour purpose gives: one primary stat drawn from primary, extra lines drawn from lines, and the
+   events its pieces' triggers may fire on *)
+type purpose_rule = {
+  purpose: purpose;
+  primary: stat_type list;
+  lines: stat_type list;
+  trigger_events: trigger_on list;
+}
+
+(* What an armour piece gives, by its slot, its purpose and its rarity (#484). The slot's job, the little Armor
+   every piece keeps and the purpose's primary are the piece's fixed lines; its extra lines are drawn from its
+   purpose's lines, at the sizes of line_sizes. Every value is fixed for a rarity (no range). *)
+type armour_rules = {
+  (* one job per armour slot *)
+  jobs: slot_job list;
+  (* the little Armor every piece keeps *)
+  armor: rarity_sizes;
+  (* the size of the purpose's primary stat *)
+  primary: rarity_sizes;
+  (* how many extra lines a piece draws *)
+  extra_lines: rarity_counts;
+  (* the size of each stat an extra line can be *)
+  line_sizes: line_size list;
+  (* one rule per purpose *)
+  purposes: purpose_rule list;
 }
 
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
@@ -26,4 +89,6 @@ type balance = {
   monster_mana: float <ocaml valid="Validation.float_min 0.01">;
   monster_health_growth: float <ocaml valid="Validation.float_min 0.0">;
   monster_damage_growth: float <ocaml valid="Validation.float_min 0.0">;
+  (* what armour pieces give (#484) *)
+  armour: armour_rules;
 }

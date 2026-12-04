@@ -213,9 +213,7 @@ let minimal_equipment =
     category = `Head;
     quality = `Common;
     icon_reference = minimal_entity_reference;
-    base_stat_affixes = [];
-    random_stat_affix_count = minimal_int_range;
-    random_stat_affixes = [];
+    purposes = [ `Guardian ];
     triggers = None;
     min_level = None;
     visual = None
@@ -271,6 +269,30 @@ let minimal_weapon_class_entity_definition : Data.Entity_t.entity_definition_int
     }
 ;;
 
+(* Minimal armour rules: no job, no purpose *)
+let minimal_rarity_sizes : Data.Balance_t.rarity_sizes =
+  { common = 0.0; uncommon = 0.0; rare = 0.0; epic = 0.0; legendary = 0.0 }
+;;
+
+let minimal_rarity_counts : Data.Balance_t.rarity_counts =
+  { common = minimal_int_range;
+    uncommon = minimal_int_range;
+    rare = minimal_int_range;
+    epic = minimal_int_range;
+    legendary = minimal_int_range
+  }
+;;
+
+let minimal_armour_rules : Data.Balance_t.armour_rules =
+  { jobs = [];
+    armor = minimal_rarity_sizes;
+    primary = minimal_rarity_sizes;
+    extra_lines = minimal_rarity_counts;
+    line_sizes = [];
+    purposes = []
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -282,7 +304,8 @@ let minimal_balance =
     monster_damage = 1.0;
     monster_mana = 1.0;
     monster_health_growth = 1.0;
-    monster_damage_growth = 1.0
+    monster_damage_growth = 1.0;
+    armour = minimal_armour_rules
   }
 ;;
 
