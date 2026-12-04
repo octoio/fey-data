@@ -338,7 +338,7 @@ let reachability_root_types : Data.Common_t.entity_type list =
   [ `Quest (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
   ; `Achievement (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
   ; `QuestDifficulty (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
-  ; `Quality (* fey-rs/crates/fey_core/src/data.rs:GameData::quality_of *)
+  ; `Quality (* fey-rs/crates/fey_core/src/data.rs:GameData::check_item_qualities *)
   ; `Stat (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; StatRules::from_stats *)
   ; `Balance (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; GameData::balance *)
   ]
@@ -347,18 +347,10 @@ let reachability_root_types : Data.Common_t.entity_type list =
 (* Literal keys used by non-test runtime code, with their reader. *)
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
   [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
-  ; `Character, "WildBoar", "fey-rs/crates/fey_server/src/scenario.rs:village"
-  ; `Character, "GreenSlime", "fey-rs/crates/fey_server/src/scenario.rs:village"
-  ; `Character, "RedSlime", "fey-rs/crates/fey_server/src/scenario.rs:village"
   ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
-  ; `Weapon, "OldBranch", "fey-rs/crates/fey_server/src/scenario.rs:village"
-  ; `Weapon, "RustySword", "fey-rs/crates/fey_server/src/scenario.rs:village"
-  ; `Weapon, "RustyGreatSword", "fey-rs/crates/fey_server/src/scenario.rs:village"
   ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
   ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
-  ; `Sound, "VocalRat", "fey-rs/crates/fey_client/src/audio/sfx.rs:stir_cues"
-  ; `Sound, "DrainRumble", "fey-rs/crates/fey_client/src/audio/sfx.rs:stir_cues"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
   ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_level_book"
   ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_completion_book; fey-rs/crates/fey_core/src/sim/merchant.rs:Sim::merchant_pool"
