@@ -799,17 +799,40 @@ let test_a_rehome_needs_an_animal_and_an_area () =
   check int "an anchor without a radius" 1 (List.length (rehome_errors ~skittish:true ~radius:None))
 ;;
 
-let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
-  Validate.auto_attack_error_messages
-    [ `Character
-        { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
-          id = "ownr:Character:C:1";
-          entity =
-            { minimal_character with
-              Data.Character_t.faction = Some `Folk;
-              structure;
-              auto_attack = (if auto_attack then Some minimal_entity_reference else None);
-              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } } ]
+(* A quest whose root is an Escort of [character] *)
+let escort_quest character : Data.Entity_t.entity_definition_internal =
+  let escort =
+    `Escort
+      { Data.Quest_t.condition_type = `Escort;
+        character;
+        route = [ minimal_spawn_anchor_reference ];
+        near = 8.
+      }
+  in
+  `Quest
+    { Data.Entity_t.owner = "ownr"; entity_type = `Quest; key = "EscortQuest"; version = 1;
+      id = "ownr:Quest:EscortQuest:1";
+      entity =
+        { minimal_quest with
+          root = `Objective { minimal_quest_objective_node with Data.Quest_t.name = "escort"; condition = escort } } }
+;;
+
+let auto_attack_errors ?(structure = None) ?(skittish = false) ?(escorted = false) ~auto_attack () =
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.faction = Some `Folk;
+            structure;
+            auto_attack = (if auto_attack then Some minimal_entity_reference else None);
+            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } }
+  in
+  let quests =
+    if escorted then [ escort_quest (Dataset.entity_reference_of_entity_definition character) ] else []
+  in
+  Validate.auto_attack_error_messages (character :: quests)
 ;;
 
 let test_only_what_never_attacks_goes_without_an_auto_attack () =
@@ -823,7 +846,11 @@ let test_only_what_never_attacks_goes_without_an_auto_attack () =
     (List.length (auto_attack_errors ~structure:(Some false) ~auto_attack:false ()));
   check int "an animal without one" 0
     (List.length (auto_attack_errors ~skittish:true ~auto_attack:false ()));
-  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()))
+  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()));
+  check int "a character an escort names, without one" 0
+    (List.length (auto_attack_errors ~escorted:true ~auto_attack:false ()));
+  check int "a character an escort names, with one" 1
+    (List.length (auto_attack_errors ~escorted:true ~auto_attack:true ()))
 ;;
 
 (* #478: a skill of quality [quality] and mana [mana], on a monster's skill list or its auto attack, and maybe a

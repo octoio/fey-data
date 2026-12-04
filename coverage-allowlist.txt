@@ -27,6 +27,11 @@ projectile.projectile_arc.on_end: built: projectile runtime executes on_end impa
 projectile.projectile_beam.on_end: for #439: beam projectiles never end by themselves and validation requires this empty
 projectile.projectile_homing.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 projectile.projectile_straight.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
+quest.quest_action_internal.StartReinforcements: for #479: the Long Span quest uses it once part b's quest merges into span479a
+quest.quest_action_type.StartReinforcements: for #479: the Long Span quest uses it once part b's quest merges into span479a
+quest.quest_condition_escort.route: for #479: the Long Span quest uses it once part b's quest merges into span479a
+quest.quest_condition_internal.Escort: for #479: the Long Span quest uses it once part b's quest merges into span479a
+quest.quest_condition_type.Escort: for #479: the Long Span quest uses it once part b's quest merges into span479a
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
 quest.quest_wait_node.bonus_achievement: default: absent unless a Wait node earns a bonus (reader quest/tree.rs:577)

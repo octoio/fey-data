@@ -87,7 +87,8 @@ type character =
     (* The aggro radius in units: how far this character notices an enemy. Strictly positive. *)
     vision_range: float <ocaml valid="Validation.float_positive">;
     (* The skill the character attacks with when it has no weapon. Absent = no auto attack: only for what never
-       attacks, a structure (the barn doors) or an animal ([skittish]); every other character names one. *)
+       attacks, a structure (the barn doors), an animal ([skittish]) or a character a quest's Escort names (the
+       traveller brain never casts); every other character names one. *)
     ?auto_attack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
     skills: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Skill">;
     stat_sheet: stat_sheet;

@@ -166,33 +166,48 @@ let interact_error_messages definitions =
     definitions
 ;;
 
-(* A traveller needs a mobile, non-ambient body. *)
+(* Every (objective name, character) an Escort objective of a quest names *)
+let escorted_characters definitions =
+  let rec walk (node : Data.Quest_t.quest_node_internal) =
+    match node with
+    | `Sequence { children; _ } | `Parallel { children; _ } -> List.concat_map walk children
+    | `Protect { child; _ } -> walk child
+    | `Objective { condition = `Escort { character; _ }; name; _ } -> [ name, character ]
+    | `Objective _ | `Action _ | `Wait _ -> []
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } -> walk entity.root
+      | _ -> [])
+    definitions
+;;
+
+(* A traveller needs a mobile, non-ambient body: not a structure, a nest or an ambient creature *)
 let escort_character_errors definitions =
   let invalid =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
         match definition with
         | `Character { entity; _ } as definition
-          when entity.Data.Character_t.structure = Some true || entity.ambient = Some true || Option.is_some entity.nest ->
+          when entity.Data.Character_t.structure = Some true
+               || entity.ambient = Some true
+               || Option.is_some entity.nest ->
           Some (Dataset.entity_reference_of_entity_definition definition)
         | _ -> None)
       definitions
   in
-  let rec walk (node : Data.Quest_t.quest_node_internal) =
-    match node with
-    | `Sequence { children; _ } | `Parallel { children; _ } ->
-      List.concat_map walk children
-    | `Protect { child; _ } -> walk child
-    | `Objective { condition = `Escort { character; _ }; name; _ }
-      when List.mem character invalid ->
-      [ Printf.sprintf "Escort %s requires a mobile, non-ambient character: %s"
-          name (Data.Common_j.string_of_entity_reference character) ]
-    | _ -> []
-  in
-  List.concat_map
-    (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with `Quest { entity; _ } -> walk entity.root | _ -> [])
-    definitions
+  List.filter_map
+    (fun (name, character) ->
+      if List.mem character invalid
+      then
+        Some
+          (Printf.sprintf
+             "Escort %s requires a mobile, non-ambient character: %s"
+             name
+             (Data.Common_j.string_of_entity_reference character))
+      else None)
+    (escorted_characters definitions)
 ;;
 
 (* Every spawn of a quest tree, and every (character, anchor) a Rehome of it names *)
@@ -1353,27 +1368,31 @@ let character_sheet_error_messages definitions =
     definitions
 ;;
 
-(* What never attacks names no auto attack, everything else names one: a structure (the barn doors) and an animal
-   (skittish) have none, a monster or a hero without one is a data error (fey-rs #444) *)
+(* What never attacks names no auto attack, everything else names one: a structure (the barn doors), an animal
+   (skittish) and a character an Escort names (it gets the traveller brain, which never casts, fey-rs #479) have
+   none, a monster or a hero without one is a data error (fey-rs #444) *)
 let auto_attack_error_messages definitions =
+  let escorted = List.map snd (escorted_characters definitions) in
   List.filter_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
-      | `Character { key; entity; _ } ->
+      | `Character { key; entity; _ } as definition ->
         let never_attacks =
-          entity.Data.Character_t.structure = Some true || Option.is_some entity.skittish
+          entity.Data.Character_t.structure = Some true
+          || Option.is_some entity.skittish
+          || List.mem (Dataset.entity_reference_of_entity_definition definition) escorted
         in
         (match never_attacks, entity.auto_attack with
          | true, Some attack ->
            Some
              (Printf.sprintf
-                "Character %s: a structure or an animal never attacks, so it names no auto attack (it names %s)"
+                "Character %s: a structure, an animal or an escorted character never attacks, so it names no auto attack (it names %s)"
                 key
                 attack.key)
          | false, None ->
            Some
              (Printf.sprintf
-                "Character %s: names no auto attack; only a structure or an animal (skittish) goes without one"
+                "Character %s: names no auto attack; only a structure, an animal (skittish) or a character an Escort names goes without one"
                 key)
          | true, None | false, Some _ -> None)
       | _ -> None)
