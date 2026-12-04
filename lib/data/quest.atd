@@ -8,6 +8,7 @@ type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
+type status_duration <ocaml from="Effect"> = abstract
 
 (* Normal, Hard and Nightmare are the run tiers the lobby offers. Custom is the lobby's own: its [tier] record is
    where the knobs start, and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
@@ -236,6 +237,11 @@ type quest_action_start_escalation = {
    nearest unspent drain within 24 units of the caster pour at once (fey-rs docs/systems/quests.md, "Drains"); the drains of
    [call_anchor] (another template, [every]) wake for no passing player, only for a call, and a call opens the nearest
    of them first, then the nearest of the others once those are spent. A call-only drain is never spent. The drains end with the stage.
+   [flanker] (optional): at every pour of a drain a player woke that brought at least one monster, one [flanker] surfaces
+   in the water behind the party, the pouring drain being the front (fey-rs docs/systems/quests.md, "Drains"); it does
+   not count against [cap]. A call's pour brings none.
+   [flanker_arrives_under] (optional, only with [flanker]): the flanker spawns bearing that status for its durations
+   (the Warrens: [Submerged], a ripple on the water, then the rat rises).
    [StopDrains] (no field) spends the batches of every drain a player wakes; a drain already rumbling pours that one batch;
    the call-only drains are not touched. *)
 type quest_action_start_drains = {
@@ -243,10 +249,18 @@ type quest_action_start_drains = {
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
   ?call_anchor: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Anchor">;
   spawn: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  ?flanker: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  ?flanker_arrives_under: drain_arrival option;
   batch: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
   batches: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
   gap: float <ocaml valid="Validation.float_min 1.">;
   cap: int <ocaml valid="Validation.int_min 1">;
+} <ocaml valid="Validation.validate_start_drains">
+
+(* The flanker spawns bearing [status] for [durations] (the Warrens: [Submerged], a ripple, then the rat rises). *)
+type drain_arrival = {
+  status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
+  durations: status_duration list;
 }
 
 (* [character] rises where the latest dead [remains_of] character fell (its body is still on the stage) *)

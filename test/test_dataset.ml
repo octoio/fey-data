@@ -582,13 +582,17 @@ let test_nest_and_escalation_name_their_references () =
              cap = 12;
              rewards = false
            }));
-  check int "drains name their anchor, their call-only anchor and what they pour" 3
+  check int
+    "drains name their anchor, their call-only anchor, what they pour, their flanker and its arrival status" 5
     (refs
        (`StartDrains
            { Data.Quest_t.action_type = `StartDrains;
              anchor = reference `Anchor;
              call_anchor = Some (reference `Anchor);
              spawn = reference `Character;
+             flanker = Some (reference `Character);
+             flanker_arrives_under =
+               Some { Data.Quest_t.status = reference `Status; durations = [] };
              batch = { min = 8; max = 12 };
              batches = { min = 2; max = 3 };
              gap = 20.;
@@ -2313,6 +2317,8 @@ let drains_action_node id =
           anchor = minimal_spawn_anchor_reference;
           call_anchor = None;
           spawn = minimal_character_reference;
+          flanker = None;
+          flanker_arrives_under = None;
           batch = { min = 4; max = 6 };
           batches = { min = 2; max = 3 };
           gap = 20.;
@@ -2337,6 +2343,37 @@ let test_a_kill_objective_may_lean_on_the_least_the_drains_pour () =
     "one more kill than the drains are sure to pour is an error"
     1
     (List.length (completability_errors (completability_dataset (kills 9))))
+;;
+
+(* The flanker's arrival status is the flanker's: an arrival without a flanker is refused *)
+let test_a_drain_arrival_needs_a_flanker () =
+  let drains ~flanker ~arrival =
+    match drains_action_node 1 with
+    | { Data.Quest_t.action = `StartDrains d; _ } ->
+      { d with
+        Data.Quest_t.flanker = (if flanker then Some minimal_character_reference else None);
+        flanker_arrives_under =
+          (if arrival
+           then
+             Some
+               { Data.Quest_t.status =
+                   { minimal_entity_reference with
+                     Data.Common_t.entity_type = `Status;
+                     key = "MinimalStatus";
+                     id = "ownr:Status:MinimalStatus:1"
+                   };
+                 durations = [ { Data.Effect_t.duration = `Chrono; value = 1.5 } ]
+               }
+           else None)
+      }
+    | _ -> assert false
+  in
+  let valid d = Option.is_none (Data.Quest_v.validate_quest_action_start_drains [] d) in
+  check bool "a flanker with its arrival" true (valid (drains ~flanker:true ~arrival:true));
+  check bool "a flanker alone" true (valid (drains ~flanker:true ~arrival:false));
+  check bool "no flanker, no arrival" true (valid (drains ~flanker:false ~arrival:false));
+  check bool "an arrival without a flanker is refused" false
+    (valid (drains ~flanker:false ~arrival:true))
 ;;
 
 (* A spawn at an anchor template (bound with every and a min_count) runs once per anchor, at least min_count times *)
@@ -2770,6 +2807,7 @@ let dataset_tests =
       "A kill objective may lean on the least the drains pour"
       `Quick
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
+    test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
     test_case
       "Kill amount exceeding spawns is not completable"
       `Quick
