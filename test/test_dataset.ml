@@ -529,7 +529,7 @@ let test_protect_wait_and_call_round_trip_and_name_their_references () =
   let character = {|{"owner":"ownr","type":"Character","key":"C","version":1,"id":"ownr:Character:C:1"}|} in
   let json =
     Printf.sprintf
-      {|{"type":"Protect","id":1,"name":"p","title":"Hold","character":%s,"child":{"type":"Sequence","id":2,"name":"s","children":[{"type":"Wait","id":3,"name":"w","duration":5.0},{"type":"Action","id":4,"name":"c","action":{"type":"Call","anchors":[%s],"message":"Boars on the road!"}}]}}|}
+      {|{"type":"Protect","id":1,"name":"p","title":"Hold","fallen":"Guard fell","character":%s,"child":{"type":"Sequence","id":2,"name":"s","children":[{"type":"Wait","id":3,"name":"w","duration":5.0},{"type":"Action","id":4,"name":"c","action":{"type":"Call","anchors":[%s],"message":"Boars on the road!"}}]}}|}
       character
       anchor
   in

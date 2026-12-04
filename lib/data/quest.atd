@@ -195,6 +195,7 @@ type light_look =
   [ Sunset
   | Dusk
   | Lamplit
+  | Night <doc text="The night: the stage turns dark, as the Mire, and the party's lanterns and lit posts are what it sees by.">
   ]
 
 (* The light of the stage goes to the look [look] over [seconds] (0 = at once), from the look it is at (or was going to) when the action runs. The look is
@@ -336,9 +337,7 @@ type quest_action_node = {
   action: quest_action_internal;
 }
 
-(* The party protects [character]: while [child] runs, if no character of that definition lives on the stage the quest
-   is lost (the doors fell). Completes with the child. It shows as a line of the tracker, named [title], whose bar is
-   the health of the protected one (fey-rs docs/systems/quests.md, "Protect"). *)
+(* The party guards the living instances of [character] while [child] runs, and completes with the child. *)
 type quest_protect_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
@@ -347,6 +346,12 @@ type quest_protect_node = {
   ?bonus_achievement: achievement_type option;
   title: string <ocaml valid="Validation.string_min_length 1">;
   character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  (* The headline of the end card when this node is lost. *)
+  fallen: string <ocaml valid="Validation.string_min_length 1">;
+  (* The quest falls below this many living guards. Defaults to one. *)
+  ?at_least: int option <ocaml valid="Validation.int_min_if_some 1">;
+  (* Gold added to each player's reward for each guard alive at the win. *)
+  ?gold_each: int option <ocaml valid="Validation.int_min_if_some 0">;
   child: quest_node_internal;
 }
 
