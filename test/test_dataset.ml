@@ -2509,12 +2509,6 @@ let test_extract_entity_reference_integration () =
 
 (* Test entity type specific reference extraction *)
 let test_entity_specific_extractions () =
-  (* Test sound bank entity *)
-  let sound_bank_refs =
-    Dataset.extract_entity_reference_from_entity_definition
-      minimal_sound_bank_entity_definition
-  in
-  check bool "Sound bank has sound references" true (List.length sound_bank_refs > 0);
   (* Test drop table entity *)
   let drop_table_refs =
     Dataset.extract_entity_reference_from_entity_definition

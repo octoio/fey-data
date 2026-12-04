@@ -648,30 +648,6 @@ let minimal_sound_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid sound_bank *)
-let minimal_sound_bank =
-  { Data.Audio_t.hit_miss = minimal_entity_reference;
-    item_received = minimal_entity_reference;
-    gold_received = minimal_entity_reference;
-    level_up = minimal_entity_reference;
-    menu_open = minimal_entity_reference;
-    menu_close = minimal_entity_reference;
-    equipped = minimal_entity_reference;
-    message = minimal_entity_reference
-  }
-;;
-
-let minimal_sound_bank_entity_definition : Data.Entity_t.entity_definition_internal =
-  `SoundBank
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `SoundBank;
-      key = "MinimalSoundBank";
-      version = 1;
-      id = "ownr:SoundBank:MinimalSoundBank:1";
-      entity = minimal_sound_bank
-    }
-;;
-
 (* Minimal valid drop_table *)
 let minimal_gold_rule : Data.Drop_t.gold_rule =
   { Data.Drop_t.chance = 0.5; amount = minimal_int_range }

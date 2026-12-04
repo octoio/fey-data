@@ -433,7 +433,6 @@ let validate_entity_definition_internal
   | `AudioClip { owner; id; entity_type; key; version; _ }
   | `Sound { owner; id; entity_type; key; version; _ }
   | `Image { owner; id; entity_type; key; version; _ }
-  | `SoundBank { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
   | `AnimationSource { owner; id; entity_type; key; version; _ }

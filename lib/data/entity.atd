@@ -11,7 +11,6 @@ type stat <ocaml from="Stat"> = abstract
 type quality <ocaml from="Quality"> = abstract
 type audio_clip <ocaml from="Audio"> = abstract
 type sound <ocaml from="Audio"> = abstract
-type sound_bank <ocaml from="Audio"> = abstract
 type drop_table <ocaml from="Drop"> = abstract
 type character <ocaml from="Character"> = abstract
 type animation_source <ocaml from="Animation"> = abstract
@@ -159,16 +158,6 @@ type sound_entity_definition =
     entity: sound;
   }
 
-type sound_bank_entity_definition =
-  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
-    entity_type <json name="type">: entity_type;
-    key: string <ocaml valid="Validation.string_length_between 3 64">;
-    version: int <ocaml valid="Validation.int_min 0">;
-    id: string;
-    
-    entity: sound_bank;
-  }
-
 type drop_table_entity_definition =
   { owner: string <ocaml valid="Validation.string_length_between 3 64">;
     entity_type <json name="type">: entity_type;
@@ -312,7 +301,6 @@ type entity_definition_internal =
   | Quality of quality_entity_definition
   | AudioClip of audio_clip_entity_definition
   | Sound of sound_entity_definition
-  | SoundBank of sound_bank_entity_definition
   | DropTable of drop_table_entity_definition
   | Character of character_entity_definition
   | AnimationSource of animation_source_entity_definition

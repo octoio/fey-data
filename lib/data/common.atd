@@ -62,7 +62,6 @@ type entity_type =
   | Quality
   | AudioClip
   | Sound
-  | SoundBank
   | DropTable
   | Character
   | AnimationSource

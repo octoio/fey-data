@@ -41,7 +41,6 @@ let entity_reference_of_entity_definition
   | `Quality { id; owner; entity_type; key; version; _ }
   | `AudioClip { id; owner; entity_type; key; version; _ }
   | `Sound { id; owner; entity_type; key; version; _ }
-  | `SoundBank { id; owner; entity_type; key; version; _ }
   | `DropTable { id; owner; entity_type; key; version; _ }
   | `Character { id; owner; entity_type; key; version; _ }
   | `AnimationSource { id; owner; entity_type; key; version; _ }
@@ -97,29 +96,6 @@ let extract_entity_reference_from_skill_entity
       (fun (indicator : Data.Skill_t.skill_indicator) -> indicator.model_reference)
       indicators
   @ extract_entity_reference_from_skill_action_node execution_root.child
-;;
-
-let extract_entity_reference_from_sound_bank_entity
-  Data.Audio_t.
-    { hit_miss;
-      item_received;
-      gold_received;
-      level_up;
-      menu_open;
-      menu_close;
-      equipped;
-      message
-    }
-  =
-  [ hit_miss;
-    item_received;
-    gold_received;
-    level_up;
-    menu_open;
-    menu_close;
-    equipped;
-    message
-  ]
 ;;
 
 let extract_entity_reference_from_drop_table_entity
@@ -303,7 +279,6 @@ let extract_entity_reference_from_entity_definition
   | `SkillBook { entity; _ } -> [ entity.icon_reference ]
   | `Cursor { entity; _ } -> [ entity.icon_reference ]
   | `Sound { entity; _ } -> entity.audio_references
-  | `SoundBank { entity; _ } -> extract_entity_reference_from_sound_bank_entity entity
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->
     [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
