@@ -223,8 +223,8 @@ let extract_entity_reference_from_quest_action
   | `ActivatePortalToStage { anchor; destination; remains_of; _ } ->
     anchor :: destination :: Option.to_list remains_of
   | `StartEscalation { nest; spawn; _ } -> [ nest; spawn ]
-  | `StartDrains { anchor; spawn; call_anchor; _ } ->
-    anchor :: spawn :: Option.to_list call_anchor
+  | `StartDrains { anchor; spawn; call_anchor; flanker; _ } ->
+    anchor :: spawn :: (Option.to_list call_anchor @ Option.to_list flanker)
   | `SpawnAtRemains { character; remains_of; _ } -> [ character; remains_of ]
   | `Call { anchors; _ } -> anchors
   | `Rehome { character; anchor; _ } -> [ character; anchor ]
