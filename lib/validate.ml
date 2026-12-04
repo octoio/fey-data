@@ -1440,9 +1440,10 @@ let generator_error_messages definitions =
     | None ->
       let base =
         match c.character_type with
-        | `Adventurer -> 0.4
-        | `Slime -> 0.5
-        | `Boar | `Beast -> 0.6
+        | `Adventurer -> Shared.radius_adventurer
+        | `Slime -> Shared.radius_slime
+        | `Boar -> Shared.radius_boar
+        | `Beast -> Shared.radius_beast
       in
       base
       *. Option.fold

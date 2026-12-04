@@ -58,7 +58,7 @@ let spec_problems
   if Option.value spec.party_size ~default:4 = 0 then push "party size 0";
   (match spec.corridor_body_class with
    | None -> ()
-   | Some class_ when List.mem class_ [ 0.5; 0.75; 1.0; 1.5; 2.25; 3.5 ] -> ()
+   | Some class_ when List.mem class_ Shared.nav_classes -> ()
    | Some class_ -> pushf "corridor body class %g is not a navigation class" class_);
   let longest = c.main_path.max in
   let farthest_reqs = List.filter farthest spec.requirements in
