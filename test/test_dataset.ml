@@ -96,21 +96,30 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
     | `Skill d -> `Skill { d with entity = { d.entity with quality = `None } }
     | _ -> assert false
   in
+  let sound key pack_sample =
+    match minimal_sound_entity_definition with
+    | `Sound d -> `Sound { d with key; id = "ownr:Sound:" ^ key ^ ":1"; entity = { d.entity with pack_sample } }
+    | _ -> assert false
+  in
+  let packaged_sound = sound "PackagedSound" (Some "voice/sample") in
+  let unbundled_sound = sound "UnbundledSound" None in
   let dataset =
     TestFixtures.create_dataset_with_definitions
       [ "data/json/quest.json", minimal_quest_entity_definition;
         "data/json/stage.json", minimal_stage_entity_definition;
         "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
         "data/json/skill.json", low_quality_skill;
-        "data/json/cursor.json", minimal_cursor_entity_definition;
-        "data/json/sound.json", minimal_sound_entity_definition ]
+        "data/json/sound.json", packaged_sound;
+        "data/json/unbundled-sound.json", unbundled_sound ]
   in
   let unreached = Dataset.unreached_entities dataset in
   check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
   check bool "quest references reach stage" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Stage) unreached);
   check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
-  check bool "enumerated cursor type is a root" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Cursor) unreached);
-  check bool "enumerated sound type is a root" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Sound) unreached);
+  check bool "a sound with a pack sample is a root" false
+    (List.exists (fun r -> r.Data.Common_t.key = "PackagedSound") unreached);
+  check bool "a sound without a pack sample is not a root" true
+    (List.exists (fun r -> r.Data.Common_t.key = "UnbundledSound") unreached);
   check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
 ;;
 
@@ -161,7 +170,7 @@ let test_missing_code_key_root_names_key_and_reader () =
        (fun error ->
           Base.String.is_substring
             error
-            ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_server/src/net.rs:72")
+       ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_server/src/net.rs:NetSettings::default")
        errors)
 ;;
 
@@ -228,7 +237,12 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
       let entry : Data.Drop_t.equipment_drop =
         { drop_type = `Equipment; weight = 1; equipment = equipment_ref; gate = None }
       in
-      `DropTable { d with entity = { d.entity with equipment_drops = [ `Equipment entry ] } }
+      `DropTable
+        { d with
+          key = "Monster";
+          id = "ownr:DropTable:Monster:1";
+          entity = { d.entity with equipment_drops = [ `Equipment entry ] }
+        }
     | _ -> assert false
   in
   let dataset =
@@ -280,6 +294,8 @@ let test_weapon_category_reaches_exactly_its_matching_weapon_class () =
     (List.exists (fun (r : Data.Common_t.entity_reference) -> r.key = "SwordClass") unreached);
   check bool "a class with no weapon of its category stays unreached" true
     (List.exists (fun (r : Data.Common_t.entity_reference) -> r.key = "DaggerClass") unreached);
+  check bool "closure includes the by-value Weapon.category edge" true
+    (Dataset.unreached_set_is_closed dataset);
   check bool "weapon category has exactly one class" true
     (Dataset.weapon_class_category_errors (Dataset.take_definitions dataset) = []);
   let missing =

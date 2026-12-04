@@ -335,40 +335,35 @@ let extract_entity_reference dataset : Data.Common_t.entity_reference list =
   |> List.flatten
 ;;
 
-(* Entity types read directly at run time, rather than reached through another entity.
-   Stage is reached by quest.stage and RoomPrefab by a stage generator's prefab refs. *)
+(* Entity types enumerated directly by live runtime readers; comments name the Rust reader. *)
 let reachability_root_types : Data.Common_t.entity_type list =
-  [ `Quest (* quest catalog: fey-rs/crates/fey_core/src/quest/catalog.rs:178 *)
-  ; `Achievement (* player progression: fey-rs/crates/fey_core/src/quest/catalog.rs:198 *)
-  ; `QuestDifficulty (* board tiers: fey-rs/crates/fey_core/src/quest/catalog.rs:203 *)
-  ; `SkillBook (* every book's icon: fey-rs/crates/fey_client/src/icons.rs:1148 *)
-  ; `DropTable (* all tables are walked: fey-rs/crates/fey_core/src/data.rs:928 *)
-  ; `Stat (* stat rules: fey-rs/crates/fey_core/src/data.rs:760 *)
-  ; `Quality (* item quality validation: fey-rs/crates/fey_core/src/data.rs:949 *)
-  ; `Balance (* global rules: fey-rs/crates/fey_core/src/data.rs:741 *)
-  ; `Cursor (* the cursor table draws each cursor: fey-rs/crates/fey_client/src/cursor.rs:60 *)
-  ; `Sound (* the client builds a voice book from every sound: fey-rs/crates/fey_client/src/audio/book.rs:64 *)
+  [ `Quest (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `Achievement (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `QuestDifficulty (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `Quality (* fey-rs/crates/fey_core/src/data.rs:GameData::quality_of *)
+  ; `Stat (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; StatRules::from_stats *)
+  ; `Balance (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; GameData::balance *)
   ]
 ;;
 
 (* Literal keys used by non-test runtime code, with their reader. *)
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
-  [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:72" (* default player *)
-  ; `Character, "WildBoar", "fey-rs/crates/fey_server/src/scenario.rs:22" (* scenario group *)
-  ; `Character, "GreenSlime", "fey-rs/crates/fey_server/src/scenario.rs:24" (* scenario group *)
-  ; `Character, "RedSlime", "fey-rs/crates/fey_server/src/scenario.rs:25" (* scenario group *)
-  ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:37" (* default botrun stage *)
-  ; `Weapon, "OldBranch", "fey-rs/crates/fey_server/src/scenario.rs:16" (* scenario *)
-  ; `Weapon, "RustySword", "fey-rs/crates/fey_server/src/scenario.rs:17" (* scenario *)
-  ; `Weapon, "RustyGreatSword", "fey-rs/crates/fey_server/src/scenario.rs:18" (* scenario *)
-  ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/personal.rs:38" (* oath failure *)
-  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:33, fey-rs/crates/fey_client/src/shuffle.rs:117" (* edge and shuffle effects *)
-  ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:27" (* save migration target *)
-  ; `Sound, "VocalRat", "fey-rs/crates/fey_client/src/audio/sfx.rs:653" (* drain cue *)
-  ; `Sound, "DrainRumble", "fey-rs/crates/fey_client/src/audio/sfx.rs:654" (* drain cue *)
-  ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:485" (* host dev scenario *)
-  ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:27" (* level-up reward *)
-  ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:32" (* monster loot *)
+  [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
+  ; `Character, "WildBoar", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Character, "GreenSlime", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Character, "RedSlime", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
+  ; `Weapon, "OldBranch", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Weapon, "RustySword", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Weapon, "RustyGreatSword", "fey-rs/crates/fey_server/src/scenario.rs:village"
+  ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
+  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
+  ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
+  ; `Sound, "VocalRat", "fey-rs/crates/fey_client/src/audio/sfx.rs:stir_cues"
+  ; `Sound, "DrainRumble", "fey-rs/crates/fey_client/src/audio/sfx.rs:stir_cues"
+  ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
+  ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_level_book"
+  ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_completion_book; fey-rs/crates/fey_core/src/sim/merchant.rs:Sim::merchant_pool"
   ]
 ;;
 
@@ -395,14 +390,18 @@ let reachability_root_key_errors definitions =
 ;;
 
 let reachability_property_root_types : Data.Common_t.entity_type list =
-  [ `Skill (* learned pool filters by quality: fey-rs/crates/fey_core/src/data.rs:1457 *) ]
+  [ `Skill (* learned pool filters by quality: fey-rs/crates/fey_core/src/data.rs:GameData::learnable_skills *)
+  ; `Sound (* fey-rs/crates/fey_client/src/audio/book.rs:SoundBook::build includes pack_sample *)
+  ]
 ;;
 
-(* A learned skill can be rolled from a skill book by quality without an entity naming it. *)
+(* A learned skill can be rolled by quality; a SoundBook voice needs a pack sample. *)
 let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
   match definition with
   | `Skill { entity; entity_type; _ } ->
     List.mem entity_type reachability_property_root_types && entity.quality <> `None
+  | `Sound { entity; entity_type; _ } ->
+    List.mem entity_type reachability_property_root_types && Option.is_some entity.pack_sample
   | _ -> false
 ;;
 
@@ -520,19 +519,55 @@ let unreached_entity_errors dataset =
          reference.key)
 ;;
 
-(* Guard the graph against an extractor/walker mismatch: a reached definition must not point
-   at an entity classified as unreached. This is also checked by gamedata on the real dataset. *)
+let rec reference_ids_from_json = function
+  | `Assoc fields ->
+    let value name = List.assoc_opt name fields in
+    let is_reference =
+      match value "owner", value "type", value "key", value "version", value "id" with
+      | Some (`String _), Some (`String _), Some (`String _), Some (`Int _), Some (`String id) ->
+        Some id
+      | _ -> None
+    in
+    Option.to_list is_reference
+    @ List.concat_map (fun (_, child) -> reference_ids_from_json child) fields
+  | `List values | `Tuple values -> List.concat_map reference_ids_from_json values
+  | `Variant (_, value) -> Option.fold ~none:[] ~some:reference_ids_from_json value
+  | `Null | `Bool _ | `Int _ | `Intlit _ | `Float _ | `String _ -> []
+;;
+
+let independent_reference_ids definition =
+  let document =
+    Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition)
+  in
+  (* Ignore the top-level entity identity and scan its fields for embedded reference records. *)
+  let children = match document with `Assoc fields -> List.map snd fields | _ -> [] in
+  List.concat_map reference_ids_from_json children
+;;
+
+(* Guard the graph with a second scan of serialized entity JSON, independent of the reference
+   extractor used to build the graph. Include the one by-value Weapon.category edge too. *)
 let unreached_set_is_closed dataset =
+  let definitions = take_definitions dataset in
   let unreached_ids =
     List.map (fun (r : Data.Common_t.entity_reference) -> r.id) (unreached_entities dataset)
   in
-  take_definitions dataset
+  let derived_class_ids (definition : Data.Entity_t.entity_definition_internal) =
+    match definition with
+    | `Weapon { entity; _ } ->
+      definitions
+      |> List.filter_map (fun (class_definition : Data.Entity_t.entity_definition_internal) ->
+           match class_definition with
+           | `WeaponClass { entity = cls; id; _ }
+             when List.mem entity.category cls.categories -> Some id
+           | _ -> None)
+    | _ -> []
+  in
+  definitions
   |> List.for_all (fun definition ->
        let source = entity_reference_of_entity_definition definition in
        List.mem source.id unreached_ids
-       || extract_entity_reference_from_entity_definition definition
-          |> List.for_all (fun (target : Data.Common_t.entity_reference) ->
-               not (List.mem target.id unreached_ids)))
+       || List.for_all (fun id -> not (List.mem id unreached_ids))
+            (independent_reference_ids definition @ derived_class_ids definition))
 ;;
 
 let contains_error dataset =
