@@ -1365,6 +1365,87 @@ let enrage_validation_tests =
   ]
 ;;
 
+module PackTraitValidationTests = struct
+  let trait ?multipliers ?renew ?below_health ?hunts_healers () : Data.Pack_trait_t.pack_trait =
+    { metadata = Test_fixtures.minimal_metadata; glyph = `Shield; multipliers; renew; below_health; hunts_healers }
+  ;;
+
+  let valid trait = Data.Pack_trait_v.validate_pack_trait [] trait = None
+
+  let pack_trait_json =
+    {|{"metadata":{"title":"Shielded","description":""},"glyph":"Shield",
+       "renew":{"every":8,"effects":[{"target_mechanic":{"type":"Self"},"target":"Ally",
+         "durations":[{"type":"Chrono","value":8}],
+         "scalers":[{"base":0,"scaling":{"min":0.1,"max":0.1},"stat":"Health"}],
+         "status":{"owner":"Octoio","type":"Status","key":"Ward","version":1,"id":"Octoio:Status:Ward:1"}}]},
+       "multipliers":[{"stat":"MovementSpeed","multiplier":1.25}],
+       "below_health":{"below":0.3,"effects":[]},
+       "hunts_healers":true}|}
+  ;;
+
+  let test_parse () =
+    let parsed = Data.Pack_trait_j.pack_trait_of_string pack_trait_json in
+    check bool "glyph" true (parsed.glyph = `Shield);
+    check bool "renew every" true (Option.map (fun (r : Data.Pack_trait_t.renewed_effects) -> r.every) parsed.renew = Some 8.);
+    check bool "multiplier" true
+      (parsed.multipliers = Some [ { Data.Pack_trait_t.stat = `MovementSpeed; multiplier = 1.25 } ]);
+    check bool "hunts healers" true (parsed.hunts_healers = Some true);
+    check bool "below health" true
+      (Option.map (fun (b : Data.Pack_trait_t.low_health_effects) -> b.below) parsed.below_health = Some 0.3)
+  ;;
+
+  let self_effect = EnrageValidationTests.effect ()
+
+  let test_effect_not_on_self () =
+    let circle =
+      EnrageValidationTests.effect
+        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+        ()
+    in
+    check bool "a renewed effect on Self" true (valid (trait ~renew:{ every = 8.; effects = [ self_effect ] } ()));
+    check bool "a renewed effect on a circle" false (valid (trait ~renew:{ every = 8.; effects = [ circle ] } ()));
+    check bool "a below-health effect on a circle" false
+      (valid (trait ~below_health:{ below = 0.3; effects = [ circle ] } ()))
+  ;;
+
+  let test_trait_that_does_nothing () =
+    check bool "nothing" false (valid (trait ()));
+    check bool "an empty multiplier list" false (valid (trait ~multipliers:[] ()));
+    check bool "hunts_healers false" false (valid (trait ~hunts_healers:false ()));
+    check bool "hunts_healers true" true (valid (trait ~hunts_healers:true ()))
+  ;;
+
+  let test_numbers () =
+    check bool "multiplier 0" false (valid (trait ~multipliers:[ { stat = `Health; multiplier = 0. } ] ()));
+    check bool "renew every 0.5" false (valid (trait ~renew:{ every = 0.5; effects = [ self_effect ] } ()));
+    check bool "below 1" false (valid (trait ~below_health:{ below = 1.; effects = [ self_effect ] } ()));
+    check bool "below 0" false (valid (trait ~below_health:{ below = 0.; effects = [ self_effect ] } ()))
+  ;;
+
+  let trait_ref key = make_entity_reference ~entity_type:`PackTrait ~key ()
+
+  let test_tier_pack_traits () =
+    let ok share traits = validate_pack_traits { share; traits } in
+    check bool "a quarter of packs" true (ok 0.25 [ trait_ref "Swift"; trait_ref "Shielded" ]);
+    check bool "every pack" true (ok 1. [ trait_ref "Swift" ]);
+    check bool "share 0" false (ok 0. [ trait_ref "Swift" ]);
+    check bool "share above 1" false (ok 1.5 [ trait_ref "Swift" ]);
+    check bool "an empty trait list" false (ok 0.25 []);
+    check bool "a repeated trait" false (ok 0.25 [ trait_ref "Swift"; trait_ref "Swift" ]);
+    check bool "a reference to another type" false
+      (ok 0.25 [ make_entity_reference ~entity_type:`Status ~key:"Swift" () ])
+  ;;
+end
+
+let pack_trait_validation_tests =
+  [ ("parse", `Quick, PackTraitValidationTests.test_parse);
+    ("an effect not on Self", `Quick, PackTraitValidationTests.test_effect_not_on_self);
+    ("a trait that does nothing", `Quick, PackTraitValidationTests.test_trait_that_does_nothing);
+    ("numbers", `Quick, PackTraitValidationTests.test_numbers);
+    ("a tier's pack traits", `Quick, PackTraitValidationTests.test_tier_pack_traits)
+  ]
+;;
+
 module ConeAndBurstValidationTests = struct
   let cone ?behind angle radius : Data.Effect_t.effect_target_mechanic_cone =
     { mechanic_type = `Cone; hit_count = 1; radius; angle; behind }
@@ -1889,6 +1970,7 @@ let () =
       ("Channel Validation", channel_validation_tests);
       ("Status Dispel Validation", status_dispel_validation_tests);
       ("Enrage Validation", enrage_validation_tests);
+      ("Pack Trait Validation", pack_trait_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);

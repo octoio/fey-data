@@ -350,6 +350,28 @@ let minimal_personal_quest_entity_definition : Data.Entity_t.entity_definition_i
     }
 ;;
 
+(* Minimal valid pack trait *)
+let minimal_pack_trait =
+  { Data.Pack_trait_t.metadata = minimal_metadata;
+    glyph = `Eye;
+    multipliers = None;
+    renew = None;
+    below_health = None;
+    hunts_healers = Some true
+  }
+;;
+
+let minimal_pack_trait_entity_definition : Data.Entity_t.entity_definition_internal =
+  `PackTrait
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `PackTrait;
+      key = "Hunters";
+      version = 1;
+      id = "ownr:PackTrait:Hunters:1";
+      entity = minimal_pack_trait
+    }
+;;
+
 (* Minimal valid room prefab *)
 let minimal_room_prefab =
   { Data.Room_prefab_t.metadata = minimal_metadata;

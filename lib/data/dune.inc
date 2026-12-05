@@ -293,6 +293,27 @@
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
 
 (rule
+ (targets pack_trait_j.ml pack_trait_j.mli)
+ (deps pack_trait.atd)
+ (mode fallback)
+ (action
+  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets pack_trait_t.ml pack_trait_t.mli)
+ (deps pack_trait.atd)
+ (mode fallback)
+ (action
+  (run atdgen -t %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets pack_trait_v.ml pack_trait_v.mli)
+ (deps pack_trait.atd)
+ (mode fallback)
+ (action
+  (run atdgen -v %{deps} -deriving-conv "eq,show")))
+
+(rule
  (targets personal_quest_j.ml personal_quest_j.mli)
  (deps personal_quest.atd)
  (mode fallback)
@@ -716,6 +737,9 @@
   model_j
   model_t
   model_v
+  pack_trait_j
+  pack_trait_t
+  pack_trait_v
   personal_quest_j
   personal_quest_t
   personal_quest_v

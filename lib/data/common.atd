@@ -69,6 +69,7 @@ type entity_type =
   | Achievement
   | Balance
   | PersonalQuest
+  | PackTrait
   ]
 
 type entity_reference =
