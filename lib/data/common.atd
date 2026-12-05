@@ -58,7 +58,6 @@ type entity_type =
   | Sound
   | DropTable
   | Character
-  | AnimationSource
   | Projectile
   | Quest
   | QuestDifficulty
