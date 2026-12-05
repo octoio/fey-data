@@ -54,7 +54,6 @@ let test_entity_parity_comprehensive () =
       ("sound", minimal_sound_entity_definition, `Sound);
       ("drop_table", minimal_drop_table_entity_definition, `DropTable);
       ("character", minimal_character_entity_definition, `Character);
-      ("animation_source", minimal_animation_source_entity_definition, `AnimationSource);
       ("projectile", minimal_projectile_entity_definition, `Projectile);
       ("quest", minimal_quest_entity_definition, `Quest);
       ("quest_difficulty", minimal_quest_difficulty_entity_definition, `QuestDifficulty);
@@ -65,6 +64,7 @@ let test_entity_parity_comprehensive () =
       ("achievement", minimal_achievement_entity_definition, `Achievement);
       ("balance", minimal_balance_entity_definition, `Balance);
       ("personal_quest", minimal_personal_quest_entity_definition, `PersonalQuest);
+      ("pack_trait", minimal_pack_trait_entity_definition, `PackTrait);
     ]
   in
   List.iter
@@ -124,7 +124,8 @@ let test_stat_sheet_parity_comprehensive () =
       (* float converted to int *)
       ("health_modifier", `HealthModifier, 1);
       (* float converted to int *)
-      ("health_globe_chance", `HealthGlobeChance, 0) (* absent on the sheet: 0 *)
+      ("health_globe_chance", `HealthGlobeChance, 0); (* absent on the sheet: 0 *)
+      ("block_chance", `BlockChance, 0) (* absent on the sheet: 0 *)
     ]
   in
   List.iter
@@ -150,16 +151,6 @@ let test_stat_sheet_parity_edge_cases () =
   check int "attack power should convert 25.0 to 25" 25 attack_power_result
 ;;
 
-(* Test animation parity: the cue round-trips through the single animation source *)
-let test_animation_parity_comprehensive () =
-  let result = test_animation_parity minimal_animation_source_internal in
-  check
-    (of_pp Data.Animation_t.pp_animation_cue)
-    "animation parity: cue"
-    `AttackGeneric
-    result
-;;
-
 let () =
   run
     "Professional Parity Tests"
@@ -175,12 +166,6 @@ let () =
             `Quick
             test_stat_sheet_parity_comprehensive;
           test_case "stat sheet edge cases" `Quick test_stat_sheet_parity_edge_cases
-        ] );
-      ( "animation_parity",
-        [ test_case
-            "comprehensive animation testing"
-            `Quick
-            test_animation_parity_comprehensive
         ] )
     ]
 ;;

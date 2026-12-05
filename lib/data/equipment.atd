@@ -1,6 +1,4 @@
-type int_range <ocaml from="Common"> = abstract
 type metadata <ocaml from="Common"> = abstract
-type stat_affix <ocaml from="Affix"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
@@ -23,14 +21,23 @@ type equipment_category =
     | Feet
     ]
 
+(* What an armour piece is for: its purpose picks its primary stat, its extra lines and the events of its
+   triggers (the armour rules of the Global balance entity, fey-rs docs/systems/items.md, #484). *)
+type purpose =
+  [ Guardian  (* holding the monsters *)
+  | Mender    (* healing *)
+  | Striker   (* weapon damage *)
+  | Arcanist  (* spell damage *)
+  ]
+
 type equipment = {
     metadata: metadata;
     category: equipment_category;
     quality: quality_type;
     icon_reference : entity_reference <ocaml valid="Validation.entity_reference_of_type `Image">;
-    base_stat_affixes: stat_affix list;
-    random_stat_affix_count: int_range <ocaml valid="Validation.int_range_between {min=0; max=100}">;
-    random_stat_affixes: stat_affix list;
+    (* the purposes a piece can drop as; one is drawn when it is rolled; a named piece lists one. Its stat
+       lines come from the armour rules of the Global balance entity, by its slot, purpose and quality *)
+    purposes: purpose list;
     (* effects that fire on something happening to the wearer while the item is worn (see trigger.atd) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
     (* character level needed to equip it; absent = any *)

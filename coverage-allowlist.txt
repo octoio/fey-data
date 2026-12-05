@@ -5,16 +5,12 @@
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
 achievement.unlock_kind.ItemPool: built: unlocks.rs:87 adds the unlocked equipment to the runtime item pool
 character.character.director_cost: default: when the field is absent (director.rs:291)
-character.character.starting_equipment: default: empty when the field is absent (persist.rs:237)
-character.character.starting_weapons: default: empty when the field is absent (persist.rs:237)
 character.faction.Neutral: default: default faction (skills.rs:434)
 character.monster_rank.Normal: default: a rank-less monster is Normal (stage_models.rs:169)
 effect.character_team.Enemy: built: built from the faction at run time (render.rs:1275)
 effect.character_team.Neutral: built: built from the faction at run time (render.rs:1275)
-effect.damage_school.Magical: built: set by the damage scaler at run time (hit.rs:55)
 effect.damage_school.Physical: built: set by the damage scaler at run time (hit.rs:55)
 effect.effect_target.Any: built: by the aim code (aim.rs:590)
-effect.hit_effect.school: default: school from the scaler when the field is absent (hit.rs:55)
 effect.status_duration_type.Dungeon: built: status lifecycle ends Dungeon-scoped statuses on dungeon exit
 effect.status_duration_type.Room: built: by the room code (procs.rs:277)
 equipment.equipment_category.Earings: for #484: retained equipment category awaiting the issue implementation
@@ -40,7 +36,6 @@ skill.skill_indicator_position.Character: default: console uses Character as the
 skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
-stage.stage_prop.scale: default: scale 1 when the field is absent (stage.atd:56)
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
 trigger.trigger_on.AllyDeath: built: lifecycle emits this event for teammate deaths; removing it changes trigger rules
 trigger.trigger_on.CastFinish: for #135: reader tested, procs.rs:172

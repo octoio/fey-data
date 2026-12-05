@@ -18,6 +18,85 @@ let test_faction_relation_validation () =
     (validate_faction_relations [hostile; { hostile with a = `Wilds; b = `Slimes }])
 ;;
 
+(* #38: the progression and threat blocks of the Global balance, one refusal of each kind *)
+let balance_ok b = Data.Balance_v.validate_balance [] b = None
+let shipped_balance = Test_fixtures.minimal_balance
+let progression_with f = { shipped_balance with progression = f shipped_balance.progression }
+
+let test_balance_tuning_accepts_the_shipped_numbers () =
+  check bool "the shipped numbers" true (balance_ok shipped_balance)
+;;
+
+let test_balance_tuning_refuses_a_number_not_above_zero () =
+  check bool "kill XP of 0" false (balance_ok (progression_with (fun p -> { p with kill_xp = 0.0 })));
+  check bool "a negative heal threat" false
+    (balance_ok { shipped_balance with threat = { shipped_balance.threat with heal = -1.0 } });
+  check bool "a default chart that does not grow" false
+    (balance_ok
+       (progression_with (fun p -> { p with default_xp_chart = { p.default_xp_chart with growth = 0.0 } })))
+;;
+
+let test_balance_tuning_refuses_no_points_per_level () =
+  check bool "0 points per level" false (balance_ok (progression_with (fun p -> { p with points_per_level = 0 })))
+;;
+
+let test_balance_tuning_refuses_a_share_above_one () =
+  check bool "a kill XP step above 1" false
+    (balance_ok (progression_with (fun p -> { p with kill_xp_level_step = 1.5 })));
+  check bool "a kill XP floor above 1" false (balance_ok (progression_with (fun p -> { p with kill_xp_floor = 1.1 })))
+;;
+
+let test_balance_tuning_refuses_a_cooldown_cut_cap_above_one () =
+  check bool "a cooldown cut cap above 1" false
+    (balance_ok
+       (progression_with (fun p ->
+          { p with skill_defaults = { p.skill_defaults with cooldown_per_level_max = 1.2 } })))
+;;
+
+let loot_with f = { shipped_balance with loot = f shipped_balance.loot }
+
+let test_balance_loot_refuses_a_book_chance_outside_zero_one () =
+  check bool "a book chance above 1" false (balance_ok (loot_with (fun l -> { l with skill_book_chance = 1.5 })));
+  check bool "a negative book chance" false (balance_ok (loot_with (fun l -> { l with skill_book_chance = -0.1 })));
+  check bool "a book chance of 0" true (balance_ok (loot_with (fun l -> { l with skill_book_chance = 0.0 })))
+;;
+
+let test_balance_loot_refuses_no_pick_options () =
+  check bool "0 pick options" false (balance_ok (loot_with (fun l -> { l with pick_options = 0 })))
+;;
+
+let test_balance_loot_refuses_a_loot_range_not_above_zero () =
+  check bool "a loot range of 0" false (balance_ok (loot_with (fun l -> { l with loot_range = 0.0 })));
+  check bool "a negative loot range" false (balance_ok (loot_with (fun l -> { l with loot_range = -3.0 })))
+;;
+
+let survival_with f = { shipped_balance with survival = f shipped_balance.survival }
+
+let test_balance_survival_refuses_no_flask_charges () =
+  check bool "0 flask charges" false
+    (balance_ok (survival_with (fun s -> { s with flask = { s.flask with charges = 0 } })))
+;;
+
+let test_balance_survival_refuses_a_fraction_outside_zero_one () =
+  let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
+  let revive f = survival_with (fun s -> { s with revive = f s.revive }) in
+  check bool "a flask heal of 0" false (balance_ok (flask (fun f -> { f with heal_fraction = 0.0 })));
+  check bool "a flask heal above 1" false (balance_ok (flask (fun f -> { f with heal_fraction = 1.2 })));
+  check bool "a revive mana share of 0" false (balance_ok (revive (fun r -> { r with mana_fraction = 0.0 })));
+  check bool "a revive cost above 1" false (balance_ok (revive (fun r -> { r with cost_fraction = 1.5 })));
+  check bool "a revive cost of 1" true (balance_ok (revive (fun r -> { r with cost_fraction = 1.0 })))
+;;
+
+let test_balance_survival_refuses_a_duration_not_above_zero () =
+  let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
+  check bool "a heal over 0 s" false (balance_ok (flask (fun f -> { f with heal_secs = 0.0 })));
+  check bool "a negative cooldown" false (balance_ok (flask (fun f -> { f with cooldown_secs = -1.0 })));
+  check bool "a revive of 0 s" false
+    (balance_ok (survival_with (fun s -> { s with revive = { s.revive with channel_secs = 0.0 } })));
+  check bool "a globe lifetime of 0 s" false
+    (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -876,6 +955,23 @@ module PresentationValidationTests = struct
     { prop; x; z = 2.; yaw = None; scale }
   ;;
 
+  let test_animation_keys () =
+    let valid animations =
+      let node : Data.Skill_t.skill_action_animation_node =
+        { skill_action_node_type = `Animation;
+          name = "Swing";
+          show_progress = false;
+          duration = 1.;
+          animations
+        }
+      in
+      Data.Skill_v.validate_skill_action_animation_node [] node = None
+    in
+    check bool "ordered clip keys" true (valid [ "DaggerHumanoidAttack0"; "DaggerHumanoidAttack1" ]);
+    check bool "empty key" false (valid [ "DaggerHumanoidAttack0"; "" ]);
+    check bool "missing keys" false (valid [])
+  ;;
+
   let test_stage_props () =
     check bool "absent" true (validate_stage_props None);
     check bool "props" true (validate_stage_props (Some [ stage_prop "fence"; stage_prop ~scale:1.5 "lamp" ]));
@@ -883,6 +979,29 @@ module PresentationValidationTests = struct
     check bool "scale in range" true (validate_prop_scale (Some 2.));
     check bool "scale too small" false (validate_prop_scale (Some 0.01));
     check bool "scale too big" false (validate_prop_scale (Some 50.))
+  ;;
+
+  (* A character's carried prop shares the decor's type: it parses from the character's JSON and keeps the decor's
+     prop name and scale rules *)
+  let test_carried_prop () =
+    let json =
+      Data.Character_j.string_of_character Test_fixtures.minimal_character
+      |> Yojson.Safe.from_string
+      |> (function
+            | `Assoc fields ->
+              `Assoc (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180}|}) :: fields)
+            | j -> j)
+      |> Yojson.Safe.to_string
+    in
+    let parsed = Data.Character_j.character_of_string json in
+    check bool "parses" true (parsed.carried_prop = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None });
+    (* The character's validator for the field: the decor's own prop rules, then a finite place *)
+    let valid p = Data.Character_v.validate_stage_prop [] p = None && validate_carried_prop (Some p) in
+    check bool "absent" true (validate_carried_prop None);
+    check bool "cart" true (Option.fold ~none:false ~some:valid parsed.carried_prop);
+    check bool "bad prop name" false (valid (stage_prop "hand cart"));
+    check bool "bad scale" false (valid (stage_prop ~scale:50. "VCart"));
+    check bool "non finite place" false (valid (stage_prop ~x:Float.nan "VCart"))
   ;;
 
   let test_weapon_class_categories () =
@@ -911,7 +1030,9 @@ let presentation_validation_tests =
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
     "validate_prop_name", `Quick, PresentationValidationTests.test_prop_name;
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
+    "validate_animation_keys", `Quick, PresentationValidationTests.test_animation_keys;
     "validate_stage_props", `Quick, PresentationValidationTests.test_stage_props;
+    "carried_prop", `Quick, PresentationValidationTests.test_carried_prop;
     "validate_weapon_class_categories", `Quick, PresentationValidationTests.test_weapon_class_categories;
     "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands
   ]
@@ -1347,6 +1468,151 @@ let enrage_validation_tests =
   ]
 ;;
 
+module PackTraitValidationTests = struct
+  let trait ?multipliers ?renew ?below_health ?hunts_healers () : Data.Pack_trait_t.pack_trait =
+    { metadata = Test_fixtures.minimal_metadata; glyph = `Shield; multipliers; renew; below_health; hunts_healers }
+  ;;
+
+  let valid trait = Data.Pack_trait_v.validate_pack_trait [] trait = None
+
+  let pack_trait_json =
+    {|{"metadata":{"title":"Shielded","description":""},"glyph":"Shield",
+       "renew":{"every":8,"effects":[{"target_mechanic":{"type":"Self"},"target":"Ally",
+         "durations":[{"type":"Chrono","value":8}],
+         "scalers":[{"base":0,"scaling":{"min":0.1,"max":0.1},"stat":"Health"}],
+         "status":{"owner":"Octoio","type":"Status","key":"Ward","version":1,"id":"Octoio:Status:Ward:1"}}]},
+       "multipliers":[{"stat":"MovementSpeed","multiplier":1.25}],
+       "below_health":{"below":0.3,"effects":[]},
+       "hunts_healers":true}|}
+  ;;
+
+  let test_parse () =
+    let parsed = Data.Pack_trait_j.pack_trait_of_string pack_trait_json in
+    check bool "glyph" true (parsed.glyph = `Shield);
+    check bool "renew every" true (Option.map (fun (r : Data.Pack_trait_t.renewed_effects) -> r.every) parsed.renew = Some 8.);
+    check bool "multiplier" true
+      (parsed.multipliers = Some [ { Data.Pack_trait_t.stat = `MovementSpeed; multiplier = 1.25 } ]);
+    check bool "hunts healers" true (parsed.hunts_healers = Some true);
+    check bool "below health" true
+      (Option.map (fun (b : Data.Pack_trait_t.low_health_effects) -> b.below) parsed.below_health = Some 0.3)
+  ;;
+
+  let self_effect = EnrageValidationTests.effect ()
+
+  let test_effect_not_on_self () =
+    let circle =
+      EnrageValidationTests.effect
+        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+        ()
+    in
+    check bool "a renewed effect on Self" true (valid (trait ~renew:{ every = 8.; effects = [ self_effect ] } ()));
+    check bool "a renewed effect on a circle" false (valid (trait ~renew:{ every = 8.; effects = [ circle ] } ()));
+    check bool "a below-health effect on a circle" false
+      (valid (trait ~below_health:{ below = 0.3; effects = [ circle ] } ()))
+  ;;
+
+  let test_trait_that_does_nothing () =
+    check bool "nothing" false (valid (trait ()));
+    check bool "an empty multiplier list" false (valid (trait ~multipliers:[] ()));
+    check bool "hunts_healers false" false (valid (trait ~hunts_healers:false ()));
+    check bool "hunts_healers true" true (valid (trait ~hunts_healers:true ()))
+  ;;
+
+  let test_numbers () =
+    check bool "multiplier 0" false (valid (trait ~multipliers:[ { stat = `Health; multiplier = 0. } ] ()));
+    check bool "renew every 0.5" false (valid (trait ~renew:{ every = 0.5; effects = [ self_effect ] } ()));
+    check bool "below 1" false (valid (trait ~below_health:{ below = 1.; effects = [ self_effect ] } ()));
+    check bool "below 0" false (valid (trait ~below_health:{ below = 0.; effects = [ self_effect ] } ()))
+  ;;
+
+  let trait_ref key = make_entity_reference ~entity_type:`PackTrait ~key ()
+
+  let test_tier_pack_traits () =
+    let ok share traits = validate_pack_traits { share; traits } in
+    check bool "a quarter of packs" true (ok 0.25 [ trait_ref "Swift"; trait_ref "Shielded" ]);
+    check bool "every pack" true (ok 1. [ trait_ref "Swift" ]);
+    check bool "share 0" false (ok 0. [ trait_ref "Swift" ]);
+    check bool "share above 1" false (ok 1.5 [ trait_ref "Swift" ]);
+    check bool "an empty trait list" false (ok 0.25 []);
+    check bool "a repeated trait" false (ok 0.25 [ trait_ref "Swift"; trait_ref "Swift" ]);
+    check bool "a reference to another type" false
+      (ok 0.25 [ make_entity_reference ~entity_type:`Status ~key:"Swift" () ])
+  ;;
+
+  (* A tier that names a PackTrait no entity defines fails the dataset's reference check. *)
+  let test_tier_names_a_missing_pack_trait () =
+    let reference = trait_ref "Swift" in
+    let difficulty : Data.Entity_t.entity_definition_internal =
+      `QuestDifficulty
+        { Data.Entity_t.owner = "ownr";
+          entity_type = `QuestDifficulty;
+          key = "Hard";
+          version = 1;
+          id = "ownr:QuestDifficulty:Hard:1";
+          entity =
+            { Test_fixtures.minimal_quest_difficulty with
+              Data.Quest_t.difficulty_type = `Hard;
+              tier =
+                Some
+                  { order = 1;
+                    rate = None;
+                    extra_adds = None;
+                    affixes = None;
+                    rarity_tilt = None;
+                    guarantee_min_quality = None;
+                    gold_multiplier = None;
+                    pack_traits = Some { share = 0.25; traits = [ reference ] }
+                  }
+            }
+        }
+    in
+    let swift : Data.Entity_t.entity_definition_internal =
+      `PackTrait
+        { Data.Entity_t.owner = reference.owner;
+          entity_type = `PackTrait;
+          key = reference.key;
+          version = reference.version;
+          id = reference.id;
+          entity = trait ~hunts_healers:true ()
+        }
+    in
+    let missing definitions =
+      let dataset =
+        List.fold_left
+          (fun acc d -> Gamedata.Dataset.add_definition d acc)
+          Gamedata.Dataset.{ entity_index_container = { indices = [] }; definitions = []; errors = [] }
+          definitions
+      in
+      List.exists
+        (fun ({ error; _ } : Gamedata.Dataset.dataset_error) ->
+          Option.fold ~none:false
+            ~some:(fun e ->
+              let message = Atdgen_runtime.Util.Validation.string_of_error e in
+              Base.String.is_substring message ~substring:"Entity reference not found"
+              && Base.String.is_substring message ~substring:reference.id)
+            error)
+        (Gamedata.Validate.validate_entity_definitions dataset).errors
+    in
+    check bool "a missing PackTrait is refused" true
+      (missing [ ("data/json/hard.questdifficulty.json", difficulty) ]);
+    check bool "a defined PackTrait is found" false
+      (missing
+         [ ("data/json/hard.questdifficulty.json", difficulty);
+           ("data/json/swift.packtrait.json", swift)
+         ])
+  ;;
+end
+
+let pack_trait_validation_tests =
+  [ ("parse", `Quick, PackTraitValidationTests.test_parse);
+    ("a tier naming a missing PackTrait", `Quick, PackTraitValidationTests.test_tier_names_a_missing_pack_trait);
+    ("an effect not on Self", `Quick, PackTraitValidationTests.test_effect_not_on_self);
+    ("a trait that does nothing", `Quick, PackTraitValidationTests.test_trait_that_does_nothing);
+    ("numbers", `Quick, PackTraitValidationTests.test_numbers);
+    ("a tier's pack traits", `Quick, PackTraitValidationTests.test_tier_pack_traits)
+  ]
+;;
+
 module ConeAndBurstValidationTests = struct
   let cone ?behind angle radius : Data.Effect_t.effect_target_mechanic_cone =
     { mechanic_type = `Cone; hit_count = 1; radius; angle; behind }
@@ -1438,6 +1704,35 @@ end
 
 let body_radius_validation_tests =
   [ "body_radius", `Quick, BodyRadiusValidationTests.test_body_radius ]
+;;
+
+(* #24: a block chance is a share, refused outside 0 to 1; so is the share of a blocked hit that lands *)
+module BlockValidationTests = struct
+  let sheet_valid block_chance =
+    Data.Stat_v.validate_stat_sheet [] { Test_fixtures.minimal_stat_sheet with block_chance } = None
+  ;;
+
+  let balance_valid block_taken =
+    Data.Balance_v.validate_balance [] { Test_fixtures.minimal_balance with block_taken } = None
+  ;;
+
+  let test_block_chance () =
+    check bool "absent" true (sheet_valid None);
+    check bool "a shield's 0.12" true (sheet_valid (Some 0.12));
+    check bool "above 1 is refused" false (sheet_valid (Some 1.2));
+    check bool "negative is refused" false (sheet_valid (Some (-0.1)))
+  ;;
+
+  let test_block_taken () =
+    check bool "half" true (balance_valid 0.5);
+    check bool "above 1 is refused" false (balance_valid 1.5);
+    check bool "negative is refused" false (balance_valid (-0.5))
+  ;;
+end
+
+let block_validation_tests =
+  [ "block chance is a share", `Quick, BlockValidationTests.test_block_chance;
+    "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
 
 module MerchantOutfitTests = struct
@@ -1871,6 +2166,7 @@ let () =
       ("Channel Validation", channel_validation_tests);
       ("Status Dispel Validation", status_dispel_validation_tests);
       ("Enrage Validation", enrage_validation_tests);
+      ("Pack Trait Validation", pack_trait_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);
@@ -1878,6 +2174,7 @@ let () =
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
       ("Merchant Outfit Validation", merchant_outfit_tests);
+      ("Block Validation", block_validation_tests);
       ("Chest Validation", chest_tests);
       ("Trigger Validation", trigger_validation_tests);
       ("Entity Validation", entity_validation_tests);
@@ -1886,6 +2183,19 @@ let () =
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
       ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
+      ( "Balance tuning",
+        [ ("the shipped numbers", `Quick, test_balance_tuning_accepts_the_shipped_numbers);
+          ("a number not above 0", `Quick, test_balance_tuning_refuses_a_number_not_above_zero);
+          ("no points per level", `Quick, test_balance_tuning_refuses_no_points_per_level);
+          ("a share above 1", `Quick, test_balance_tuning_refuses_a_share_above_one);
+          ("a cooldown cut cap above 1", `Quick, test_balance_tuning_refuses_a_cooldown_cut_cap_above_one);
+          ("a book chance outside [0, 1]", `Quick, test_balance_loot_refuses_a_book_chance_outside_zero_one);
+          ("no pick options", `Quick, test_balance_loot_refuses_no_pick_options);
+          ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero);
+          ("no flask charges", `Quick, test_balance_survival_refuses_no_flask_charges);
+          ("a survival fraction outside (0, 1]", `Quick, test_balance_survival_refuses_a_fraction_outside_zero_one);
+          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero)
+        ] );
     ]
   in
   run "Validation Module Tests" all_tests

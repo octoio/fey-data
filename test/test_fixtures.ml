@@ -213,9 +213,7 @@ let minimal_equipment =
     category = `Head;
     quality = `Common;
     icon_reference = minimal_entity_reference;
-    base_stat_affixes = [];
-    random_stat_affix_count = minimal_int_range;
-    random_stat_affixes = [];
+    purposes = [ `Guardian ];
     triggers = None;
     min_level = None;
     visual = None
@@ -271,6 +269,58 @@ let minimal_weapon_class_entity_definition : Data.Entity_t.entity_definition_int
     }
 ;;
 
+(* Minimal armour rules: no job, no purpose *)
+let minimal_rarity_sizes : Data.Balance_t.rarity_sizes =
+  { common = 0.0; uncommon = 0.0; rare = 0.0; epic = 0.0; legendary = 0.0 }
+;;
+
+let minimal_rarity_counts : Data.Balance_t.rarity_counts =
+  { common = minimal_int_range;
+    uncommon = minimal_int_range;
+    rare = minimal_int_range;
+    epic = minimal_int_range;
+    legendary = minimal_int_range
+  }
+;;
+
+let minimal_armour_rules : Data.Balance_t.armour_rules =
+  { jobs = [];
+    armor = minimal_rarity_sizes;
+    primary = minimal_rarity_sizes;
+    extra_lines = minimal_rarity_counts;
+    line_sizes = [];
+    purposes = []
+  }
+;;
+
+(* The shipped progression and threat numbers (#38) *)
+let minimal_progression : Data.Balance_t.progression =
+  { kill_xp = 25.0;
+    kill_xp_level_step = 0.1;
+    kill_xp_floor = 0.1;
+    points_per_level = 3;
+    health_per_level = 3.0;
+    default_xp_chart = { base = 100; increment = 50.0; growth = 1.25 };
+    skill_defaults =
+      { power_per_level = 0.05; cooldown_per_level = 0.01; cooldown_per_level_max = 0.1; scaling_levels = 10 }
+  }
+;;
+
+let minimal_threat : Data.Balance_t.threat =
+  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
+;;
+
+let minimal_loot : Data.Balance_t.loot =
+  { skill_book_chance = 0.05; pick_options = 3; loot_range = 3.0 }
+;;
+
+let minimal_survival : Data.Balance_t.survival =
+  { flask = { charges = 3; heal_fraction = 0.4; heal_secs = 2.0; cooldown_secs = 10.0 };
+    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5 };
+    globe = { lifetime_secs = 20.0 }
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -282,7 +332,13 @@ let minimal_balance =
     monster_damage = 1.0;
     monster_mana = 1.0;
     monster_health_growth = 1.0;
-    monster_damage_growth = 1.0
+    monster_damage_growth = 1.0;
+    block_taken = 0.5;
+    armour = minimal_armour_rules;
+    progression = minimal_progression;
+    threat = minimal_threat;
+    loot = minimal_loot;
+    survival = minimal_survival
   }
 ;;
 
@@ -294,6 +350,29 @@ let minimal_balance_entity_definition : Data.Entity_t.entity_definition_internal
       version = 1;
       id = "ownr:Balance:Global:1";
       entity = minimal_balance
+    }
+;;
+
+(* A balance whose faction relations are the shipped ones toward the party: the monster factions are hostile
+   to the Adventurers, the Folk friendly *)
+let party_balance_entity_definition : Data.Entity_t.entity_definition_internal =
+  let pair b relation = { Data.Balance_t.a = `Adventurers; b; relation } in
+  `Balance
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Balance;
+      key = "Global";
+      version = 1;
+      id = "ownr:Balance:Global:1";
+      entity =
+        { minimal_balance with
+          faction_relations =
+            [ pair `Folk `Friendly;
+              pair `Wilds `Hostile;
+              pair `Slimes `Hostile;
+              pair `Crypt `Hostile;
+              pair `Bandits `Hostile
+            ]
+        }
     }
 ;;
 
@@ -324,6 +403,28 @@ let minimal_personal_quest_entity_definition : Data.Entity_t.entity_definition_i
       version = 1;
       id = "ownr:PersonalQuest:First:1";
       entity = minimal_personal_quest
+    }
+;;
+
+(* Minimal valid pack trait *)
+let minimal_pack_trait =
+  { Data.Pack_trait_t.metadata = minimal_metadata;
+    glyph = `Eye;
+    multipliers = None;
+    renew = None;
+    below_health = None;
+    hunts_healers = Some true
+  }
+;;
+
+let minimal_pack_trait_entity_definition : Data.Entity_t.entity_definition_internal =
+  `PackTrait
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `PackTrait;
+      key = "Hunters";
+      version = 1;
+      id = "ownr:PackTrait:Hunters:1";
+      entity = minimal_pack_trait
     }
 ;;
 
@@ -456,7 +557,8 @@ let minimal_stat_sheet =
     gold_modifier = 0.0;
     life_steal = 0.0;
     health_modifier = 1.0;
-    health_globe_chance = None
+    health_globe_chance = None;
+    block_chance = None
   }
 ;;
 
@@ -493,7 +595,8 @@ let minimal_character =
     skittish = None;
     director_cost = None;
     model_family = None;
-    visual_layers = None
+    visual_layers = None;
+    carried_prop = None
   }
 ;;
 
@@ -660,25 +763,6 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
       version = 1;
       id = "ownr:DropTable:MinimalDropTable:1";
       entity = minimal_drop_table
-    }
-;;
-
-(* Minimal valid animation_source *)
-let minimal_animation_source_internal =
-  { Data.Animation_t.cue = `AttackGeneric;
-    variant = 0;
-    looping = false
-  }
-;;
-
-let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition_internal =
-  `AnimationSource
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `AnimationSource;
-      key = "MinimalAnimationSource";
-      version = 1;
-      id = "ownr:AnimationSource:MinimalAnimationSource:1";
-      entity = minimal_animation_source_internal
     }
 ;;
 

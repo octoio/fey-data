@@ -58,7 +58,6 @@ type entity_type =
   | Sound
   | DropTable
   | Character
-  | AnimationSource
   | Projectile
   | Quest
   | QuestDifficulty
@@ -70,6 +69,7 @@ type entity_type =
   | Achievement
   | Balance
   | PersonalQuest
+  | PackTrait
   ]
 
 type entity_reference =

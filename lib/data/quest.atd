@@ -8,6 +8,7 @@ type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
+type status_duration <ocaml from="Effect"> = abstract
 
 (* Normal, Hard and Nightmare are the run tiers the lobby offers. Custom is the lobby's own: its [tier] record is
    where the knobs start, and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
@@ -28,6 +29,14 @@ type tier_affix = {
   ?min_rank: monster_rank option;
 }
 
+(* On this tier, a monster pack carries one of [traits] (PackTrait references, none twice) with the chance [share]
+   (0 < share <= 1). A pack is the bodies one quest step spawns at one anchor, or one director wave; nests,
+   structures and bosses never carry a trait (fey-rs docs/systems/tiers.md). *)
+type pack_traits = {
+  share: float;
+  traits: entity_reference list;
+} <ocaml valid="Validation.validate_pack_traits">
+
 (* What a difficulty entity changes when the party picks it as the tier of a run (the lobby offers every
    difficulty that has a tier, in [order]). The tier with the lowest order is the base: it must change nothing
    (rate 1, no affix, extra adds, tilt or multiplier). Semantics: fey-rs docs/systems/tiers.md. *)
@@ -47,6 +56,8 @@ type quest_tier = {
   ?guarantee_min_quality: quality_type option <ocaml valid="Validation.validate_guarantee_quality_if_some">;
   (* multiplies the gold of every drop (default 1) *)
   ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  (* the traits monster packs may carry on this tier (default none) *)
+  ?pack_traits: pack_traits option;
 }
 
 type quest_difficulty = {
@@ -71,6 +82,7 @@ type quest_condition_type =
   | PickQuest
   | Teleport
   | Channel
+  | Escort
   ]
 
 type quest_condition_kill_specific = {
@@ -118,6 +130,19 @@ type quest_condition_channel = {
   raises_book: bool;
 }
 
+(* The party escorts the living character of [character] (the first by id when several live).
+   While the objective is active it walks [route] anchor by anchor at its movement speed, only
+   while a living party member stands within [near] units of it, and it starts or goes on with a
+   leg only while a walkable way to that leg's anchor exists for its body (a standing barricade
+   or a shut gate holds it where it is). The objective is done when it stands in the zone of
+   the last anchor. It does not fail by itself: wrap it in a Protect of the same character. *)
+type quest_condition_escort = {
+  condition_type <json name="type">: quest_condition_type;
+  character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  route: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Anchor">;
+  near: float <ocaml valid="Validation.float_min 1.">;
+}
+
 type quest_condition_internal =
   [ KillSpecific of quest_condition_kill_specific
   | RemainingAtMost of quest_condition_remaining_at_most
@@ -125,6 +150,7 @@ type quest_condition_internal =
   | PickQuest of quest_condition_pick_quest
   | Teleport of quest_condition_teleport
   | Channel of quest_condition_channel
+  | Escort of quest_condition_escort
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Actions: fire-and-forget world mutations (no rollback) *)
@@ -139,6 +165,7 @@ type quest_action_type =
   | Message
   | EnableQuestBoardQuest
   | StartEscalation
+  | StartReinforcements
   | StartDrains
   | StopDrains
   | SpawnAtRemains
@@ -195,6 +222,7 @@ type light_look =
   [ Sunset
   | Dusk
   | Lamplit
+  | Night <doc text="The night: the stage turns dark, as the Mire, and the party's lanterns and lit posts are what it sees by.">
   ]
 
 (* The light of the stage goes to the look [look] over [seconds] (0 = at once), from the look it is at (or was going to) when the action runs. The look is
@@ -228,6 +256,20 @@ type quest_action_start_escalation = {
   rewards: bool;
 }
 
+(* From now on a group [spawn] arrives at the spawn's anchor every [interval] seconds,
+   placed and ordered as a Spawn action places it. A due group waits while a living party
+   member stands within the Director's wave distance of the anchor (a group is never seen
+   appearing) or while [cap] characters the reinforcements brought live; the next interval
+   counts from the group's arrival. Without [rewards] its monsters give no XP and no loot,
+   as the nests' brood. It ends with the stage. *)
+type quest_action_start_reinforcements = {
+  action_type <json name="type">: quest_action_type;
+  spawn: spawn;
+  interval: float <ocaml valid="Validation.float_min 10.">;
+  cap: int <ocaml valid="Validation.int_min 1">;
+  rewards: bool;
+}
+
 (* The drains pour: every anchor [anchor] expands to (a template, [every]) is a drain of the stage. A living player within
    reach of a drain that still has batches wakes it; a second later it pours a batch of [batch] (min..max) [spawn]
    monsters, aimed at the party, and rests [gap] seconds before its next one. A drain has [batches] (min..max) batches,
@@ -236,6 +278,11 @@ type quest_action_start_escalation = {
    nearest unspent drain within 24 units of the caster pour at once (fey-rs docs/systems/quests.md, "Drains"); the drains of
    [call_anchor] (another template, [every]) wake for no passing player, only for a call, and a call opens the nearest
    of them first, then the nearest of the others once those are spent. A call-only drain is never spent. The drains end with the stage.
+   [flanker] (optional): at every pour of a drain a player woke that brought at least one monster, one [flanker] surfaces
+   in the water behind the party, the pouring drain being the front (fey-rs docs/systems/quests.md, "Drains"); it does
+   not count against [cap]. A call's pour brings none.
+   [flanker_arrives_under] (optional, only with [flanker]): the flanker spawns bearing that status for its durations
+   (the Warrens: [Submerged], a ripple on the water, then the rat rises).
    [StopDrains] (no field) spends the batches of every drain a player wakes; a drain already rumbling pours that one batch;
    the call-only drains are not touched. *)
 type quest_action_start_drains = {
@@ -243,10 +290,18 @@ type quest_action_start_drains = {
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
   ?call_anchor: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Anchor">;
   spawn: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  ?flanker: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  ?flanker_arrives_under: drain_arrival option;
   batch: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
   batches: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
   gap: float <ocaml valid="Validation.float_min 1.">;
   cap: int <ocaml valid="Validation.int_min 1">;
+} <ocaml valid="Validation.validate_start_drains">
+
+(* The flanker spawns bearing [status] for [durations] (the Warrens: [Submerged], a ripple, then the rat rises). *)
+type drain_arrival = {
+  status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
+  durations: status_duration list;
 }
 
 (* [character] rises where the latest dead [remains_of] character fell (its body is still on the stage) *)
@@ -284,6 +339,7 @@ type quest_action_internal =
   | Message of quest_action_message
   | EnableQuestBoardQuest of quest_action_enable_quest_board_quest
   | StartEscalation of quest_action_start_escalation
+  | StartReinforcements of quest_action_start_reinforcements
   | StartDrains of quest_action_start_drains
   | StopDrains of quest_action
   | SpawnAtRemains of quest_action_spawn_at_remains
@@ -336,9 +392,10 @@ type quest_action_node = {
   action: quest_action_internal;
 }
 
-(* The party protects [character]: while [child] runs, if no character of that definition lives on the stage the quest
-   is lost (the doors fell). Completes with the child. It shows as a line of the tracker, named [title], whose bar is
-   the health of the protected one (fey-rs docs/systems/quests.md, "Protect"). *)
+(* The party guards the living instances of [character] while [child] runs: the quest is lost when fewer than
+   [at_least] of them live, and the node completes with the child. It shows as a line of the tracker, named [title]:
+   the protected one's health bar when one guard is on the stage, the count of the living (alive/most) when more
+   (fey-rs docs/systems/quests.md, "Protect"). [fallen] is the end card's headline when it is lost. *)
 type quest_protect_node = {
   node_type <json name="type">: quest_node_type;
   id: int;
@@ -347,6 +404,12 @@ type quest_protect_node = {
   ?bonus_achievement: achievement_type option;
   title: string <ocaml valid="Validation.string_min_length 1">;
   character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  (* The headline of the end card when this node is lost. *)
+  fallen: string <ocaml valid="Validation.string_min_length 1">;
+  (* The quest is lost when fewer than this many guards live; one by default. *)
+  ?at_least: int option <ocaml valid="Validation.int_min_if_some 1">;
+  (* Gold added to each player's reward for each guard alive at the win. *)
+  ?gold_each: int option <ocaml valid="Validation.int_min_if_some 0">;
   child: quest_node_internal;
 }
 

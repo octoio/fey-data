@@ -42,7 +42,6 @@ let entity_reference_of_entity_definition
   | `Sound { id; owner; entity_type; key; version; _ }
   | `DropTable { id; owner; entity_type; key; version; _ }
   | `Character { id; owner; entity_type; key; version; _ }
-  | `AnimationSource { id; owner; entity_type; key; version; _ }
   | `Projectile { id; owner; entity_type; key; version; _ }
   | `Quest { id; owner; entity_type; key; version; _ }
   | `QuestDifficulty { id; owner; entity_type; key; version; _ }
@@ -53,7 +52,8 @@ let entity_reference_of_entity_definition
   | `RoomPrefab { id; owner; entity_type; key; version; _ }
   | `Achievement { id; owner; entity_type; key; version; _ }
   | `Balance { id; owner; entity_type; key; version; _ }
-  | `PersonalQuest { id; owner; entity_type; key; version; _ } ->
+  | `PersonalQuest { id; owner; entity_type; key; version; _ }
+  | `PackTrait { id; owner; entity_type; key; version; _ } ->
     { id; owner; entity_type; key; version }
 ;;
 
@@ -78,7 +78,7 @@ let extract_entity_reference_from_skill_entity
         []
         children
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
-    | `Animation { animations; _ } -> animations
+    | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
     | `Hit { hit_effect; _ } -> [ hit_effect.hit_sound ]
     | `Delay _ -> []
@@ -183,6 +183,7 @@ let extract_entity_reference_from_quest_condition
   | `LitAtLeast { anchors; _ } -> anchors
   | `PickQuest _
   | `Teleport _ -> []
+  | `Escort { character; route; _ } -> character :: route
   | `Channel { anchors; spawns; _ } ->
     anchors @ List.concat_map extract_entity_reference_from_spawn spawns
 ;;
@@ -191,15 +192,20 @@ let extract_entity_reference_from_quest_action
   (action : Data.Quest_t.quest_action_internal)
   =
   match action with
-  | `Spawn { spawn; _ } -> extract_entity_reference_from_spawn spawn
+  | `Spawn { spawn; _ }
+  | `StartReinforcements { spawn; _ } -> extract_entity_reference_from_spawn spawn
   | `ActivateAnchor { anchor; _ }
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]
   | `ActivatePortalToStage { anchor; destination; remains_of; _ } ->
     anchor :: destination :: Option.to_list remains_of
   | `StartEscalation { nest; spawn; _ } -> [ nest; spawn ]
-  | `StartDrains { anchor; spawn; call_anchor; _ } ->
-    anchor :: spawn :: Option.to_list call_anchor
+  | `StartDrains { anchor; spawn; call_anchor; flanker; flanker_arrives_under; _ } ->
+    let arrival =
+      Option.to_list flanker_arrives_under
+      |> List.map (fun (arrival : Data.Quest_t.drain_arrival) -> arrival.status)
+    in
+    anchor :: spawn :: (Option.to_list call_anchor @ Option.to_list flanker @ arrival)
   | `SpawnAtRemains { character; remains_of; _ } -> [ character; remains_of ]
   | `Call { anchors; _ } -> anchors
   | `Rehome { character; anchor; _ } -> [ character; anchor ]
@@ -315,12 +321,18 @@ let extract_entity_reference_from_entity_definition
       entity.rewards
   | `Anchor { entity = `Merchant merchant; _ } -> merchant.outfit
   | `Anchor { entity = `Chest chest; _ } -> [ chest.guard ]
-  | `QuestDifficulty _
+  | `QuestDifficulty { entity; _ } ->
+    (match entity.tier with
+     | Some { pack_traits = Some { traits; _ }; _ } -> traits
+     | _ -> [])
+  | `PackTrait { entity; _ } ->
+    let statuses (effects : Data.Effect_t.status_effect list) = List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects in
+    Option.fold ~none:[] ~some:(fun (r : Data.Pack_trait_t.renewed_effects) -> statuses r.effects) entity.renew
+    @ Option.fold ~none:[] ~some:(fun (b : Data.Pack_trait_t.low_health_effects) -> statuses b.effects) entity.below_health
   | `Balance _
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
-  | `AnimationSource _
   | `AudioClip _
   | `Quality _
   | `Stat _

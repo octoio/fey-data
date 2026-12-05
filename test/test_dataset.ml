@@ -582,13 +582,17 @@ let test_nest_and_escalation_name_their_references () =
              cap = 12;
              rewards = false
            }));
-  check int "drains name their anchor, their call-only anchor and what they pour" 3
+  check int
+    "drains name their anchor, their call-only anchor, what they pour, their flanker and its arrival status" 5
     (refs
        (`StartDrains
            { Data.Quest_t.action_type = `StartDrains;
              anchor = reference `Anchor;
              call_anchor = Some (reference `Anchor);
              spawn = reference `Character;
+             flanker = Some (reference `Character);
+             flanker_arrives_under =
+               Some { Data.Quest_t.status = reference `Status; durations = [] };
              batch = { min = 8; max = 12 };
              batches = { min = 2; max = 3 };
              gap = 20.;
@@ -714,7 +718,7 @@ let test_protect_wait_and_call_round_trip_and_name_their_references () =
   let character = {|{"owner":"ownr","type":"Character","key":"C","version":1,"id":"ownr:Character:C:1"}|} in
   let json =
     Printf.sprintf
-      {|{"type":"Protect","id":1,"name":"p","title":"Hold","character":%s,"child":{"type":"Sequence","id":2,"name":"s","children":[{"type":"Wait","id":3,"name":"w","duration":5.0},{"type":"Action","id":4,"name":"c","action":{"type":"Call","anchors":[%s],"message":"Boars on the road!"}}]}}|}
+      {|{"type":"Protect","id":1,"name":"p","title":"Hold","fallen":"Guard fell","character":%s,"child":{"type":"Sequence","id":2,"name":"s","children":[{"type":"Wait","id":3,"name":"w","duration":5.0},{"type":"Action","id":4,"name":"c","action":{"type":"Call","anchors":[%s],"message":"Boars on the road!"}}]}}|}
       character
       anchor
   in
@@ -799,17 +803,40 @@ let test_a_rehome_needs_an_animal_and_an_area () =
   check int "an anchor without a radius" 1 (List.length (rehome_errors ~skittish:true ~radius:None))
 ;;
 
-let auto_attack_errors ?(structure = None) ?(skittish = false) ~auto_attack () =
-  Validate.auto_attack_error_messages
-    [ `Character
-        { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
-          id = "ownr:Character:C:1";
-          entity =
-            { minimal_character with
-              Data.Character_t.faction = Some `Folk;
-              structure;
-              auto_attack = (if auto_attack then Some minimal_entity_reference else None);
-              skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } } ]
+(* A quest whose root is an Escort of [character] *)
+let escort_quest character : Data.Entity_t.entity_definition_internal =
+  let escort =
+    `Escort
+      { Data.Quest_t.condition_type = `Escort;
+        character;
+        route = [ minimal_spawn_anchor_reference ];
+        near = 8.
+      }
+  in
+  `Quest
+    { Data.Entity_t.owner = "ownr"; entity_type = `Quest; key = "EscortQuest"; version = 1;
+      id = "ownr:Quest:EscortQuest:1";
+      entity =
+        { minimal_quest with
+          root = `Objective { minimal_quest_objective_node with Data.Quest_t.name = "escort"; condition = escort } } }
+;;
+
+let auto_attack_errors ?(structure = None) ?(skittish = false) ?(escorted = false) ~auto_attack () =
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.faction = Some `Folk;
+            structure;
+            auto_attack = (if auto_attack then Some minimal_entity_reference else None);
+            skittish = (if skittish then Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } else None) } }
+  in
+  let quests =
+    if escorted then [ escort_quest (Dataset.entity_reference_of_entity_definition character) ] else []
+  in
+  Validate.auto_attack_error_messages (character :: quests)
 ;;
 
 let test_only_what_never_attacks_goes_without_an_auto_attack () =
@@ -823,7 +850,11 @@ let test_only_what_never_attacks_goes_without_an_auto_attack () =
     (List.length (auto_attack_errors ~structure:(Some false) ~auto_attack:false ()));
   check int "an animal without one" 0
     (List.length (auto_attack_errors ~skittish:true ~auto_attack:false ()));
-  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()))
+  check int "an animal with one" 1 (List.length (auto_attack_errors ~skittish:true ~auto_attack:true ()));
+  check int "a character an escort names, without one" 0
+    (List.length (auto_attack_errors ~escorted:true ~auto_attack:false ()));
+  check int "a character an escort names, with one" 1
+    (List.length (auto_attack_errors ~escorted:true ~auto_attack:true ()))
 ;;
 
 (* #478: a skill of quality [quality] and mana [mana], on a monster's skill list or its auto attack, and maybe a
@@ -915,6 +946,133 @@ let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
     (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
 ;;
 
+(* #484: armour rules with a job for every armour slot and the four purposes, each drawing Armor (sized) *)
+let armour_rule purpose events : Data.Balance_t.purpose_rule =
+  { purpose; primary = [ `Vit ]; lines = [ `Armor ]; trigger_events = events }
+;;
+
+let armour_rules : Data.Balance_t.armour_rules =
+  { minimal_armour_rules with
+    jobs =
+      List.map
+        (fun slot : Data.Balance_t.slot_job -> { slot; stat = `MagicResist; size = minimal_rarity_sizes })
+        [ `Head; `Shoulders; `Chest; `Back; `Bracers; `Hands; `Legs; `Feet ];
+    line_sizes = [ { stat = `Armor; size = minimal_rarity_sizes } ];
+    purposes =
+      [ armour_rule `Guardian [ `DamageTaken; `Dodge ];
+        armour_rule `Mender [ `Heal ];
+        armour_rule `Striker [ `Hit; `Crit; `Kill ];
+        armour_rule `Arcanist [ `Hit; `Kill ] ] }
+;;
+
+let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+        entity = { minimal_balance with armour = rules } }
+  in
+  let equipment : Data.Entity_t.entity_definition_internal =
+    `Equipment
+      { Data.Entity_t.owner = "ownr"; entity_type = `Equipment; key = "Cap"; version = 1; id = "ownr:Equipment:Cap:1";
+        entity = piece }
+  in
+  Validate.armour_error_messages [ balance; equipment ]
+;;
+
+let armour_trigger on : Data.Trigger_t.trigger =
+  { key = "Thorns"; on; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+    min_stacks = None; max_chain = None; terminal = None; effects = [] }
+;;
+
+let test_an_armour_piece_without_a_purpose_is_refused () =
+  check (list string) "no purpose" [ "Equipment Cap: it lists no purpose" ]
+    (armour_errors { minimal_equipment with purposes = [] });
+  check (list string) "a purpose twice" [ "Equipment Cap: it lists the purpose Mender twice" ]
+    (armour_errors { minimal_equipment with purposes = [ `Mender; `Guardian; `Mender ] });
+  check (list string) "one purpose passes" [] (armour_errors minimal_equipment);
+  check (list string) "four purposes pass" []
+    (armour_errors { minimal_equipment with purposes = [ `Guardian; `Mender; `Striker; `Arcanist ] })
+;;
+
+let test_an_armour_piece_without_its_slots_job_is_refused () =
+  check (list string) "a slot with no job" [ "Equipment Cap: its slot Ring has no job in the armour rules" ]
+    (armour_errors { minimal_equipment with category = `Ring })
+;;
+
+let test_an_armour_trigger_outside_its_purposes_events_is_refused () =
+  check (list string) "a heal trigger on a Striker piece"
+    [ "Equipment Cap: its trigger Thorns fires on Heal, which the purpose Striker does not allow" ]
+    (armour_errors { minimal_equipment with purposes = [ `Striker ]; triggers = Some [ armour_trigger `Heal ] });
+  check (list string) "a hit trigger on a piece of four purposes"
+    [ "Equipment Cap: its trigger Thorns fires on Hit, which the purpose Guardian does not allow";
+      "Equipment Cap: its trigger Thorns fires on Hit, which the purpose Mender does not allow" ]
+    (armour_errors
+       { minimal_equipment with
+         purposes = [ `Guardian; `Mender; `Striker; `Arcanist ];
+         triggers = Some [ armour_trigger `Hit ] });
+  check (list string) "a damage-taken trigger on a Guardian piece passes" []
+    (armour_errors { minimal_equipment with triggers = Some [ armour_trigger `DamageTaken ] })
+;;
+
+let test_armour_rules_missing_a_slots_job_are_refused () =
+  check (list string) "two slots with no job"
+    [ "Armour rules: the slot Hands has no job"; "Armour rules: the slot Feet has no job" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           jobs =
+             List.filter
+               (fun (job : Data.Balance_t.slot_job) -> job.slot <> `Feet && job.slot <> `Hands)
+               armour_rules.jobs }
+       minimal_equipment)
+;;
+
+let test_a_stat_sized_twice_in_the_armour_rules_is_refused () =
+  check (list string) "Armor sized twice" [ "Armour rules: the stat Armor has two sizes in line_sizes" ]
+    (armour_errors
+       ~rules:{ armour_rules with line_sizes = armour_rules.line_sizes @ armour_rules.line_sizes }
+       minimal_equipment)
+;;
+
+let test_bad_armour_rules_are_refused () =
+  let job = List.hd armour_rules.jobs in
+  check (list string) "a slot with two jobs" [ "Armour rules: the slot Head has two jobs" ]
+    (armour_errors ~rules:{ armour_rules with jobs = armour_rules.jobs @ [ { job with stat = `Armor } ] } minimal_equipment);
+  check (list string) "a purpose with no rule and one with two"
+    [ "Armour rules: the purpose Mender has no rule"; "Armour rules: the purpose Arcanist has two rules" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Mender then { rule with purpose = `Arcanist } else rule)
+               armour_rules.purposes }
+       minimal_equipment);
+  check (list string) "a purpose with no primary"
+    [ "Armour rules: the purpose Guardian has no primary stat" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Guardian then { rule with primary = [] } else rule)
+               armour_rules.purposes }
+       minimal_equipment);
+  check (list string) "a line with no size"
+    [ "Armour rules: the purpose Mender draws the line Mana, which has no size in line_sizes" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           purposes =
+             List.map
+               (fun (rule : Data.Balance_t.purpose_rule) ->
+                 if rule.purpose = `Mender then { rule with lines = [ `Armor; `Mana ] } else rule)
+               armour_rules.purposes }
+       minimal_equipment)
+;;
+
 (* #49: a skill whose tree is one Cleanse node of [mechanic] and [target] *)
 let cleanse_errors (mechanic : Data.Effect_t.effect_target_mechanic_internal) target =
   let open Data.Requirement_v in
@@ -947,31 +1105,45 @@ let test_a_cleanse_aimed_at_enemies_is_refused () =
   check int "a cleanse of the caster" 0 (List.length (cleanse_errors (`Self { mechanic_type = `Self }) `Any))
 ;;
 
-let aggro_spawn_errors ~faction =
+(* [action spawn] is the JSON of the action that makes the spawn record [spawn] *)
+let aggro_spawn_errors ?(action = Printf.sprintf {|{"type":"Spawn","spawn":%s}|}) ~faction () =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
       { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "Beast"; version = 1;
         id = "ownr:Character:Beast:1";
         entity = { minimal_character with Data.Character_t.faction = Some faction } }
   in
+  let spawn =
+    Printf.sprintf
+      {|{"spawn_count":1,"character":%s,"anchor":%s,"target_adventurer_on_spawn":true}|}
+      (ref_json "Character" "Beast") (ref_json "Anchor" "Pen")
+  in
   let root =
     Data.Quest_j.quest_node_internal_of_string
-      (Printf.sprintf
-         {|{"type":"Action","id":1,"name":"pour","action":{"type":"Spawn","spawn":{"spawn_count":1,"character":%s,"anchor":%s,"target_adventurer_on_spawn":true}}}|}
-         (ref_json "Character" "Beast") (ref_json "Anchor" "Pen"))
+      (Printf.sprintf {|{"type":"Action","id":1,"name":"pour","action":%s}|} (action spawn))
   in
   let quest : Data.Entity_t.entity_definition_internal =
     `Quest
       { Data.Entity_t.owner = "ownr"; entity_type = `Quest; key = "Q"; version = 1;
         id = "ownr:Quest:Q:1"; entity = { minimal_quest with Data.Quest_t.root } }
   in
-  Validate.aggro_spawn_error_messages [ character; quest ]
+  Validate.aggro_spawn_error_messages [ party_balance_entity_definition; character; quest ]
 ;;
 
 let test_only_a_hostile_spawn_may_be_set_on_the_party () =
-  check int "a monster" 0 (List.length (aggro_spawn_errors ~faction:`Wilds));
-  check int "a ward" 1 (List.length (aggro_spawn_errors ~faction:`Folk));
-  check int "a neutral" 1 (List.length (aggro_spawn_errors ~faction:`Neutral))
+  check int "a monster" 0 (List.length (aggro_spawn_errors ~faction:`Wilds ()));
+  check int "a ward" 1 (List.length (aggro_spawn_errors ~faction:`Folk ()));
+  check int "a neutral" 1 (List.length (aggro_spawn_errors ~faction:`Neutral ()))
+;;
+
+let test_a_bandits_spawn_may_be_set_on_the_party () =
+  check int "a bandit" 0 (List.length (aggro_spawn_errors ~faction:`Bandits ()))
+;;
+
+let test_a_reinforcement_spawn_is_checked_like_any_spawn () =
+  let action = Printf.sprintf {|{"type":"StartReinforcements","spawn":%s,"interval":20.0,"cap":2,"rewards":false}|} in
+  check int "a ward sent at the party by reinforcements" 1
+    (List.length (aggro_spawn_errors ~action ~faction:`Folk ()))
 ;;
 
 let ambient_spawn_errors ~team ~radius =
@@ -1376,7 +1548,8 @@ let plain_tier order : Data.Quest_t.quest_tier =
     affixes = None;
     rarity_tilt = None;
     guarantee_min_quality = None;
-    gold_multiplier = None
+    gold_multiplier = None;
+    pack_traits = None
   }
 ;;
 
@@ -1410,6 +1583,18 @@ let test_quest_tiers () =
     (List.length
        (tier_errors
           [ tier_definition "Normal" `Normal { (plain_tier 0) with rate = Some 2. };
+            hard (plain_tier 1)
+          ]));
+  let trait : Data.Common_t.entity_reference =
+    { minimal_entity_reference with Data.Common_t.entity_type = `PackTrait; key = "Swift"; id = "ownr:PackTrait:Swift:1" }
+  in
+  check
+    int
+    "a base tier with pack traits is not the base"
+    1
+    (List.length
+       (tier_errors
+          [ tier_definition "Normal" `Normal { (plain_tier 0) with pack_traits = Some { share = 0.25; traits = [ trait ] } };
             hard (plain_tier 1)
           ]));
   let gated : Data.Drop_t.drop_gate =
@@ -1596,17 +1781,57 @@ let completability_dataset root =
     ]
 ;;
 
+let kit_wear_errors ?(equipment = []) weapons =
+  let reference kind key = Data.Common_j.entity_reference_of_string (ref_json kind key) in
+  let weapon (key, category, hand) : Data.Entity_t.entity_definition_internal =
+    `Weapon
+      { Data.Entity_t.owner = "ownr"; entity_type = `Weapon; key; version = 1;
+        id = Printf.sprintf "ownr:Weapon:%s:1" key;
+        entity = { minimal_weapon with Data.Weapon_t.category; hand } }
+  in
+  let piece (key, category) : Data.Entity_t.entity_definition_internal =
+    `Equipment
+      { Data.Entity_t.owner = "ownr"; entity_type = `Equipment; key; version = 1;
+        id = Printf.sprintf "ownr:Equipment:%s:1" key;
+        entity = { minimal_equipment with Data.Equipment_t.category } }
+  in
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "Kitted"; version = 1;
+        id = "ownr:Character:Kitted:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.starting_equipment =
+              Some (List.map (fun (key, _) -> reference "Equipment" key) equipment);
+            starting_weapons = Some (List.map (fun (key, _, _) -> reference "Weapon" key) weapons) } }
+  in
+  List.length
+    (Validate.kit_wear_error_messages
+       ((character :: List.map weapon weapons) @ List.map piece equipment))
+;;
+
+let test_a_starting_kit_is_all_worn_at_once () =
+  let sword = "Sword", `OneHandSword, `MainHand in
+  check int "a sword and the shield it allows" 0 (kit_wear_errors [ sword; "Shield", `Shield, `OffHand ]);
+  check int "two swords for one main hand" 1 (kit_wear_errors [ sword; "Sword2", `OneHandSword, `MainHand ]);
+  check int "a sword and a focus it does not allow" 1 (kit_wear_errors [ sword; "Focus", `Focus, `OffHand ]);
+  check int "a two-hander and a shield" 1
+    (kit_wear_errors [ "Maul", `TwoHandMace, `TwoHand; "Shield", `Shield, `OffHand ]);
+  check int "a hood and a cap for one head" 1
+    (kit_wear_errors ~equipment:[ "Hood", `Head; "Cap", `Head ] [])
+;;
+
 let sequence_node id children =
   `Sequence { Data.Quest_t.node_type = `Sequence; id; name = "seq"; children }
 ;;
 
-let test_every_tiered_quest_flags_a_spawn () =
+let tiered_quest_flags_a_spawn ~faction =
   let hostile =
     match minimal_character_entity_definition with
     | `Character definition ->
       `Character
         { definition with
-          entity = { definition.entity with Data.Character_t.faction = Some `Wilds }
+          entity = { definition.entity with Data.Character_t.faction = Some faction }
         }
     | _ -> assert false
   in
@@ -1620,7 +1845,8 @@ let test_every_tiered_quest_flags_a_spawn () =
   in
   let dataset tier_adds =
     TestFixtures.create_dataset_with_definitions
-      [ ("data/json/character.json", hostile);
+      [ ("data/json/balance.json", party_balance_entity_definition);
+        ("data/json/character.json", hostile);
         ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
         ("data/json/quest.json", quest_definition_with_root (spawn_node tier_adds))
       ]
@@ -1641,6 +1867,10 @@ let test_every_tiered_quest_flags_a_spawn () =
        (errors (Some true)))
 ;;
 
+let test_every_tiered_quest_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Wilds
+
+let test_a_tiered_quest_of_bandits_only_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Bandits
+
 let test_tier_companion_validation_messages_name_the_quest () =
   let hostile = match minimal_character_entity_definition with
     | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Wilds } }
@@ -1654,7 +1884,8 @@ let test_tier_companion_validation_messages_name_the_quest () =
     let root = `Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } } in
     let quest = quest_definition_with_root root in
     let dataset = TestFixtures.create_dataset_with_definitions
-      [ ("data/json/character.json", hostile);
+      [ ("data/json/balance.json", party_balance_entity_definition);
+        ("data/json/character.json", hostile);
         ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
         ("data/json/quest.json", quest) ] in
     Validate.validate_entity_definitions dataset |> fun d ->
@@ -1677,7 +1908,7 @@ let test_tier_companion_validation_messages_name_the_quest () =
   let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
   let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
   let friendly_data = TestFixtures.create_dataset_with_definitions
-    [ ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
+    [ ("data/json/balance.json", party_balance_entity_definition); ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
   let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
     List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
   check bool "nonhostile character identifies quest" true
@@ -2313,6 +2544,8 @@ let drains_action_node id =
           anchor = minimal_spawn_anchor_reference;
           call_anchor = None;
           spawn = minimal_character_reference;
+          flanker = None;
+          flanker_arrives_under = None;
           batch = { min = 4; max = 6 };
           batches = { min = 2; max = 3 };
           gap = 20.;
@@ -2337,6 +2570,37 @@ let test_a_kill_objective_may_lean_on_the_least_the_drains_pour () =
     "one more kill than the drains are sure to pour is an error"
     1
     (List.length (completability_errors (completability_dataset (kills 9))))
+;;
+
+(* The flanker's arrival status is the flanker's: an arrival without a flanker is refused *)
+let test_a_drain_arrival_needs_a_flanker () =
+  let drains ~flanker ~arrival =
+    match drains_action_node 1 with
+    | { Data.Quest_t.action = `StartDrains d; _ } ->
+      { d with
+        Data.Quest_t.flanker = (if flanker then Some minimal_character_reference else None);
+        flanker_arrives_under =
+          (if arrival
+           then
+             Some
+               { Data.Quest_t.status =
+                   { minimal_entity_reference with
+                     Data.Common_t.entity_type = `Status;
+                     key = "MinimalStatus";
+                     id = "ownr:Status:MinimalStatus:1"
+                   };
+                 durations = [ { Data.Effect_t.duration = `Chrono; value = 1.5 } ]
+               }
+           else None)
+      }
+    | _ -> assert false
+  in
+  let valid d = Option.is_none (Data.Quest_v.validate_quest_action_start_drains [] d) in
+  check bool "a flanker with its arrival" true (valid (drains ~flanker:true ~arrival:true));
+  check bool "a flanker alone" true (valid (drains ~flanker:true ~arrival:false));
+  check bool "no flanker, no arrival" true (valid (drains ~flanker:false ~arrival:false));
+  check bool "an arrival without a flanker is refused" false
+    (valid (drains ~flanker:false ~arrival:true))
 ;;
 
 (* A spawn at an anchor template (bound with every and a min_count) runs once per anchor, at least min_count times *)
@@ -2427,6 +2691,7 @@ let test_extract_entity_reference_from_all_entity_types () =
       minimal_achievement_entity_definition;
       minimal_balance_entity_definition;
       minimal_personal_quest_entity_definition;
+      minimal_pack_trait_entity_definition;
     ]
   in
   List.iter
@@ -2695,6 +2960,16 @@ let dataset_tests =
       "A free skill behind a paid skill's trigger is refused"
       `Quick
       test_a_free_skill_behind_a_paid_skills_trigger_is_refused;
+    test_case "An armour piece without a purpose is refused" `Quick test_an_armour_piece_without_a_purpose_is_refused;
+    test_case "An armour piece without its slot's job is refused" `Quick test_an_armour_piece_without_its_slots_job_is_refused;
+    test_case
+      "An armour trigger outside its purposes' events is refused"
+      `Quick
+      test_an_armour_trigger_outside_its_purposes_events_is_refused;
+    test_case "Bad armour rules are refused" `Quick test_bad_armour_rules_are_refused;
+    test_case "Armour rules missing a slot's job are refused" `Quick test_armour_rules_missing_a_slots_job_are_refused;
+    test_case "A stat sized twice in the armour rules is refused" `Quick
+      test_a_stat_sized_twice_in_the_armour_rules_is_refused;
     test_case
       "A cleanse aimed at enemies is refused"
       `Quick
@@ -2703,6 +2978,14 @@ let dataset_tests =
       "Only a hostile spawn may be set on the party"
       `Quick
       test_only_a_hostile_spawn_may_be_set_on_the_party;
+    test_case
+      "A Bandits spawn may be set on the party"
+      `Quick
+      test_a_bandits_spawn_may_be_set_on_the_party;
+    test_case
+      "A reinforcement spawn is checked like any spawn"
+      `Quick
+      test_a_reinforcement_spawn_is_checked_like_any_spawn;
     test_case
       "Background life is spawned on an open area"
       `Quick
@@ -2733,6 +3016,8 @@ let dataset_tests =
       test_drop_item_entries_need_item_chances;
     test_case "Quest tiers" `Quick test_quest_tiers;
     test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
+    test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;
+    test_case "a_starting_kit_is_all_worn_at_once" `Quick test_a_starting_kit_is_all_worn_at_once;
     test_case "tier_companion_validation_messages_name_the_quest" `Quick test_tier_companion_validation_messages_name_the_quest;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
@@ -2770,6 +3055,7 @@ let dataset_tests =
       "A kill objective may lean on the least the drains pour"
       `Quick
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
+    test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
     test_case
       "Kill amount exceeding spawns is not completable"
       `Quick

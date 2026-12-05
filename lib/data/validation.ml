@@ -6,6 +6,12 @@ let int_between min max (x : int) = int_min min x && int_max max x
 let float_min min (x : float) = min <= x
 let float_max max (x : float) = x <= max
 let float_positive (x : float) = Float.is_finite x && x > 0.
+
+(* A share: above 0 and at most 1 *)
+let float_share (x : float) = float_positive x && x <= 1.
+
+(* An XP chart whose every number is above 0 *)
+let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
@@ -117,6 +123,11 @@ let rec quest_optional_placement_ok ~in_parallel (node : Quest_t.quest_node_inte
 
 let validate_quest (quest : Quest_t.quest) =
   validate_quest_node_ids quest && quest_optional_placement_ok ~in_parallel:false quest.root
+;;
+
+(* The flanker's arrival status is the flanker's: no arrival without a flanker *)
+let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
+  Option.is_some drains.flanker || Option.is_none drains.flanker_arrives_under
 ;;
 
 (* A controlled summon is steered for its lifetime, so it needs one *)
@@ -263,6 +274,28 @@ let validate_enrage_effects (effects : Effect_t.status_effect list) =
          | `Self _ -> true
          | _ -> false)
        effects
+;;
+
+(* A pack trait's below-health threshold is a fraction strictly between 0 and 1 *)
+let validate_low_health_below (x : float) = Float.is_finite x && x > 0. && x < 1.
+
+(* A pack trait does at least one thing (fey-rs #53) *)
+let validate_pack_trait (t : Pack_trait_t.pack_trait) =
+  Option.fold ~none:false ~some:(fun l -> l <> []) t.multipliers
+  || Option.is_some t.renew
+  || Option.is_some t.below_health
+  || t.hunts_healers = Some true
+;;
+
+(* A tier's pack traits: a share in (0, 1] and a non-empty list of PackTrait references, none twice *)
+let validate_pack_traits (p : Quest_t.pack_traits) =
+  Float.is_finite p.share
+  && p.share > 0.
+  && p.share <= 1.
+  && p.traits <> []
+  && List.for_all (fun (r : entity_reference) -> r.entity_type = `PackTrait) p.traits
+  && List.length (List.sort_uniq compare (List.map (fun (r : entity_reference) -> r.id) p.traits))
+     = List.length p.traits
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
@@ -461,7 +494,6 @@ let validate_entity_definition_internal
   | `Image { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
-  | `AnimationSource { owner; id; entity_type; key; version; _ }
   | `Projectile { owner; id; entity_type; key; version; _ }
   | `Quest { owner; id; entity_type; key; version; _ }
   | `Anchor { owner; id; entity_type; key; version; _ }
@@ -471,7 +503,8 @@ let validate_entity_definition_internal
   | `RoomPrefab { owner; id; entity_type; key; version; _ }
   | `Achievement { owner; id; entity_type; key; version; _ }
   | `Balance { owner; id; entity_type; key; version; _ }
-  | `PersonalQuest { owner; id; entity_type; key; version; _ } ->
+  | `PersonalQuest { owner; id; entity_type; key; version; _ }
+  | `PackTrait { owner; id; entity_type; key; version; _ } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
@@ -524,6 +557,12 @@ let float_min_if_some min (x : float option) =
   match x with
   | None -> true
   | Some x -> Float.is_finite x && float_min min x
+;;
+
+let float_between_if_some min max (x : float option) =
+  match x with
+  | None -> true
+  | Some x -> Float.is_finite x && float_between min max x
 ;;
 
 (* An effect key (vfx.atd): lowercase words, digits and "-" in groups joined by "/". *)
@@ -682,17 +721,18 @@ let validate_prop_scale (scale : float option) =
   Option.fold ~none:true ~some:(fun s -> Float.is_finite s && s >= 0.1 && s <= 10.) scale
 ;;
 
+(* A prop stands on finite coordinates *)
+let stage_prop_finite (p : Stage_t.stage_prop) =
+  Float.is_finite p.x && Float.is_finite p.z && Option.fold ~none:true ~some:Float.is_finite p.yaw
+;;
+
 (* Scenery stands on finite ground coordinates *)
 let validate_stage_props (props : Stage_t.stage_prop list option) =
-  Option.fold
-    ~none:true
-    ~some:
-      (List.for_all (fun (p : Stage_t.stage_prop) ->
-         Float.is_finite p.x
-         && Float.is_finite p.z
-         && Option.fold ~none:true ~some:Float.is_finite p.yaw))
-    props
+  Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
+
+(* A character's carried prop sits at finite coordinates in the character's frame *)
+let validate_carried_prop (prop : Stage_t.stage_prop option) = Option.fold ~none:true ~some:stage_prop_finite prop
 
 (* A class lists at least one category, none twice *)
 let validate_weapon_class_categories (categories : Weapon_t.weapon_category list) =
