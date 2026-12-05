@@ -5,8 +5,6 @@
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
 achievement.unlock_kind.ItemPool: built: unlocks.rs:87 adds the unlocked equipment to the runtime item pool
 character.character.director_cost: default: when the field is absent (director.rs:291)
-character.character.starting_equipment: default: empty when the field is absent (persist.rs:237)
-character.character.starting_weapons: default: empty when the field is absent (persist.rs:237)
 character.faction.Neutral: default: default faction (skills.rs:434)
 character.monster_rank.Normal: default: a rank-less monster is Normal (stage_models.rs:169)
 effect.character_team.Enemy: built: built from the faction at run time (render.rs:1275)

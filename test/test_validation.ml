@@ -3,7 +3,6 @@ open Data.Common_t
 open Data.Validation
 
 (* Test data creation helpers *)
-let make_vector2 x y = { x; y }
 let make_vector3 x y z = { x; y; z }
 let make_size width height = { width; height }
 let make_int_range (min : int) (max : int) : int_range = { min; max }
@@ -145,26 +144,6 @@ end
 
 (* Vector and geometry validation tests *)
 module GeometryValidationTests = struct
-  let test_vector2_between () =
-    let min_vec = make_vector2 0.0 0.0 in
-    let max_vec = make_vector2 10.0 10.0 in
-    let valid_vec = make_vector2 5.0 5.0 in
-    let invalid_vec_x = make_vector2 (-1.0) 5.0 in
-    let invalid_vec_y = make_vector2 5.0 15.0 in
-    check bool "vector2_between valid" true (vector2_between min_vec max_vec valid_vec);
-    check
-      bool
-      "vector2_between invalid x"
-      false
-      (vector2_between min_vec max_vec invalid_vec_x);
-    check
-      bool
-      "vector2_between invalid y"
-      false
-      (vector2_between min_vec max_vec invalid_vec_y);
-    check bool "vector2_between edge case" true (vector2_between min_vec max_vec max_vec)
-  ;;
-
   let test_vector3_between () =
     let min_vec = make_vector3 0.0 0.0 0.0 in
     let max_vec = make_vector3 10.0 10.0 10.0 in
@@ -464,8 +443,7 @@ let string_validation_tests =
 ;;
 
 let geometry_validation_tests =
-  [ ("vector2_between", `Quick, GeometryValidationTests.test_vector2_between);
-    ("vector3_between", `Quick, GeometryValidationTests.test_vector3_between);
+  [ ("vector3_between", `Quick, GeometryValidationTests.test_vector3_between);
     ("size_between", `Quick, GeometryValidationTests.test_size_between)
   ]
 ;;
@@ -500,7 +478,7 @@ let test_a_spawn_cannot_assault_and_target_the_adventurers () =
 
 let test_ambient_and_skittish_need_the_right_kind_of_character () =
   let base = Test_fixtures.minimal_character in
-  let skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4 } in
+  let skittish = Some { Data.Character_t.alarm_radius = 8.0; stroll_pace = 0.4; wild = None } in
   let ok c = validate_character_body c in
   check bool "a plain character" true (ok base);
   check bool "an ambient Folk" true (ok { base with ambient = Some true; faction = Some `Folk });
@@ -509,6 +487,9 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   check bool "an ambient structure is invalid" false
     (ok { base with ambient = Some true; faction = Some `Folk; structure = Some true });
   check bool "a skittish Folk" true (ok { base with skittish; faction = Some `Folk });
+  let wild = Some { Data.Character_t.alarm_radius = 10.0; stroll_pace = 0.25; wild = Some true } in
+  check bool "a wild skittish Folk (a deer)" true (ok { base with skittish = wild; faction = Some `Folk });
+  check bool "a wild one is still Folk only" false (ok { base with skittish = wild; faction = Some `Neutral });
   check bool "a skittish Neutral is invalid" false (ok { base with skittish; faction = Some `Neutral });
   check bool "a skittish character with no faction is invalid" false (ok { base with skittish });
   check bool "a skittish character with a skill is invalid" false
@@ -895,6 +876,23 @@ module PresentationValidationTests = struct
     { prop; x; z = 2.; yaw = None; scale }
   ;;
 
+  let test_animation_keys () =
+    let valid animations =
+      let node : Data.Skill_t.skill_action_animation_node =
+        { skill_action_node_type = `Animation;
+          name = "Swing";
+          show_progress = false;
+          duration = 1.;
+          animations
+        }
+      in
+      Data.Skill_v.validate_skill_action_animation_node [] node = None
+    in
+    check bool "ordered clip keys" true (valid [ "DaggerHumanoidAttack0"; "DaggerHumanoidAttack1" ]);
+    check bool "empty key" false (valid [ "DaggerHumanoidAttack0"; "" ]);
+    check bool "missing keys" false (valid [])
+  ;;
+
   let test_stage_props () =
     check bool "absent" true (validate_stage_props None);
     check bool "props" true (validate_stage_props (Some [ stage_prop "fence"; stage_prop ~scale:1.5 "lamp" ]));
@@ -930,6 +928,7 @@ let presentation_validation_tests =
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
     "validate_prop_name", `Quick, PresentationValidationTests.test_prop_name;
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
+    "validate_animation_keys", `Quick, PresentationValidationTests.test_animation_keys;
     "validate_stage_props", `Quick, PresentationValidationTests.test_stage_props;
     "validate_weapon_class_categories", `Quick, PresentationValidationTests.test_weapon_class_categories;
     "validate_weapon_off_hands", `Quick, PresentationValidationTests.test_weapon_off_hands
@@ -1428,6 +1427,17 @@ let nest_validation_tests =
   [ "generated nest", `Quick, NestValidationTests.test_generated_nest ]
 ;;
 
+let wildlife_validation_tests =
+  let valid open_clearance = Data.Generator_v.validate_wildlife_rules [] { open_clearance } = None in
+  [ ( "open clearance is positive",
+      `Quick,
+      fun () ->
+        check bool "16.5" true (valid 16.5);
+        check bool "zero" false (valid 0.);
+        check bool "negative" false (valid (-1.)) )
+  ]
+;;
+
 module BodyRadiusValidationTests = struct
   (* The minimal character is not a valid entity on its own (placeholder references): the radius counts only
      when it changes what the validator says about it. *)
@@ -1881,6 +1891,7 @@ let () =
       ("Enrage Validation", enrage_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
+      ("Wildlife Validation", wildlife_validation_tests);
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);

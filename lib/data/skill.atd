@@ -86,16 +86,17 @@ type skill_action_delay_node = {
   delay: float;
 }
 
+type skill_animation_key = string <ocaml valid="Validation.string_min_length 1">
+
 (* Gameplay timing vs presentation: [duration] and [show_progress] are GAMEPLAY timing (how long
-   the action blocks the caster and whether a cast bar is shown). [animations] are PRESENTATION
-   cues only (Fey-owned AnimationSource entities); the sim passes the refs through unchanged and
-   each engine adapter decides what, if anything, to play. *)
+   the action blocks the caster and whether a cast bar is shown). [animations] holds presentation clip keys mapped
+   by the model's sidecar. A key without a mapping plays the client's fallback. *)
 type skill_action_animation_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   show_progress: bool;
   duration: float <ocaml valid="Validation.float_min 0.">;
-  animations: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `AnimationSource">;
+  animations: skill_animation_key list <ocaml valid="Validation.list_min_length 1">;
 }
 
 type skill_action_sound_node = {

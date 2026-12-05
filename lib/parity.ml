@@ -11,13 +11,10 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `AudioClip _ -> `AudioClip
   | `Sound _ -> `Sound
   | `Image _ -> `Image
-  | `Cursor _ -> `Cursor
   | `Stat _ -> `Stat
   | `Quality _ -> `Quality
-  | `SoundBank _ -> `SoundBank
   | `DropTable _ -> `DropTable
   | `Character _ -> `Character
-  | `AnimationSource _ -> `AnimationSource
   | `Projectile _ -> `Projectile
   | `Quest _ -> `Quest
   | `QuestDifficulty _ -> `QuestDifficulty
@@ -90,10 +87,4 @@ let test_stat_sheet_parity
   | `LifeSteal -> Int.of_float life_steal
   | `HealthModifier -> Int.of_float health_modifier
   | `HealthGlobeChance -> Int.of_float (Option.value health_globe_chance ~default:0.)
-;;
-
-let test_animation_parity (animation_source : Data.Animation_t.animation_source)
-  : Data.Animation_t.animation_cue
-  =
-  animation_source.cue
 ;;

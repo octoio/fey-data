@@ -16,7 +16,6 @@ type weapon_category =
     | OneHandSword
     | TwoHandSword
     | Dagger
-    | Fist
     | Bow
     | Staff
     | Wand

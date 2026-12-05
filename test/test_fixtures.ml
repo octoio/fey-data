@@ -256,8 +256,7 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 (* Minimal valid weapon class *)
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
-    categories = [ `OneHandSword ];
-    models = None
+    categories = [ `OneHandSword ]
   }
 ;;
 
@@ -295,6 +294,29 @@ let minimal_balance_entity_definition : Data.Entity_t.entity_definition_internal
       version = 1;
       id = "ownr:Balance:Global:1";
       entity = minimal_balance
+    }
+;;
+
+(* A balance whose faction relations are the shipped ones toward the party: the monster factions are hostile
+   to the Adventurers, the Folk friendly *)
+let party_balance_entity_definition : Data.Entity_t.entity_definition_internal =
+  let pair b relation = { Data.Balance_t.a = `Adventurers; b; relation } in
+  `Balance
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Balance;
+      key = "Global";
+      version = 1;
+      id = "ownr:Balance:Global:1";
+      entity =
+        { minimal_balance with
+          faction_relations =
+            [ pair `Folk `Friendly;
+              pair `Wilds `Hostile;
+              pair `Slimes `Hostile;
+              pair `Crypt `Hostile;
+              pair `Bandits `Hostile
+            ]
+        }
     }
 ;;
 
@@ -552,27 +574,6 @@ let minimal_image_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid cursor *)
-let minimal_vector2 = { Data.Common_t.x = 0.0; y = 0.0 }
-
-let minimal_cursor =
-  { Data.Cursor_t.cursor_type = `General;
-    icon_reference = minimal_entity_reference;
-    hot_spot = minimal_vector2
-  }
-;;
-
-let minimal_cursor_entity_definition : Data.Entity_t.entity_definition_internal =
-  `Cursor
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `Cursor;
-      key = "MinimalCursor";
-      version = 1;
-      id = "ownr:Cursor:MinimalCursor:1";
-      entity = minimal_cursor
-    }
-;;
-
 (* Minimal valid stat *)
 let minimal_stat =
   { Data.Stat_t.metadata = minimal_metadata;
@@ -650,30 +651,6 @@ let minimal_sound_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid sound_bank *)
-let minimal_sound_bank =
-  { Data.Audio_t.hit_miss = minimal_entity_reference;
-    item_received = minimal_entity_reference;
-    gold_received = minimal_entity_reference;
-    level_up = minimal_entity_reference;
-    menu_open = minimal_entity_reference;
-    menu_close = minimal_entity_reference;
-    equipped = minimal_entity_reference;
-    message = minimal_entity_reference
-  }
-;;
-
-let minimal_sound_bank_entity_definition : Data.Entity_t.entity_definition_internal =
-  `SoundBank
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `SoundBank;
-      key = "MinimalSoundBank";
-      version = 1;
-      id = "ownr:SoundBank:MinimalSoundBank:1";
-      entity = minimal_sound_bank
-    }
-;;
-
 (* Minimal valid drop_table *)
 let minimal_gold_rule : Data.Drop_t.gold_rule =
   { Data.Drop_t.chance = 0.5; amount = minimal_int_range }
@@ -706,25 +683,6 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
       version = 1;
       id = "ownr:DropTable:MinimalDropTable:1";
       entity = minimal_drop_table
-    }
-;;
-
-(* Minimal valid animation_source *)
-let minimal_animation_source_internal =
-  { Data.Animation_t.cue = `AttackGeneric;
-    variant = 0;
-    looping = false
-  }
-;;
-
-let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition_internal =
-  `AnimationSource
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `AnimationSource;
-      key = "MinimalAnimationSource";
-      version = 1;
-      id = "ownr:AnimationSource:MinimalAnimationSource:1";
-      entity = minimal_animation_source_internal
     }
 ;;
 

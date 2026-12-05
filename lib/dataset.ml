@@ -36,15 +36,12 @@ let entity_reference_of_entity_definition
   | `Status { id; owner; entity_type; key; version; _ }
   | `Model { id; owner; entity_type; key; version; _ }
   | `Image { id; owner; entity_type; key; version; _ }
-  | `Cursor { id; owner; entity_type; key; version; _ }
   | `Stat { id; owner; entity_type; key; version; _ }
   | `Quality { id; owner; entity_type; key; version; _ }
   | `AudioClip { id; owner; entity_type; key; version; _ }
   | `Sound { id; owner; entity_type; key; version; _ }
-  | `SoundBank { id; owner; entity_type; key; version; _ }
   | `DropTable { id; owner; entity_type; key; version; _ }
   | `Character { id; owner; entity_type; key; version; _ }
-  | `AnimationSource { id; owner; entity_type; key; version; _ }
   | `Projectile { id; owner; entity_type; key; version; _ }
   | `Quest { id; owner; entity_type; key; version; _ }
   | `QuestDifficulty { id; owner; entity_type; key; version; _ }
@@ -80,7 +77,7 @@ let extract_entity_reference_from_skill_entity
         []
         children
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
-    | `Animation { animations; _ } -> animations
+    | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
     | `Hit { hit_effect; _ } -> [ hit_effect.hit_sound ]
     | `Delay _ -> []
@@ -98,29 +95,6 @@ let extract_entity_reference_from_skill_entity
       (fun (indicator : Data.Skill_t.skill_indicator) -> indicator.model_reference)
       indicators
   @ extract_entity_reference_from_skill_action_node execution_root.child
-;;
-
-let extract_entity_reference_from_sound_bank_entity
-  Data.Audio_t.
-    { hit_miss;
-      item_received;
-      gold_received;
-      level_up;
-      menu_open;
-      menu_close;
-      equipped;
-      message
-    }
-  =
-  [ hit_miss;
-    item_received;
-    gold_received;
-    level_up;
-    menu_open;
-    menu_close;
-    equipped;
-    message
-  ]
 ;;
 
 let extract_entity_reference_from_drop_table_entity
@@ -208,6 +182,7 @@ let extract_entity_reference_from_quest_condition
   | `LitAtLeast { anchors; _ } -> anchors
   | `PickQuest _
   | `Teleport _ -> []
+  | `Escort { character; route; _ } -> character :: route
   | `Channel { anchors; spawns; _ } ->
     anchors @ List.concat_map extract_entity_reference_from_spawn spawns
 ;;
@@ -216,15 +191,20 @@ let extract_entity_reference_from_quest_action
   (action : Data.Quest_t.quest_action_internal)
   =
   match action with
-  | `Spawn { spawn; _ } -> extract_entity_reference_from_spawn spawn
+  | `Spawn { spawn; _ }
+  | `StartReinforcements { spawn; _ } -> extract_entity_reference_from_spawn spawn
   | `ActivateAnchor { anchor; _ }
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]
   | `ActivatePortalToStage { anchor; destination; remains_of; _ } ->
     anchor :: destination :: Option.to_list remains_of
   | `StartEscalation { nest; spawn; _ } -> [ nest; spawn ]
-  | `StartDrains { anchor; spawn; call_anchor; _ } ->
-    anchor :: spawn :: Option.to_list call_anchor
+  | `StartDrains { anchor; spawn; call_anchor; flanker; flanker_arrives_under; _ } ->
+    let arrival =
+      Option.to_list flanker_arrives_under
+      |> List.map (fun (arrival : Data.Quest_t.drain_arrival) -> arrival.status)
+    in
+    anchor :: spawn :: (Option.to_list call_anchor @ Option.to_list flanker @ arrival)
   | `SpawnAtRemains { character; remains_of; _ } -> [ character; remains_of ]
   | `Call { anchors; _ } -> anchors
   | `Rehome { character; anchor; _ } -> [ character; anchor ]
@@ -302,9 +282,7 @@ let extract_entity_reference_from_entity_definition
     [ entity.icon_reference ]
     @ extract_entity_reference_from_triggers entity.triggers
   | `SkillBook { entity; _ } -> [ entity.icon_reference ]
-  | `Cursor { entity; _ } -> [ entity.icon_reference ]
   | `Sound { entity; _ } -> entity.audio_references
-  | `SoundBank { entity; _ } -> extract_entity_reference_from_sound_bank_entity entity
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->
     [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
@@ -347,7 +325,6 @@ let extract_entity_reference_from_entity_definition
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
-  | `AnimationSource _
   | `AudioClip _
   | `Quality _
   | `Stat _
@@ -359,6 +336,203 @@ let extract_entity_reference_from_entity_definition
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =
   List.map extract_entity_reference_from_entity_definition @@ take_definitions dataset
   |> List.flatten
+;;
+
+(* Entity types enumerated directly by live runtime readers; comments name the Rust reader. *)
+let reachability_root_types : Data.Common_t.entity_type list =
+  [ `Quest (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `Achievement (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `QuestDifficulty (* fey-rs/crates/fey_core/src/quest/catalog.rs:QuestCatalog::from_entities *)
+  ; `Quality (* fey-rs/crates/fey_core/src/data.rs:GameData::check_item_qualities *)
+  ; `Stat (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; StatRules::from_stats *)
+  ; `Balance (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; GameData::balance *)
+  ]
+;;
+
+(* Literal keys used by non-test runtime code, with their reader. *)
+let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
+  [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
+  ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
+  ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
+  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
+  ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
+  ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
+  ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_level_book"
+  ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_completion_book; fey-rs/crates/fey_core/src/sim/merchant.rs:Sim::merchant_pool"
+  ]
+;;
+
+let reachability_root_key_errors definitions =
+  List.filter_map
+    (fun (entity_type, key, reader) ->
+       let exists =
+         List.exists
+           (fun definition ->
+             let reference = entity_reference_of_entity_definition definition in
+             reference.entity_type = entity_type && reference.key = key)
+           definitions
+       in
+       if exists
+       then None
+       else
+         Some
+           (Printf.sprintf
+              "Code-key root %s %s is missing; check its Rust reader cited in the roots table: %s"
+              (Data.Common_j.string_of_entity_type entity_type)
+              key
+              reader))
+    reachability_root_keys
+;;
+
+(* The learned-skill pool uses quality; SoundBook::build adds sounds with pack samples. *)
+let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
+  match definition with
+  | `Skill { entity; _ } -> entity.quality <> `None
+  | `Sound { entity; _ } -> Option.is_some entity.pack_sample
+  | _ -> false
+;;
+
+let is_reachability_root definition =
+  let reference = entity_reference_of_entity_definition definition in
+  List.mem reference.entity_type reachability_root_types
+  || List.exists
+       (fun (entity_type, key, _) -> entity_type = reference.entity_type && key = reference.key)
+       reachability_root_keys
+  || reachability_property_root definition
+;;
+
+let unreached_from_graph root_ids edges : Data.Common_t.entity_reference list =
+  let refs = List.map fst edges in
+  let rec walk seen = function
+    | [] -> seen
+    | id :: pending when List.mem id seen -> walk seen pending
+    | id :: pending ->
+      let targets =
+        Option.value
+          (List.find_map
+             (fun ((reference : Data.Common_t.entity_reference), targets) ->
+                if reference.id = id then Some (List.map (fun r -> r.Data.Common_t.id) targets) else None)
+             edges)
+          ~default:[]
+      in
+      walk (id :: seen) (targets @ pending)
+  in
+  let reached = walk [] root_ids in
+  List.filter
+    (fun (reference : Data.Common_t.entity_reference) -> not (List.mem reference.id reached))
+    refs
+;;
+
+let reachability_edges definitions =
+  List.map
+    (fun definition ->
+       let source = entity_reference_of_entity_definition definition in
+       let references = extract_entity_reference_from_entity_definition definition in
+       source, references)
+    definitions
+;;
+
+let reachability_roots definitions =
+  List.filter is_reachability_root definitions
+  |> List.map entity_reference_of_entity_definition
+;;
+
+let unreached_entities_with_edges definitions edges : Data.Common_t.entity_reference list =
+  let roots =
+    reachability_roots definitions
+  in
+  unreached_from_graph (List.map (fun (r : Data.Common_t.entity_reference) -> r.id) roots) edges
+;;
+
+let unreached_entities dataset : Data.Common_t.entity_reference list =
+  let definitions = take_definitions dataset in
+  unreached_entities_with_edges definitions (reachability_edges definitions)
+;;
+
+let unreached_entity_errors dataset =
+  unreached_entities dataset
+  |> List.map (fun (reference : Data.Common_t.entity_reference) ->
+       Printf.sprintf
+         "%s %s is reached from no root: reference it from content, or remove it"
+         (Data.Common_j.string_of_entity_type reference.entity_type)
+         reference.key)
+;;
+
+let rec reference_ids_from_json = function
+  | `Assoc fields ->
+    let value name = List.assoc_opt name fields in
+    let is_reference =
+      match value "owner", value "type", value "key", value "version", value "id" with
+      | Some (`String _), Some (`String _), Some (`String _), Some (`Int _), Some (`String id) ->
+        Some id
+      | _ -> None
+    in
+    Option.to_list is_reference
+    @ List.concat_map (fun (_, child) -> reference_ids_from_json child) fields
+  | `List values | `Tuple values -> List.concat_map reference_ids_from_json values
+  | `Variant (_, value) -> Option.fold ~none:[] ~some:reference_ids_from_json value
+  | `Null | `Bool _ | `Int _ | `Intlit _ | `Float _ | `String _ -> []
+;;
+
+let independent_reference_ids definition =
+  let document =
+    Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition)
+  in
+  (* Ignore the top-level entity identity and scan its fields for embedded reference records. *)
+  let children = match document with `Assoc fields -> List.map snd fields | _ -> [] in
+  List.concat_map reference_ids_from_json children
+;;
+
+(* Guard the graph with a second scan of serialized entity JSON, independent of the reference
+   extractor used to build the graph. *)
+let unreached_set_closure_errors_with_edges dataset edges =
+  let definitions = take_definitions dataset in
+  let unreached_ids =
+    List.map
+      (fun (r : Data.Common_t.entity_reference) -> r.id)
+      (unreached_entities_with_edges definitions edges)
+  in
+  let reached (source : Data.Common_t.entity_reference) = not (List.mem source.id unreached_ids) in
+  definitions
+  |> List.concat_map (fun definition ->
+       let source = entity_reference_of_entity_definition definition in
+       if not (reached source)
+       then []
+       else
+         independent_reference_ids definition
+         |> List.filter_map (fun target_id ->
+              if not (List.mem target_id unreached_ids)
+              then None
+              else
+                match
+                  List.find_opt
+                    (fun target ->
+                       (entity_reference_of_entity_definition target).id = target_id)
+                    definitions
+                with
+                | None -> None
+                | Some target ->
+                  let target = entity_reference_of_entity_definition target in
+                  Some
+                    (Printf.sprintf
+                       "Missing reachability edge: %s %s -> %s %s"
+                       (Data.Common_j.string_of_entity_type source.entity_type)
+                       source.key
+                       (Data.Common_j.string_of_entity_type target.entity_type)
+                       target.key)))
+;;
+
+let unreached_set_is_closed_with_edges dataset edges =
+  unreached_set_closure_errors_with_edges dataset edges = []
+;;
+
+let unreached_set_closure_errors dataset =
+  let definitions = take_definitions dataset in
+  unreached_set_closure_errors_with_edges dataset (reachability_edges definitions)
+;;
+
+let unreached_set_is_closed dataset = unreached_set_closure_errors dataset = []
+;;
 ;;
 
 let contains_error dataset =
