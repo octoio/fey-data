@@ -664,10 +664,10 @@ let test_a_sound_generated_stage_has_no_errors () =
   check (list string) "no errors" [] (errors sound_world)
 ;;
 
-let test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors () =
+let wide_character_world ?structure character_type =
   let wide_ref = reference `Character "WideSpawn" in
   let character_data : Data.Character_t.character =
-    { minimal_character with body_radius = Some 0.6 }
+    { minimal_character with character_type; structure; body_radius = Some 0.6 }
   in
   let wide_character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -680,21 +680,37 @@ let test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors () =
       }
   in
   let narrow_spec = { crypt with corridor_body_class = Some 0.5 } in
-  let world =
-    prefabs
-    @ [ wide_character;
-        anchor_definition "Spawn" (Some (binding `PlayerSpawn 0));
-        anchor_definition "Pack0" (Some (binding `PackSpawn 0));
-        stage_definition [ "Spawn"; "Pack0" ] (Some narrow_spec);
-        quest_definition (quest_of [ spawn_node_with_character 1 (anchor_ref "Pack0") wide_ref ])
-      ]
+  let stage = [ anchor_definition "Spawn" (Some (binding `PlayerSpawn 0)) ] in
+  let anchors, spawns =
+    match character_type with
+    | `Adventurer -> [ "Spawn" ], []
+    | _ ->
+      ( [ "Spawn"; "Pack0" ],
+        [ anchor_definition "Pack0" (Some (binding `PackSpawn 0));
+          quest_definition (quest_of [ spawn_node_with_character 1 (anchor_ref "Pack0") wide_ref ])
+        ] )
   in
-  let messages = errors world in
+  prefabs @ (wide_character :: stage) @ spawns @ [ stage_definition anchors (Some narrow_spec) ]
+;;
+
+let test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors () =
+  let messages = errors (wide_character_world `Slime) in
   check
     bool
     "names the character and radius"
     true
     (mentions ~substring:"WideSpawn:1 (radius 0.6)" messages)
+;;
+
+let test_stage_class_validation_skips_structures () =
+  List.iter
+    (fun character_type ->
+      check (list string) "anchored structure passes" []
+        (errors (wide_character_world ~structure:true character_type));
+      check bool "moving character of the same radius is refused" true
+        (mentions ~substring:"WideSpawn:1 (radius 0.6)"
+           (errors (wide_character_world ~structure:false character_type))))
+    [ `Adventurer; `Slime ]
 ;;
 
 let test_a_static_stage_is_not_checked () =
@@ -1042,6 +1058,7 @@ let () =
       ( "Dataset rules",
         [ test_case "A sound generated stage has no errors" `Quick test_a_sound_generated_stage_has_no_errors;
           test_case "The corridor class names an oversized quest spawn" `Quick test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors;
+          test_case "The corridor class skips structures" `Quick test_stage_class_validation_skips_structures;
           test_case "A static stage is not checked" `Quick test_a_static_stage_is_not_checked;
           test_case "Every anchor needs a binding" `Quick test_every_anchor_of_a_generated_stage_needs_a_binding;
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;

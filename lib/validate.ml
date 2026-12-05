@@ -1623,10 +1623,12 @@ let generator_error_messages definitions =
                 |> List.filter_map (fun (id, (c : Data.Character_t.character)) ->
                      if c.character_type = `Adventurer then Some id else None)
               in
+              (* Structures do not move, so corridors never have to let them through. *)
               List.sort_uniq String.compare (quest_characters @ adventurers)
               |> List.filter_map (fun id ->
                    match List.assoc_opt id character_defs with
-                   | Some character when character_radius character > admitted ->
+                   | Some character
+                     when character.structure <> Some true && character_radius character > admitted ->
                      Some
                        (Printf.sprintf
                           "Stage %s corridor body class %g does not admit character %s (radius %g)"
