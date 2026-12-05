@@ -5,6 +5,7 @@ type purpose <ocaml from="Equipment"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
 type int_range <ocaml from="Common"> = abstract
+type xp_chart <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
 
 (* A faction is friendly to itself (and is not listed); an unlisted pair is neutral; pairs are unordered. *)
@@ -73,6 +74,52 @@ type armour_rules = {
   purposes: purpose_rule list;
 }
 
+(* How a skill's level scales it when its own experience table does not say (#38) *)
+type skill_defaults = {
+  (* the power a skill gains per level above 1 (damage, heals, status magnitudes) when its table names none *)
+  power_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the cut of a skill's cooldown per level above 1 when its table names none *)
+  cooldown_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the largest cut per level a skill's table may set for its cooldown (a share, at most 1) *)
+  cooldown_per_level_max: float <ocaml valid="Validation.float_share">;
+  (* how many levels past level 1 still scale a skill; a higher level scales it no further *)
+  scaling_levels: int <ocaml valid="Validation.int_min 1">;
+}
+
+(* Kill XP, what a level gives and the default curves (#38) *)
+type progression = {
+  (* the character XP a kill pays per level of the victim *)
+  kill_xp: float <ocaml valid="Validation.float_positive">;
+  (* the share of kill XP lost per level the killer is above the victim *)
+  kill_xp_level_step: float <ocaml valid="Validation.float_share">;
+  (* the least share of kill XP a kill pays, however high the killer's level *)
+  kill_xp_floor: float <ocaml valid="Validation.float_share">;
+  (* the stat points every level a player character gains gives (#186) *)
+  points_per_level: int <ocaml valid="Validation.int_min 1">;
+  (* the Health a player character gains with each level by itself, points apart (#518) *)
+  health_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the XP chart of every character and skill that names none of its own *)
+  default_xp_chart: xp_chart <ocaml valid="Validation.positive_xp_chart">;
+  (* how a skill's level scales it when its table does not say *)
+  skill_defaults: skill_defaults;
+}
+
+(* How much threat each kind of hit draws, and how long a fight lasts without activity (#38) *)
+type threat = {
+  (* the threat per point of damage dealt *)
+  damage: float <ocaml valid="Validation.float_positive">;
+  (* the threat per point healed *)
+  heal: float <ocaml valid="Validation.float_positive">;
+  (* the multiplier of a Threat-type hit (a taunt) *)
+  threat: float <ocaml valid="Validation.float_positive">;
+  (* the threat per point of mana restored *)
+  mana: float <ocaml valid="Validation.float_positive">;
+  (* the seconds without activity after which a threat table is dropped (the fight ends) *)
+  timeout_secs: float <ocaml valid="Validation.float_positive">;
+  (* the seconds a hit to or from a boss keeps it in that fight (the leash rule) *)
+  boss_fight_secs: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -94,4 +141,8 @@ type balance = {
   block_taken: float <ocaml valid="Validation.float_between 0. 1.">;
   (* what armour pieces give (#484) *)
   armour: armour_rules;
+  (* kill XP, what a level gives and the default curves (#38) *)
+  progression: progression;
+  (* the threat weights and fight timers (#38) *)
+  threat: threat;
 }

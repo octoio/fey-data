@@ -293,6 +293,23 @@ let minimal_armour_rules : Data.Balance_t.armour_rules =
   }
 ;;
 
+(* The shipped progression and threat numbers (#38) *)
+let minimal_progression : Data.Balance_t.progression =
+  { kill_xp = 25.0;
+    kill_xp_level_step = 0.1;
+    kill_xp_floor = 0.1;
+    points_per_level = 3;
+    health_per_level = 3.0;
+    default_xp_chart = { base = 100; increment = 50.0; growth = 1.25 };
+    skill_defaults =
+      { power_per_level = 0.05; cooldown_per_level = 0.01; cooldown_per_level_max = 0.1; scaling_levels = 10 }
+  }
+;;
+
+let minimal_threat : Data.Balance_t.threat =
+  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -306,7 +323,9 @@ let minimal_balance =
     monster_health_growth = 1.0;
     monster_damage_growth = 1.0;
     block_taken = 0.5;
-    armour = minimal_armour_rules
+    armour = minimal_armour_rules;
+    progression = minimal_progression;
+    threat = minimal_threat
   }
 ;;
 
