@@ -90,6 +90,8 @@ type balance = {
   monster_mana: float <ocaml valid="Validation.float_min 0.01">;
   monster_health_growth: float <ocaml valid="Validation.float_min 0.0">;
   monster_damage_growth: float <ocaml valid="Validation.float_min 0.0">;
+  (* the share of a blocked hit's damage that lands; the batch's balance check sets it *)
+  block_taken: float <ocaml valid="Validation.float_between 0. 1.">;
   (* what armour pieces give (#484) *)
   armour: armour_rules;
 }

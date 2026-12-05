@@ -1467,7 +1467,8 @@ let sheet_stats (sheet : Data.Stat_t.stat_sheet) : (Data.Stat_t.stat_type * floa
     `ExperienceModifier, sheet.experience_modifier;
     `GoldModifier, sheet.gold_modifier;
     `LifeSteal, sheet.life_steal;
-    `HealthModifier, sheet.health_modifier
+    `HealthModifier, sheet.health_modifier;
+    `BlockChance, Option.value sheet.block_chance ~default:0.
   ]
 ;;
 
