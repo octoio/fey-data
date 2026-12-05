@@ -70,6 +70,33 @@ let test_balance_loot_refuses_a_loot_range_not_above_zero () =
   check bool "a negative loot range" false (balance_ok (loot_with (fun l -> { l with loot_range = -3.0 })))
 ;;
 
+let survival_with f = { shipped_balance with survival = f shipped_balance.survival }
+
+let test_balance_survival_refuses_no_flask_charges () =
+  check bool "0 flask charges" false
+    (balance_ok (survival_with (fun s -> { s with flask = { s.flask with charges = 0 } })))
+;;
+
+let test_balance_survival_refuses_a_fraction_outside_zero_one () =
+  let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
+  let revive f = survival_with (fun s -> { s with revive = f s.revive }) in
+  check bool "a flask heal of 0" false (balance_ok (flask (fun f -> { f with heal_fraction = 0.0 })));
+  check bool "a flask heal above 1" false (balance_ok (flask (fun f -> { f with heal_fraction = 1.2 })));
+  check bool "a revive mana share of 0" false (balance_ok (revive (fun r -> { r with mana_fraction = 0.0 })));
+  check bool "a revive cost above 1" false (balance_ok (revive (fun r -> { r with cost_fraction = 1.5 })));
+  check bool "a revive cost of 1" true (balance_ok (revive (fun r -> { r with cost_fraction = 1.0 })))
+;;
+
+let test_balance_survival_refuses_a_duration_not_above_zero () =
+  let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
+  check bool "a heal over 0 s" false (balance_ok (flask (fun f -> { f with heal_secs = 0.0 })));
+  check bool "a negative cooldown" false (balance_ok (flask (fun f -> { f with cooldown_secs = -1.0 })));
+  check bool "a revive of 0 s" false
+    (balance_ok (survival_with (fun s -> { s with revive = { s.revive with channel_secs = 0.0 } })));
+  check bool "a globe lifetime of 0 s" false
+    (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -2164,7 +2191,10 @@ let () =
           ("a cooldown cut cap above 1", `Quick, test_balance_tuning_refuses_a_cooldown_cut_cap_above_one);
           ("a book chance outside [0, 1]", `Quick, test_balance_loot_refuses_a_book_chance_outside_zero_one);
           ("no pick options", `Quick, test_balance_loot_refuses_no_pick_options);
-          ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero)
+          ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero);
+          ("no flask charges", `Quick, test_balance_survival_refuses_no_flask_charges);
+          ("a survival fraction outside (0, 1]", `Quick, test_balance_survival_refuses_a_fraction_outside_zero_one);
+          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero)
         ] );
     ]
   in

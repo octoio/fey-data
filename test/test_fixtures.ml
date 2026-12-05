@@ -314,6 +314,13 @@ let minimal_loot : Data.Balance_t.loot =
   { skill_book_chance = 0.05; pick_options = 3; loot_range = 3.0 }
 ;;
 
+let minimal_survival : Data.Balance_t.survival =
+  { flask = { charges = 3; heal_fraction = 0.4; heal_secs = 2.0; cooldown_secs = 10.0 };
+    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5 };
+    globe = { lifetime_secs = 20.0 }
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -330,7 +337,8 @@ let minimal_balance =
     armour = minimal_armour_rules;
     progression = minimal_progression;
     threat = minimal_threat;
-    loot = minimal_loot
+    loot = minimal_loot;
+    survival = minimal_survival
   }
 ;;
 
