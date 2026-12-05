@@ -1679,6 +1679,35 @@ let body_radius_validation_tests =
   [ "body_radius", `Quick, BodyRadiusValidationTests.test_body_radius ]
 ;;
 
+(* #24: a block chance is a share, refused outside 0 to 1; so is the share of a blocked hit that lands *)
+module BlockValidationTests = struct
+  let sheet_valid block_chance =
+    Data.Stat_v.validate_stat_sheet [] { Test_fixtures.minimal_stat_sheet with block_chance } = None
+  ;;
+
+  let balance_valid block_taken =
+    Data.Balance_v.validate_balance [] { Test_fixtures.minimal_balance with block_taken } = None
+  ;;
+
+  let test_block_chance () =
+    check bool "absent" true (sheet_valid None);
+    check bool "a shield's 0.12" true (sheet_valid (Some 0.12));
+    check bool "above 1 is refused" false (sheet_valid (Some 1.2));
+    check bool "negative is refused" false (sheet_valid (Some (-0.1)))
+  ;;
+
+  let test_block_taken () =
+    check bool "half" true (balance_valid 0.5);
+    check bool "above 1 is refused" false (balance_valid 1.5);
+    check bool "negative is refused" false (balance_valid (-0.5))
+  ;;
+end
+
+let block_validation_tests =
+  [ "block chance is a share", `Quick, BlockValidationTests.test_block_chance;
+    "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
+;;
+
 module MerchantOutfitTests = struct
   let merchant outfit = Test_fixtures.minimal_anchor_merchant outfit
   let valid outfit = Data.Anchor_v.validate_anchor_merchant [] (merchant outfit) = None
@@ -2118,6 +2147,7 @@ let () =
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
       ("Merchant Outfit Validation", merchant_outfit_tests);
+      ("Block Validation", block_validation_tests);
       ("Chest Validation", chest_tests);
       ("Trigger Validation", trigger_validation_tests);
       ("Entity Validation", entity_validation_tests);

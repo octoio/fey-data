@@ -20,6 +20,7 @@ type trigger_on =
   | CastStart      (* the owner started a cast; other = its target (the owner when untargeted) *)
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
+  | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
   ]
 
 (* How "other" must relate to the owner for the trigger to be considered *)

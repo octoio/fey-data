@@ -326,6 +326,7 @@ let minimal_balance =
     monster_mana = 1.0;
     monster_health_growth = 1.0;
     monster_damage_growth = 1.0;
+    block_taken = 0.5;
     armour = minimal_armour_rules;
     progression = minimal_progression;
     threat = minimal_threat;
@@ -548,7 +549,8 @@ let minimal_stat_sheet =
     gold_modifier = 0.0;
     life_steal = 0.0;
     health_modifier = 1.0;
-    health_globe_chance = None
+    health_globe_chance = None;
+    block_chance = None
   }
 ;;
 

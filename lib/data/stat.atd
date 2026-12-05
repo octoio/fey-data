@@ -28,6 +28,7 @@ type stat_type =
     | LifeSteal
     | HealthGlobeChance
     | HealthModifier
+    | BlockChance
     ]
 
 (* The bounds of a final stat, applied after the conversions; an absent bound is open *)
@@ -106,5 +107,7 @@ type stat_sheet = {
     health_modifier: float <ocaml valid="Validation.float_min 0.">;
     (* the chance a kill by the character drops a health globe; absent = 0 (only an equipment affix gives it) *)
     ?health_globe_chance: float option <ocaml valid="Validation.float_min_if_some 0.">;
+    (* the chance to block a hit from the front (a shield bearer); absent = 0 *)
+    ?block_chance: float option <ocaml valid="Validation.float_between_if_some 0. 1.">;
 }
  
