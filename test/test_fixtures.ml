@@ -310,6 +310,10 @@ let minimal_threat : Data.Balance_t.threat =
   { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
 ;;
 
+let minimal_loot : Data.Balance_t.loot =
+  { skill_book_chance = 0.05; pick_options = 3; loot_range = 3.0 }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -325,7 +329,8 @@ let minimal_balance =
     block_taken = 0.5;
     armour = minimal_armour_rules;
     progression = minimal_progression;
-    threat = minimal_threat
+    threat = minimal_threat;
+    loot = minimal_loot
   }
 ;;
 

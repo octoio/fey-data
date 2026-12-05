@@ -120,6 +120,17 @@ type threat = {
   boss_fight_secs: float <ocaml valid="Validation.float_positive">;
 }
 
+(* What a kill drops, how many cards a pick offers and how close one stands to loot a corpse (#38) *)
+type loot = {
+  (* the chance a kill drops a skill book *)
+  skill_book_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the cards of every "pick one" offer: the skills a used book offers, the weapons of a cache, the cards
+     of a personal quest's offer *)
+  pick_options: int <ocaml valid="Validation.int_min 1">;
+  (* how close, on the ground plane, a character must stand to open a corpse *)
+  loot_range: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -145,4 +156,6 @@ type balance = {
   progression: progression;
   (* the threat weights and fight timers (#38) *)
   threat: threat;
+  (* the skill book chance, the cards of a pick and the loot range (#38) *)
+  loot: loot;
 }
