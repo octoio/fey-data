@@ -53,6 +53,23 @@ let test_balance_tuning_refuses_a_cooldown_cut_cap_above_one () =
           { p with skill_defaults = { p.skill_defaults with cooldown_per_level_max = 1.2 } })))
 ;;
 
+let loot_with f = { shipped_balance with loot = f shipped_balance.loot }
+
+let test_balance_loot_refuses_a_book_chance_outside_zero_one () =
+  check bool "a book chance above 1" false (balance_ok (loot_with (fun l -> { l with skill_book_chance = 1.5 })));
+  check bool "a negative book chance" false (balance_ok (loot_with (fun l -> { l with skill_book_chance = -0.1 })));
+  check bool "a book chance of 0" true (balance_ok (loot_with (fun l -> { l with skill_book_chance = 0.0 })))
+;;
+
+let test_balance_loot_refuses_no_pick_options () =
+  check bool "0 pick options" false (balance_ok (loot_with (fun l -> { l with pick_options = 0 })))
+;;
+
+let test_balance_loot_refuses_a_loot_range_not_above_zero () =
+  check bool "a loot range of 0" false (balance_ok (loot_with (fun l -> { l with loot_range = 0.0 })));
+  check bool "a negative loot range" false (balance_ok (loot_with (fun l -> { l with loot_range = -3.0 })))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -2114,7 +2131,10 @@ let () =
           ("a number not above 0", `Quick, test_balance_tuning_refuses_a_number_not_above_zero);
           ("no points per level", `Quick, test_balance_tuning_refuses_no_points_per_level);
           ("a share above 1", `Quick, test_balance_tuning_refuses_a_share_above_one);
-          ("a cooldown cut cap above 1", `Quick, test_balance_tuning_refuses_a_cooldown_cut_cap_above_one)
+          ("a cooldown cut cap above 1", `Quick, test_balance_tuning_refuses_a_cooldown_cut_cap_above_one);
+          ("a book chance outside [0, 1]", `Quick, test_balance_loot_refuses_a_book_chance_outside_zero_one);
+          ("no pick options", `Quick, test_balance_loot_refuses_no_pick_options);
+          ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero)
         ] );
     ]
   in
