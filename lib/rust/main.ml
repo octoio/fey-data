@@ -146,10 +146,31 @@ let generate_module ctx (module_name, body) : rs_file =
 (* [atd_files] are (path, parsed module body); the module name is the file's base name *)
 (* The values the pipeline's checks share with the game ([Gamedata.Shared]) *)
 let constants_source =
+  (* A float as a Rust literal: always with a decimal point *)
+  let float f =
+    let s = Printf.sprintf "%g" f in
+    if String.contains s '.' then s else s ^ ".0"
+  in
+  let radius name value =
+    Printf.sprintf
+      "/// The body radius of the character type %s before its variant's x scale (fey-data `lib/shared.ml`).\npub const RADIUS_%s: f64 = %s;\n"
+      (String.capitalize_ascii (String.lowercase_ascii name))
+      name
+      (float value)
+  in
+  let open Gamedata.Shared in
   generated_comment_header
   ^ Printf.sprintf
       "\n/// How far scenery (and any light the client places) keeps from an anchor (fey-data `lib/shared.ml`).\npub const DECOR_CLEARANCE: f32 = %.1f;\n"
-      Gamedata.Shared.decor_clearance
+      decor_clearance
+  ^ radius "ADVENTURER" radius_adventurer
+  ^ radius "SLIME" radius_slime
+  ^ radius "BOAR" radius_boar
+  ^ radius "BEAST" radius_beast
+  ^ Printf.sprintf
+      "/// The body radii the navigation grids are baked for, smallest first (fey-data `lib/shared.ml`).\npub const NAV_CLASSES: [f64; %d] = [%s];\n"
+      (List.length nav_classes)
+      (String.concat ", " (List.map float nav_classes))
 ;;
 
 let generate_rust (atd_modules : (string * Atd.Ast.module_body) list) : rs_file list =
