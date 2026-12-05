@@ -946,14 +946,17 @@ let test_a_free_skill_behind_a_paid_skills_trigger_is_refused () =
     (List.length (trigger_cast_errors ~basic:true ~owner_mana:0))
 ;;
 
-(* #484: armour rules with one job (Head) and the four purposes, each drawing Armor (sized) *)
+(* #484: armour rules with a job for every armour slot and the four purposes, each drawing Armor (sized) *)
 let armour_rule purpose events : Data.Balance_t.purpose_rule =
   { purpose; primary = [ `Vit ]; lines = [ `Armor ]; trigger_events = events }
 ;;
 
 let armour_rules : Data.Balance_t.armour_rules =
   { minimal_armour_rules with
-    jobs = [ { slot = `Head; stat = `MagicResist; size = minimal_rarity_sizes } ];
+    jobs =
+      List.map
+        (fun slot : Data.Balance_t.slot_job -> { slot; stat = `MagicResist; size = minimal_rarity_sizes })
+        [ `Head; `Shoulders; `Chest; `Back; `Bracers; `Hands; `Legs; `Feet ];
     line_sizes = [ { stat = `Armor; size = minimal_rarity_sizes } ];
     purposes =
       [ armour_rule `Guardian [ `DamageTaken; `Dodge ];
@@ -992,8 +995,8 @@ let test_an_armour_piece_without_a_purpose_is_refused () =
 ;;
 
 let test_an_armour_piece_without_its_slots_job_is_refused () =
-  check (list string) "a slot with no job" [ "Equipment Cap: its slot Feet has no job in the armour rules" ]
-    (armour_errors { minimal_equipment with category = `Feet })
+  check (list string) "a slot with no job" [ "Equipment Cap: its slot Ring has no job in the armour rules" ]
+    (armour_errors { minimal_equipment with category = `Ring })
 ;;
 
 let test_an_armour_trigger_outside_its_purposes_events_is_refused () =
@@ -1011,10 +1014,30 @@ let test_an_armour_trigger_outside_its_purposes_events_is_refused () =
     (armour_errors { minimal_equipment with triggers = Some [ armour_trigger `DamageTaken ] })
 ;;
 
+let test_armour_rules_missing_a_slots_job_are_refused () =
+  check (list string) "two slots with no job"
+    [ "Armour rules: the slot Hands has no job"; "Armour rules: the slot Feet has no job" ]
+    (armour_errors
+       ~rules:
+         { armour_rules with
+           jobs =
+             List.filter
+               (fun (job : Data.Balance_t.slot_job) -> job.slot <> `Feet && job.slot <> `Hands)
+               armour_rules.jobs }
+       minimal_equipment)
+;;
+
+let test_a_stat_sized_twice_in_the_armour_rules_is_refused () =
+  check (list string) "Armor sized twice" [ "Armour rules: the stat Armor has two sizes in line_sizes" ]
+    (armour_errors
+       ~rules:{ armour_rules with line_sizes = armour_rules.line_sizes @ armour_rules.line_sizes }
+       minimal_equipment)
+;;
+
 let test_bad_armour_rules_are_refused () =
   let job = List.hd armour_rules.jobs in
   check (list string) "a slot with two jobs" [ "Armour rules: the slot Head has two jobs" ]
-    (armour_errors ~rules:{ armour_rules with jobs = [ job; { job with stat = `Armor } ] } minimal_equipment);
+    (armour_errors ~rules:{ armour_rules with jobs = armour_rules.jobs @ [ { job with stat = `Armor } ] } minimal_equipment);
   check (list string) "a purpose with no rule and one with two"
     [ "Armour rules: the purpose Mender has no rule"; "Armour rules: the purpose Arcanist has two rules" ]
     (armour_errors
@@ -2930,6 +2953,9 @@ let dataset_tests =
       `Quick
       test_an_armour_trigger_outside_its_purposes_events_is_refused;
     test_case "Bad armour rules are refused" `Quick test_bad_armour_rules_are_refused;
+    test_case "Armour rules missing a slot's job are refused" `Quick test_armour_rules_missing_a_slots_job_are_refused;
+    test_case "A stat sized twice in the armour rules is refused" `Quick
+      test_a_stat_sized_twice_in_the_armour_rules_is_refused;
     test_case
       "A cleanse aimed at enemies is refused"
       `Quick

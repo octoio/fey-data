@@ -58,7 +58,8 @@ type purpose_rule = {
    every piece keeps and the purpose's primary are the piece's fixed lines; its extra lines are drawn from its
    purpose's lines, at the sizes of line_sizes. Every value is fixed for a rarity (no range). *)
 type armour_rules = {
-  (* one job per armour slot *)
+  (* one job per armour slot (Head, Shoulders, Chest, Back, Bracers, Hands, Legs, Feet); the expected hero of the
+     balance model wears one piece per job, in list order *)
   jobs: slot_job list;
   (* the little Armor every piece keeps *)
   armor: rarity_sizes;
@@ -66,7 +67,7 @@ type armour_rules = {
   primary: rarity_sizes;
   (* how many extra lines a piece draws *)
   extra_lines: rarity_counts;
-  (* the size of each stat an extra line can be *)
+  (* the size of each stat an extra line can be, one per stat *)
   line_sizes: line_size list;
   (* one rule per purpose *)
   purposes: purpose_rule list;

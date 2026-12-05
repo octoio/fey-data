@@ -1143,18 +1143,33 @@ let stat_name = variant_name Data.Balance_j.string_of_stat_type
 let event_name = variant_name Data.Balance_j.string_of_trigger_on
 let all_purposes : Data.Balance_t.purpose list = [ `Guardian; `Mender; `Striker; `Arcanist ]
 
+(* The armour slots, each of which has one job in the armour rules (#484) *)
+let armour_slots : Data.Balance_t.equipment_category list =
+  [ `Head; `Shoulders; `Chest; `Back; `Bracers; `Hands; `Legs; `Feet ]
+;;
+
 let rec duplicates = function
   | [] -> []
   | x :: rest -> if List.mem x rest then x :: duplicates (List.filter (( <> ) x) rest) else duplicates rest
 ;;
 
-(* The armour rules of the Global balance entity hold one job per slot, one rule per purpose with a primary stat, and a
-   size for every line a purpose draws (#484). *)
+(* The armour rules of the Global balance entity hold one job per armour slot, one rule per purpose with a primary
+   stat, and one size for every line a purpose draws (#484). *)
 let armour_rules_error_messages (rules : Data.Balance_t.armour_rules) =
+  let job_slots = List.map (fun (job : Data.Balance_t.slot_job) -> job.slot) rules.jobs in
   let slot_errors =
+    List.map (fun slot -> Printf.sprintf "Armour rules: the slot %s has two jobs" (slot_name slot)) (duplicates job_slots)
+    @ List.filter_map
+        (fun slot ->
+          if List.mem slot job_slots then None
+          else Some (Printf.sprintf "Armour rules: the slot %s has no job" (slot_name slot)))
+        armour_slots
+  in
+  let sized = List.map (fun (line : Data.Balance_t.line_size) -> line.stat) rules.line_sizes in
+  let size_errors =
     List.map
-      (fun slot -> Printf.sprintf "Armour rules: the slot %s has two jobs" (slot_name slot))
-      (duplicates (List.map (fun (job : Data.Balance_t.slot_job) -> job.slot) rules.jobs))
+      (fun stat -> Printf.sprintf "Armour rules: the stat %s has two sizes in line_sizes" (stat_name stat))
+      (duplicates sized)
   in
   let purpose_errors =
     List.filter_map
@@ -1167,7 +1182,6 @@ let armour_rules_error_messages (rules : Data.Balance_t.armour_rules) =
         | _ -> Some (Printf.sprintf "Armour rules: the purpose %s has two rules" (purpose_name purpose)))
       all_purposes
   in
-  let sized = List.map (fun (line : Data.Balance_t.line_size) -> line.stat) rules.line_sizes in
   let rule_errors =
     List.concat_map
       (fun (rule : Data.Balance_t.purpose_rule) ->
@@ -1187,7 +1201,7 @@ let armour_rules_error_messages (rules : Data.Balance_t.armour_rules) =
             rule.lines)
       rules.purposes
   in
-  slot_errors @ purpose_errors @ rule_errors
+  slot_errors @ size_errors @ purpose_errors @ rule_errors
 ;;
 
 (* An armour piece lists the purposes it can drop as (none twice), its slot has a job in the armour rules, and each of
