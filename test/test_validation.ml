@@ -18,6 +18,41 @@ let test_faction_relation_validation () =
     (validate_faction_relations [hostile; { hostile with a = `Wilds; b = `Slimes }])
 ;;
 
+(* #38: the progression and threat blocks of the Global balance, one refusal of each kind *)
+let balance_ok b = Data.Balance_v.validate_balance [] b = None
+let shipped_balance = Test_fixtures.minimal_balance
+let progression_with f = { shipped_balance with progression = f shipped_balance.progression }
+
+let test_balance_tuning_accepts_the_shipped_numbers () =
+  check bool "the shipped numbers" true (balance_ok shipped_balance)
+;;
+
+let test_balance_tuning_refuses_a_number_not_above_zero () =
+  check bool "kill XP of 0" false (balance_ok (progression_with (fun p -> { p with kill_xp = 0.0 })));
+  check bool "a negative heal threat" false
+    (balance_ok { shipped_balance with threat = { shipped_balance.threat with heal = -1.0 } });
+  check bool "a default chart that does not grow" false
+    (balance_ok
+       (progression_with (fun p -> { p with default_xp_chart = { p.default_xp_chart with growth = 0.0 } })))
+;;
+
+let test_balance_tuning_refuses_no_points_per_level () =
+  check bool "0 points per level" false (balance_ok (progression_with (fun p -> { p with points_per_level = 0 })))
+;;
+
+let test_balance_tuning_refuses_a_share_above_one () =
+  check bool "a kill XP step above 1" false
+    (balance_ok (progression_with (fun p -> { p with kill_xp_level_step = 1.5 })));
+  check bool "a kill XP floor above 1" false (balance_ok (progression_with (fun p -> { p with kill_xp_floor = 1.1 })))
+;;
+
+let test_balance_tuning_refuses_a_cooldown_cut_cap_above_one () =
+  check bool "a cooldown cut cap above 1" false
+    (balance_ok
+       (progression_with (fun p ->
+          { p with skill_defaults = { p.skill_defaults with cooldown_per_level_max = 1.2 } })))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -2074,6 +2109,13 @@ let () =
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
       ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
+      ( "Balance tuning",
+        [ ("the shipped numbers", `Quick, test_balance_tuning_accepts_the_shipped_numbers);
+          ("a number not above 0", `Quick, test_balance_tuning_refuses_a_number_not_above_zero);
+          ("no points per level", `Quick, test_balance_tuning_refuses_no_points_per_level);
+          ("a share above 1", `Quick, test_balance_tuning_refuses_a_share_above_one);
+          ("a cooldown cut cap above 1", `Quick, test_balance_tuning_refuses_a_cooldown_cut_cap_above_one)
+        ] );
     ]
   in
   run "Validation Module Tests" all_tests
