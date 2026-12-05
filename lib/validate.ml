@@ -1132,6 +1132,143 @@ let free_skill_error_messages definitions =
   character_errors @ learnable_errors @ trigger_errors
 ;;
 
+(* The name of a JSON enum value, without its quotes *)
+let variant_name to_string value =
+  let text = to_string value in
+  String.sub text 1 (String.length text - 2)
+;;
+
+let purpose_name = variant_name Data.Balance_j.string_of_purpose
+let slot_name = variant_name Data.Balance_j.string_of_equipment_category
+let stat_name = variant_name Data.Balance_j.string_of_stat_type
+let event_name = variant_name Data.Balance_j.string_of_trigger_on
+let all_purposes : Data.Balance_t.purpose list = [ `Guardian; `Mender; `Striker; `Arcanist ]
+
+(* The armour slots, each of which has one job in the armour rules (#484) *)
+let armour_slots : Data.Balance_t.equipment_category list =
+  [ `Head; `Shoulders; `Chest; `Back; `Bracers; `Hands; `Legs; `Feet ]
+;;
+
+let rec duplicates = function
+  | [] -> []
+  | x :: rest -> if List.mem x rest then x :: duplicates (List.filter (( <> ) x) rest) else duplicates rest
+;;
+
+(* The armour rules of the Global balance entity hold one job per armour slot, one rule per purpose with a primary
+   stat, and one size for every line a purpose draws (#484). *)
+let armour_rules_error_messages (rules : Data.Balance_t.armour_rules) =
+  let job_slots = List.map (fun (job : Data.Balance_t.slot_job) -> job.slot) rules.jobs in
+  let slot_errors =
+    List.map (fun slot -> Printf.sprintf "Armour rules: the slot %s has two jobs" (slot_name slot)) (duplicates job_slots)
+    @ List.filter_map
+        (fun slot ->
+          if List.mem slot job_slots then None
+          else Some (Printf.sprintf "Armour rules: the slot %s has no job" (slot_name slot)))
+        armour_slots
+  in
+  let sized = List.map (fun (line : Data.Balance_t.line_size) -> line.stat) rules.line_sizes in
+  let size_errors =
+    List.map
+      (fun stat -> Printf.sprintf "Armour rules: the stat %s has two sizes in line_sizes" (stat_name stat))
+      (duplicates sized)
+  in
+  let purpose_errors =
+    List.filter_map
+      (fun purpose ->
+        match
+          List.length (List.filter (fun (rule : Data.Balance_t.purpose_rule) -> rule.purpose = purpose) rules.purposes)
+        with
+        | 0 -> Some (Printf.sprintf "Armour rules: the purpose %s has no rule" (purpose_name purpose))
+        | 1 -> None
+        | _ -> Some (Printf.sprintf "Armour rules: the purpose %s has two rules" (purpose_name purpose)))
+      all_purposes
+  in
+  let rule_errors =
+    List.concat_map
+      (fun (rule : Data.Balance_t.purpose_rule) ->
+        (if rule.primary = []
+         then [ Printf.sprintf "Armour rules: the purpose %s has no primary stat" (purpose_name rule.purpose) ]
+         else [])
+        @ List.filter_map
+            (fun stat ->
+              if List.mem stat sized
+              then None
+              else
+                Some
+                  (Printf.sprintf
+                     "Armour rules: the purpose %s draws the line %s, which has no size in line_sizes"
+                     (purpose_name rule.purpose)
+                     (stat_name stat)))
+            rule.lines)
+      rules.purposes
+  in
+  slot_errors @ size_errors @ purpose_errors @ rule_errors
+;;
+
+(* An armour piece lists the purposes it can drop as (none twice), its slot has a job in the armour rules, and each of
+   its triggers fires on an event every purpose it lists allows (#484). *)
+let armour_piece_error_messages (rules : Data.Balance_t.armour_rules) key (piece : Data.Equipment_t.equipment) =
+  let purpose_errors =
+    if piece.purposes = []
+    then [ Printf.sprintf "Equipment %s: it lists no purpose" key ]
+    else
+      List.map
+        (fun purpose -> Printf.sprintf "Equipment %s: it lists the purpose %s twice" key (purpose_name purpose))
+        (duplicates piece.purposes)
+  in
+  let job_errors =
+    if List.exists (fun (job : Data.Balance_t.slot_job) -> job.slot = piece.category) rules.jobs
+    then []
+    else [ Printf.sprintf "Equipment %s: its slot %s has no job in the armour rules" key (slot_name piece.category) ]
+  in
+  let events purpose =
+    match List.find_opt (fun (rule : Data.Balance_t.purpose_rule) -> rule.purpose = purpose) rules.purposes with
+    | Some rule -> rule.trigger_events
+    | None -> []
+  in
+  let trigger_errors =
+    List.concat_map
+      (fun (trigger : Data.Trigger_t.trigger) ->
+        List.filter_map
+          (fun purpose ->
+            if List.mem trigger.on (events purpose)
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Equipment %s: its trigger %s fires on %s, which the purpose %s does not allow"
+                   key
+                   trigger.key
+                   (event_name trigger.on)
+                   (purpose_name purpose)))
+          piece.purposes)
+      (Option.value piece.triggers ~default:[])
+  in
+  purpose_errors @ job_errors @ trigger_errors
+;;
+
+(* The armour check over a dataset: the rules of the Global balance entity, then every piece against them. No Balance
+   entity: nothing to check against. *)
+let armour_error_messages definitions =
+  match
+    List.find_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Balance { entity; _ } -> Some entity.Data.Balance_t.armour
+        | _ -> None)
+      definitions
+  with
+  | None -> []
+  | Some rules ->
+    armour_rules_error_messages rules
+    @ List.concat_map
+        (fun (definition : Data.Entity_t.entity_definition_internal) ->
+          match definition with
+          | `Equipment { key; entity; _ } -> armour_piece_error_messages rules key entity
+          | _ -> [])
+        definitions
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -1870,6 +2007,7 @@ let validate_entity_definitions dataset =
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
+  let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let errors =
     List.map
@@ -1906,6 +2044,7 @@ let validate_entity_definitions dataset =
        @ auto_attack_errors
        @ kit_wear_errors
        @ free_skill_errors
+       @ armour_errors
        @ cleanse_errors)
   in
   { dataset with errors = errors @ dataset.errors }
