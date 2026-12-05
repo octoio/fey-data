@@ -1548,7 +1548,8 @@ let plain_tier order : Data.Quest_t.quest_tier =
     affixes = None;
     rarity_tilt = None;
     guarantee_min_quality = None;
-    gold_multiplier = None
+    gold_multiplier = None;
+    pack_traits = None
   }
 ;;
 
@@ -1582,6 +1583,18 @@ let test_quest_tiers () =
     (List.length
        (tier_errors
           [ tier_definition "Normal" `Normal { (plain_tier 0) with rate = Some 2. };
+            hard (plain_tier 1)
+          ]));
+  let trait : Data.Common_t.entity_reference =
+    { minimal_entity_reference with Data.Common_t.entity_type = `PackTrait; key = "Swift"; id = "ownr:PackTrait:Swift:1" }
+  in
+  check
+    int
+    "a base tier with pack traits is not the base"
+    1
+    (List.length
+       (tier_errors
+          [ tier_definition "Normal" `Normal { (plain_tier 0) with pack_traits = Some { share = 0.25; traits = [ trait ] } };
             hard (plain_tier 1)
           ]));
   let gated : Data.Drop_t.drop_gate =
@@ -2678,6 +2691,7 @@ let test_extract_entity_reference_from_all_entity_types () =
       minimal_achievement_entity_definition;
       minimal_balance_entity_definition;
       minimal_personal_quest_entity_definition;
+      minimal_pack_trait_entity_definition;
     ]
   in
   List.iter

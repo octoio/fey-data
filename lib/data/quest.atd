@@ -29,6 +29,14 @@ type tier_affix = {
   ?min_rank: monster_rank option;
 }
 
+(* On this tier, a monster pack carries one of [traits] (PackTrait references, none twice) with the chance [share]
+   (0 < share <= 1). A pack is the bodies one quest step spawns at one anchor, or one director wave; nests,
+   structures and bosses never carry a trait (fey-rs docs/systems/tiers.md). *)
+type pack_traits = {
+  share: float;
+  traits: entity_reference list;
+} <ocaml valid="Validation.validate_pack_traits">
+
 (* What a difficulty entity changes when the party picks it as the tier of a run (the lobby offers every
    difficulty that has a tier, in [order]). The tier with the lowest order is the base: it must change nothing
    (rate 1, no affix, extra adds, tilt or multiplier). Semantics: fey-rs docs/systems/tiers.md. *)
@@ -48,6 +56,8 @@ type quest_tier = {
   ?guarantee_min_quality: quality_type option <ocaml valid="Validation.validate_guarantee_quality_if_some">;
   (* multiplies the gold of every drop (default 1) *)
   ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  (* the traits monster packs may carry on this tier (default none) *)
+  ?pack_traits: pack_traits option;
 }
 
 type quest_difficulty = {

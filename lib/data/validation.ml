@@ -270,6 +270,28 @@ let validate_enrage_effects (effects : Effect_t.status_effect list) =
        effects
 ;;
 
+(* A pack trait's below-health threshold is a fraction strictly between 0 and 1 *)
+let validate_low_health_below (x : float) = Float.is_finite x && x > 0. && x < 1.
+
+(* A pack trait does at least one thing (fey-rs #53) *)
+let validate_pack_trait (t : Pack_trait_t.pack_trait) =
+  Option.fold ~none:false ~some:(fun l -> l <> []) t.multipliers
+  || Option.is_some t.renew
+  || Option.is_some t.below_health
+  || t.hunts_healers = Some true
+;;
+
+(* A tier's pack traits: a share in (0, 1] and a non-empty list of PackTrait references, none twice *)
+let validate_pack_traits (p : Quest_t.pack_traits) =
+  Float.is_finite p.share
+  && p.share > 0.
+  && p.share <= 1.
+  && p.traits <> []
+  && List.for_all (fun (r : entity_reference) -> r.entity_type = `PackTrait) p.traits
+  && List.length (List.sort_uniq compare (List.map (fun (r : entity_reference) -> r.id) p.traits))
+     = List.length p.traits
+;;
+
 (* A stack's per-position magnitudes name at least one stack *)
 let validate_stack_magnitudes (x : float list option) =
   Option.fold ~none:true ~some:(fun l -> list_min_length 1 l && List.for_all Float.is_finite l) x
@@ -475,7 +497,8 @@ let validate_entity_definition_internal
   | `RoomPrefab { owner; id; entity_type; key; version; _ }
   | `Achievement { owner; id; entity_type; key; version; _ }
   | `Balance { owner; id; entity_type; key; version; _ }
-  | `PersonalQuest { owner; id; entity_type; key; version; _ } ->
+  | `PersonalQuest { owner; id; entity_type; key; version; _ }
+  | `PackTrait { owner; id; entity_type; key; version; _ } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id

@@ -910,6 +910,7 @@ let tier_error_messages definitions =
     && Option.value t.rarity_tilt ~default:0. = 0.
     && Option.is_none t.guarantee_min_quality
     && Option.value t.gold_multiplier ~default:1. = 1.
+    && Option.is_none t.pack_traits
   in
   let base_errors =
     match List.sort (fun a b -> compare (order_of a) (order_of b)) tiers with
