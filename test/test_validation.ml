@@ -810,7 +810,8 @@ module InterruptNodeValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks = None
     }
   ;;
 
@@ -823,7 +824,8 @@ module InterruptNodeValidationTests = struct
       name = "interrupt";
       target_mechanic = selected;
       target = `Enemy;
-      on_interrupt
+      on_interrupt;
+      blocked_by = None
     }
   ;;
 
@@ -841,12 +843,25 @@ module InterruptNodeValidationTests = struct
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
   ;;
+
+  (* [blocked_by] names a status (fey-rs#51) *)
+  let test_blocked_by_names_a_status () =
+    let valid blocked_by =
+      Data.Skill_v.validate_skill_action_interrupt_node [] { (node None) with blocked_by } = None
+    in
+    check bool "absent" true (valid None);
+    check bool "a status" true (valid (Some (make_entity_reference ~entity_type:`Status ())));
+    check bool "a skill" false (valid (Some (make_entity_reference ~entity_type:`Skill ())))
+  ;;
 end
 
 let interrupt_node_validation_tests =
   [ ( "validate_interrupt_node",
       `Quick,
-      InterruptNodeValidationTests.test_validate_interrupt_node )
+      InterruptNodeValidationTests.test_validate_interrupt_node );
+    ( "interrupt blocked_by names a status",
+      `Quick,
+      InterruptNodeValidationTests.test_blocked_by_names_a_status )
   ]
 ;;
 
@@ -1108,7 +1123,8 @@ module ProjectileKindValidationTests = struct
               durations = [];
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
-              dispel = Some true
+              dispel = Some true;
+              max_stacks = None
             }
         }
     in
@@ -1170,13 +1186,14 @@ let channel_validation_tests =
 ;;
 
 module StatusDispelValidationTests = struct
-  let effect ?dispel ~durations ~scalers () : Data.Effect_t.status_effect =
+  let effect ?dispel ?max_stacks ~durations ~scalers () : Data.Effect_t.status_effect =
     { target_mechanic = `Self { mechanic_type = `Self };
       target = `Any;
       durations;
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks
     }
   ;;
 
@@ -1204,7 +1221,22 @@ module StatusDispelValidationTests = struct
       bool
       "dispel with a scaler is invalid"
       false
-      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()))
+      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a stack cap of one"
+      true
+      (validate_status_effect (effect ~max_stacks:1 ~durations:[ timed ] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a stack cap of zero is invalid"
+      false
+      (validate_status_effect (effect ~max_stacks:0 ~durations:[ timed ] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a dispel with a stack cap is invalid"
+      false
+      (validate_status_effect (effect ~dispel:true ~max_stacks:3 ~durations:[] ~scalers:[] ()))
   ;;
 end
 
@@ -1408,7 +1440,8 @@ module EnrageValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks = None
     }
   ;;
 

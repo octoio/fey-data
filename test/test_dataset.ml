@@ -385,8 +385,10 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               durations = [];
               scalers = [];
               status = status_ref;
-              dispel = None
-            }
+              dispel = None;
+              max_stacks = None
+            };
+        blocked_by = None
       }
   in
   let root =
