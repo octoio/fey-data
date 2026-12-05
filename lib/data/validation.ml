@@ -709,17 +709,18 @@ let validate_prop_scale (scale : float option) =
   Option.fold ~none:true ~some:(fun s -> Float.is_finite s && s >= 0.1 && s <= 10.) scale
 ;;
 
+(* A prop stands on finite coordinates *)
+let stage_prop_finite (p : Stage_t.stage_prop) =
+  Float.is_finite p.x && Float.is_finite p.z && Option.fold ~none:true ~some:Float.is_finite p.yaw
+;;
+
 (* Scenery stands on finite ground coordinates *)
 let validate_stage_props (props : Stage_t.stage_prop list option) =
-  Option.fold
-    ~none:true
-    ~some:
-      (List.for_all (fun (p : Stage_t.stage_prop) ->
-         Float.is_finite p.x
-         && Float.is_finite p.z
-         && Option.fold ~none:true ~some:Float.is_finite p.yaw))
-    props
+  Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
+
+(* A character's carried prop sits at finite coordinates in the character's frame *)
+let validate_carried_prop (prop : Stage_t.stage_prop option) = Option.fold ~none:true ~some:stage_prop_finite prop
 
 (* A class lists at least one category, none twice *)
 let validate_weapon_class_categories (categories : Weapon_t.weapon_category list) =

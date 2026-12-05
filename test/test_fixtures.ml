@@ -538,7 +538,8 @@ let minimal_character =
     skittish = None;
     director_cost = None;
     model_family = None;
-    visual_layers = None
+    visual_layers = None;
+    carried_prop = None
   }
 ;;
 
