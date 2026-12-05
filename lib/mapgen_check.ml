@@ -56,6 +56,10 @@ let spec_problems
   if c.branch_len.min > c.branch_len.max
   then pushf "branch length [%d, %d]: min > max" c.branch_len.min c.branch_len.max;
   if Option.value spec.party_size ~default:4 = 0 then push "party size 0";
+  (match spec.corridor_body_class with
+   | None -> ()
+   | Some class_ when List.mem class_ Shared.nav_classes -> ()
+   | Some class_ -> pushf "corridor body class %g is not a navigation class" class_);
   let longest = c.main_path.max in
   let farthest_reqs = List.filter farthest spec.requirements in
   if List.length farthest_reqs > 1

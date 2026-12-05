@@ -175,6 +175,14 @@ let test_shared_constants_are_emitted () =
     "the clearance"
     (find_file files "constants")
     (Printf.sprintf "pub const DECOR_CLEARANCE: f32 = %.1f;" Gamedata.Shared.decor_clearance);
+  check_has
+    "the adventurer's radius"
+    (find_file files "constants")
+    "pub const RADIUS_ADVENTURER: f64 = 0.4;";
+  check_has
+    "the navigation classes"
+    (find_file files "constants")
+    "pub const NAV_CLASSES: [f64; 6] = [0.5, 0.75, 1.0, 1.5, 2.25, 3.5];";
   check_has "listed" (find_file files "mod") "pub mod constants;"
 ;;
 

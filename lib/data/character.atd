@@ -5,6 +5,7 @@ type entity_reference <ocaml from="Common"> = abstract
 type stat_sheet <ocaml from="Stat"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
 type visual_layer <ocaml from="Visual"> = abstract
+type stage_prop <ocaml from="Stage"> = abstract
 
 type character_type = 
   [ Adventurer
@@ -153,4 +154,9 @@ type character =
        attack cue comes from the skill. *)
     ?model_family: string option <ocaml valid="Validation.validate_model_family_if_some">;
     ?visual_layers: visual_layer list option;
+    (* A prop the character carries or pushes (the merchant's hand cart), drawn under its body, so it moves and turns
+       with it. Its [x] and [z] are in the character's own frame: [z] is forward (a character faces +z), [x] is to its
+       side, and [yaw] turns the prop against the character. Presentation only: the simulation never reads it and
+       nothing collides with it. Absent = nothing carried. *)
+    ?carried_prop: stage_prop option <ocaml valid="Validation.validate_carried_prop">;
   } <ocaml valid="Validation.validate_character_body">
