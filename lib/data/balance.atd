@@ -131,6 +131,41 @@ type loot = {
   loot_range: float <ocaml valid="Validation.float_positive">;
 }
 
+(* The player's rest and regeneration rules: the flask, the revive of a fallen ally and the health globe (#38) *)
+type flask = {
+  (* the charges of a full flask *)
+  charges: int <ocaml valid="Validation.int_min 1">;
+  (* the share of its maximum health a drink heals *)
+  heal_fraction: float <ocaml valid="Validation.float_share">;
+  (* how long a drink heals over, in seconds *)
+  heal_secs: float <ocaml valid="Validation.float_positive">;
+  (* how long the flask cools after a drink, in seconds *)
+  cooldown_secs: float <ocaml valid="Validation.float_positive">;
+}
+
+type revive = {
+  (* how long a revive channel takes, in seconds *)
+  channel_secs: float <ocaml valid="Validation.float_positive">;
+  (* the share of its maximum mana a player revived by an ally comes back with *)
+  mana_fraction: float <ocaml valid="Validation.float_share">;
+  (* the share of its maximum health a reviver must have to start a revive, and pays when it completes *)
+  cost_fraction: float <ocaml valid="Validation.float_share">;
+}
+
+type globe = {
+  (* how long a health globe lies before it fades, in seconds *)
+  lifetime_secs: float <ocaml valid="Validation.float_positive">;
+}
+
+type survival = {
+  (* the healing flask: charges, heal and cooldown *)
+  flask: flask;
+  (* reviving a fallen ally: channel time, mana back, health cost *)
+  revive: revive;
+  (* the health globe a kill can leave *)
+  globe: globe;
+}
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -158,4 +193,6 @@ type balance = {
   threat: threat;
   (* the skill book chance, the cards of a pick and the loot range (#38) *)
   loot: loot;
+  (* the flask, revive and health globe numbers (#38) *)
+  survival: survival;
 }
