@@ -124,7 +124,8 @@ let test_stat_sheet_parity_comprehensive () =
       (* float converted to int *)
       ("health_modifier", `HealthModifier, 1);
       (* float converted to int *)
-      ("health_globe_chance", `HealthGlobeChance, 0) (* absent on the sheet: 0 *)
+      ("health_globe_chance", `HealthGlobeChance, 0); (* absent on the sheet: 0 *)
+      ("block_chance", `BlockChance, 0) (* absent on the sheet: 0 *)
     ]
   in
   List.iter

@@ -553,6 +553,12 @@ let float_min_if_some min (x : float option) =
   | Some x -> Float.is_finite x && float_min min x
 ;;
 
+let float_between_if_some min max (x : float option) =
+  match x with
+  | None -> true
+  | Some x -> Float.is_finite x && float_between min max x
+;;
+
 (* An effect key (vfx.atd): lowercase words, digits and "-" in groups joined by "/". *)
 let vfx_key (k : string) =
   let word_char c = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c = '-' in
