@@ -97,6 +97,47 @@ let test_balance_survival_refuses_a_duration_not_above_zero () =
     (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
 ;;
 
+let combat_with f = { shipped_balance with combat = f shipped_balance.combat }
+
+let test_balance_combat_refuses_a_cap_outside_zero_one () =
+  let mitigation f = combat_with (fun c -> { c with mitigation = f c.mitigation }) in
+  let level f = combat_with (fun c -> { c with level_difference = f c.level_difference }) in
+  check bool "a mitigation cap of 0" false (balance_ok (mitigation (fun m -> { m with cap = 0.0 })));
+  check bool "a mitigation cap of 1" false (balance_ok (mitigation (fun m -> { m with cap = 1.0 })));
+  check bool "a level damage limit of 0" false (balance_ok (level (fun l -> { l with damage_limit = 0.0 })));
+  check bool "a level damage limit above 1" false (balance_ok (level (fun l -> { l with damage_limit = 1.5 })))
+;;
+
+let test_balance_combat_refuses_a_rate_not_above_zero () =
+  check bool "a mitigation decay of 0" false
+    (balance_ok (combat_with (fun c -> { c with mitigation = { c.mitigation with decay = 0.0 } })));
+  check bool "a negative level damage step" false
+    (balance_ok
+       (combat_with (fun c -> { c with level_difference = { c.level_difference with damage_step = -0.03 } })))
+;;
+
+let test_balance_combat_refuses_attack_speed_limits_out_of_order () =
+  let speed min max = combat_with (fun c -> { c with attack_speed = { min; max } }) in
+  check bool "a lowest attack speed of 0" false (balance_ok (speed 0.0 4.0));
+  check bool "a lowest attack speed equal to the highest" false (balance_ok (speed 2.0 2.0));
+  check bool "a lowest attack speed above the highest" false (balance_ok (speed 4.0 0.25))
+;;
+
+let test_balance_combat_refuses_a_diminishing_window_not_above_zero () =
+  check bool "a diminishing window of 0 s" false
+    (balance_ok (combat_with (fun c -> { c with diminishing = { c.diminishing with window_secs = 0.0 } })))
+;;
+
+let test_balance_combat_refuses_bad_diminishing_steps () =
+  let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
+  check bool "no step" false (balance_ok (steps []));
+  check bool "a step above 1" false (balance_ok (steps [1.5; 0.5]));
+  check bool "a negative step" false (balance_ok (steps [1.0; -0.5]));
+  check bool "a step larger than the one before" false (balance_ok (steps [1.0; 0.25; 0.5]));
+  check bool "one step" true (balance_ok (steps [1.0]));
+  check bool "four steps, one of 0" true (balance_ok (steps [1.0; 0.5; 0.25; 0.0]))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -2227,7 +2268,12 @@ let () =
           ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero);
           ("no flask charges", `Quick, test_balance_survival_refuses_no_flask_charges);
           ("a survival fraction outside (0, 1]", `Quick, test_balance_survival_refuses_a_fraction_outside_zero_one);
-          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero)
+          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero);
+          ("a combat cap outside (0, 1)", `Quick, test_balance_combat_refuses_a_cap_outside_zero_one);
+          ("a combat rate not above 0", `Quick, test_balance_combat_refuses_a_rate_not_above_zero);
+          ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
+          ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
+          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps)
         ] );
     ]
   in

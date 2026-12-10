@@ -321,6 +321,14 @@ let minimal_survival : Data.Balance_t.survival =
   }
 ;;
 
+let minimal_combat : Data.Balance_t.combat =
+  { mitigation = { cap = 0.7; decay = 0.01 };
+    level_difference = { damage_step = 0.03; damage_limit = 0.3 };
+    attack_speed = { min = 0.25; max = 4.0 };
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] }
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -338,7 +346,8 @@ let minimal_balance =
     progression = minimal_progression;
     threat = minimal_threat;
     loot = minimal_loot;
-    survival = minimal_survival
+    survival = minimal_survival;
+    combat = minimal_combat
   }
 ;;
 
