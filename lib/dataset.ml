@@ -88,8 +88,9 @@ let extract_entity_reference_from_skill_entity
     | `Cleanse _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
     | `Move _ -> []
-    | `Interrupt { on_interrupt; _ } ->
-      Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
+    | `Interrupt { on_interrupt; blocked_by; _ } ->
+      Option.to_list blocked_by
+      @ Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
   in
   [ icon_reference ]
   @ List.map
