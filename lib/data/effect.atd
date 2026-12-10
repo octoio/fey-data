@@ -137,4 +137,8 @@ type status_effect = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
   (* true: remove the status from the targets instead of applying it (a dispel or cleanse); durations and scalers must then be empty *)
   ?dispel: bool option;
+  (* the most stacks of [status] this effect builds on one target (at least 1): an application that would go above it
+     refreshes the duration and adds no stack. A cap of this effect only: the status's own [stack] still caps every
+     source together. Absent = only the status's own cap. Not with [dispel] *)
+  ?max_stacks: int option;
 } <ocaml valid="Validation.validate_status_effect">

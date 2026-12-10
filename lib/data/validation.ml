@@ -272,9 +272,10 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
+  let cap_ok = Option.fold ~none:true ~some:(int_min 1) effect.max_stacks in
   match effect.dispel with
-  | Some true -> effect.scalers = [] && effect.durations = []
-  | Some false | None -> true
+  | Some true -> effect.scalers = [] && effect.durations = [] && effect.max_stacks = None
+  | Some false | None -> cap_ok
 ;;
 
 (* An enrage applies its effects to the monster itself: at least one, each applying (not dispelling) a
