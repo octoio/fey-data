@@ -584,6 +584,7 @@ let minimal_character =
     drop_table = minimal_entity_reference;
     foot_step_sound = minimal_entity_reference;
     hit_sound = minimal_entity_reference;
+    hurt_sound = None;
     death_sound = None;
     xp_chart = None;
     enrage = None;
