@@ -288,6 +288,7 @@ let extract_entity_reference_from_entity_definition
   | `Character { entity; _ } ->
     [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
     @ extract_from_option_entity_reference entity.auto_attack
+    @ extract_from_option_entity_reference entity.hurt_sound
     @ extract_from_option_entity_reference entity.death_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
