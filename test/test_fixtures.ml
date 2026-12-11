@@ -335,6 +335,7 @@ let minimal_balance =
     party_health = 1.0;
     party_damage = 1.0;
     party_mana = 1.0;
+    party_mana_cost_growth = 0.0;
     monster_health = 1.0;
     monster_damage = 1.0;
     monster_mana = 1.0;

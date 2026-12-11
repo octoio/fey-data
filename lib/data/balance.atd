@@ -221,6 +221,10 @@ type balance = {
   party_health: float <ocaml valid="Validation.float_min 0.01">;
   party_damage: float <ocaml valid="Validation.float_min 0.01">;
   party_mana: float <ocaml valid="Validation.float_min 0.01">;
+  (* how fast a party member's skill Mana costs grow with the caster's level from level 4 on: a cost is
+     listed * (1 + party_mana_cost_growth * max(0, level - 3)); 0.0 = the listed cost at every level. Monsters
+     pay the listed cost (fey-rs docs/systems/balance.md). *)
+  party_mana_cost_growth: float <ocaml valid="Validation.float_min 0.0">;
   monster_health: float <ocaml valid="Validation.float_min 0.01">;
   monster_damage: float <ocaml valid="Validation.float_min 0.01">;
   monster_mana: float <ocaml valid="Validation.float_min 0.01">;
