@@ -1108,7 +1108,8 @@ let minimal_stage =
     ground = None;
     gates = None;
     decor = None;
-    generator = None
+    generator = None;
+    walls_block_sight = None
   }
 ;;
 
