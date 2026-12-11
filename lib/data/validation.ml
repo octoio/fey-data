@@ -10,6 +10,9 @@ let float_positive (x : float) = Float.is_finite x && x > 0.
 (* A share: above 0 and at most 1 *)
 let float_share (x : float) = float_positive x && x <= 1.
 
+(* An open share: above 0 and below 1 *)
+let float_open_share (x : float) = float_positive x && x < 1.
+
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
@@ -29,6 +32,18 @@ let validate_faction_relations relations =
   let pairs = List.filter_map pair relations in
   List.length pairs = List.length relations
   && List.length (List.sort_uniq compare pairs) = List.length pairs
+;;
+
+(* The AttackSpeed limits: the lowest above 0 and below the highest *)
+let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
+let validate_diminishing_steps steps =
+  let rec non_increasing = function
+    | a :: (b :: _ as rest) -> b <= a && non_increasing rest
+    | _ -> true
+  in
+  steps <> [] && List.for_all (float_between 0. 1.) steps && non_increasing steps
 ;;
 
 (* A tag is a '<' closed by a later '>': presentation markup (Unity rich text) has no place in game data *)
@@ -257,9 +272,10 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
+  let cap_ok = Option.fold ~none:true ~some:(int_min 1) effect.max_stacks in
   match effect.dispel with
-  | Some true -> effect.scalers = [] && effect.durations = []
-  | Some false | None -> true
+  | Some true -> effect.scalers = [] && effect.durations = [] && effect.max_stacks = None
+  | Some false | None -> cap_ok
 ;;
 
 (* An enrage applies its effects to the monster itself: at least one, each applying (not dispelling) a
@@ -327,6 +343,9 @@ let validate_cooldown_per_level (x : float option) =
 let share_if_some (x : float option) = Option.fold ~none:true ~some:(fun x -> x > 0. && x <= 1.) x
 
 let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 1) x
+
+(* A monster's own damage growth, a factor on the global growth: 0 (flat) to 3 *)
+let validate_damage_growth (x : float option) = Option.fold ~none:true ~some:(float_between 0. 3.) x
 
 (* A trigger effect does exactly one thing *)
 let validate_trigger_effect (effect : Trigger_t.trigger_effect) =

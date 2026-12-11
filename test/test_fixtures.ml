@@ -186,7 +186,6 @@ let minimal_skill =
     target_type = `Enemy;
     execution_root = minimal_execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;
@@ -321,6 +320,14 @@ let minimal_survival : Data.Balance_t.survival =
   }
 ;;
 
+let minimal_combat : Data.Balance_t.combat =
+  { mitigation = { cap = 0.7; decay = 0.01 };
+    level_difference = { damage_step = 0.03; damage_limit = 0.3 };
+    attack_speed = { min = 0.25; max = 4.0 };
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] }
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
@@ -338,7 +345,8 @@ let minimal_balance =
     progression = minimal_progression;
     threat = minimal_threat;
     loot = minimal_loot;
-    survival = minimal_survival
+    survival = minimal_survival;
+    combat = minimal_combat
   }
 ;;
 
@@ -575,7 +583,10 @@ let minimal_character =
     drop_table = minimal_entity_reference;
     foot_step_sound = minimal_entity_reference;
     hit_sound = minimal_entity_reference;
+    hurt_sound = None;
     death_sound = None;
+    female_hurt_sound = None;
+    female_death_sound = None;
     xp_chart = None;
     enrage = None;
     hunts_healers = None;
@@ -587,6 +598,7 @@ let minimal_character =
     first_personal_quest = None;
     personal_quests = None;
     level = None;
+    damage_growth = None;
     level_growth = None;
     rank = None;
     nest = None;
@@ -852,7 +864,6 @@ let skill_with_projectile =
     target_type = `Enemy;
     execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;

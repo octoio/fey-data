@@ -73,11 +73,15 @@ let entity_index_path =
 let rust_path = configured "rust_output_path" "../fey-rs/crates/fey_data/src/generated"
 let coverage_allowlist_path = configured "coverage_allowlist_path" "coverage-allowlist.txt"
 let data_stamp_path = configured "data_stamp_path" "../fey-rs/data/data-stamp.txt"
+let pipeline_reads_path =
+  configured "pipeline_reads_path" "../fey-assets/pipeline/data-reads.txt"
+;;
 
 (* Every sibling the configured paths name, with where it was found (printed once by gamedata) *)
 let siblings =
   let checkout = Sys.getcwd () in
-  [ json_path; media_path; entity_index_path; rust_path; coverage_allowlist_path; data_stamp_path ]
+  [ json_path; media_path; entity_index_path; rust_path; coverage_allowlist_path; data_stamp_path;
+    pipeline_reads_path ]
   |> List.filter_map sibling_of_path
   |> List.map fst
   |> List.sort_uniq compare
@@ -112,3 +116,7 @@ let coverage_allowlist_file = resolve coverage_allowlist_path
 
 (* What `gamedata` ran against: the stamp of the json folder, written beside the index (see data_stamp.ml) *)
 let data_stamp_file = resolve data_stamp_path
+
+(* The schema fields the fey-assets scripts read and the game does not, each with its reader
+   (fey-assets `pipeline/data-reads.txt`, checked by gamedata) *)
+let pipeline_reads_file = resolve pipeline_reads_path

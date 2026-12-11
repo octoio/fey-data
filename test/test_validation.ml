@@ -97,6 +97,47 @@ let test_balance_survival_refuses_a_duration_not_above_zero () =
     (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
 ;;
 
+let combat_with f = { shipped_balance with combat = f shipped_balance.combat }
+
+let test_balance_combat_refuses_a_cap_outside_zero_one () =
+  let mitigation f = combat_with (fun c -> { c with mitigation = f c.mitigation }) in
+  let level f = combat_with (fun c -> { c with level_difference = f c.level_difference }) in
+  check bool "a mitigation cap of 0" false (balance_ok (mitigation (fun m -> { m with cap = 0.0 })));
+  check bool "a mitigation cap of 1" false (balance_ok (mitigation (fun m -> { m with cap = 1.0 })));
+  check bool "a level damage limit of 0" false (balance_ok (level (fun l -> { l with damage_limit = 0.0 })));
+  check bool "a level damage limit above 1" false (balance_ok (level (fun l -> { l with damage_limit = 1.5 })))
+;;
+
+let test_balance_combat_refuses_a_rate_not_above_zero () =
+  check bool "a mitigation decay of 0" false
+    (balance_ok (combat_with (fun c -> { c with mitigation = { c.mitigation with decay = 0.0 } })));
+  check bool "a negative level damage step" false
+    (balance_ok
+       (combat_with (fun c -> { c with level_difference = { c.level_difference with damage_step = -0.03 } })))
+;;
+
+let test_balance_combat_refuses_attack_speed_limits_out_of_order () =
+  let speed min max = combat_with (fun c -> { c with attack_speed = { min; max } }) in
+  check bool "a lowest attack speed of 0" false (balance_ok (speed 0.0 4.0));
+  check bool "a lowest attack speed equal to the highest" false (balance_ok (speed 2.0 2.0));
+  check bool "a lowest attack speed above the highest" false (balance_ok (speed 4.0 0.25))
+;;
+
+let test_balance_combat_refuses_a_diminishing_window_not_above_zero () =
+  check bool "a diminishing window of 0 s" false
+    (balance_ok (combat_with (fun c -> { c with diminishing = { c.diminishing with window_secs = 0.0 } })))
+;;
+
+let test_balance_combat_refuses_bad_diminishing_steps () =
+  let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
+  check bool "no step" false (balance_ok (steps []));
+  check bool "a step above 1" false (balance_ok (steps [1.5; 0.5]));
+  check bool "a negative step" false (balance_ok (steps [1.0; -0.5]));
+  check bool "a step larger than the one before" false (balance_ok (steps [1.0; 0.25; 0.5]));
+  check bool "one step" true (balance_ok (steps [1.0]));
+  check bool "four steps, one of 0" true (balance_ok (steps [1.0; 0.5; 0.25; 0.0]))
+;;
+
 let make_entity_reference
   ?(owner = "test_owner")
   ?(entity_type = `Weapon)
@@ -810,7 +851,8 @@ module InterruptNodeValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks = None
     }
   ;;
 
@@ -823,7 +865,8 @@ module InterruptNodeValidationTests = struct
       name = "interrupt";
       target_mechanic = selected;
       target = `Enemy;
-      on_interrupt
+      on_interrupt;
+      blocked_by = None
     }
   ;;
 
@@ -841,12 +884,25 @@ module InterruptNodeValidationTests = struct
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
   ;;
+
+  (* [blocked_by] names a status (fey-rs#51) *)
+  let test_blocked_by_names_a_status () =
+    let valid blocked_by =
+      Data.Skill_v.validate_skill_action_interrupt_node [] { (node None) with blocked_by } = None
+    in
+    check bool "absent" true (valid None);
+    check bool "a status" true (valid (Some (make_entity_reference ~entity_type:`Status ())));
+    check bool "a skill" false (valid (Some (make_entity_reference ~entity_type:`Skill ())))
+  ;;
 end
 
 let interrupt_node_validation_tests =
   [ ( "validate_interrupt_node",
       `Quick,
-      InterruptNodeValidationTests.test_validate_interrupt_node )
+      InterruptNodeValidationTests.test_validate_interrupt_node );
+    ( "interrupt blocked_by names a status",
+      `Quick,
+      InterruptNodeValidationTests.test_blocked_by_names_a_status )
   ]
 ;;
 
@@ -1108,7 +1164,8 @@ module ProjectileKindValidationTests = struct
               durations = [];
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
-              dispel = Some true
+              dispel = Some true;
+              max_stacks = None
             }
         }
     in
@@ -1170,13 +1227,14 @@ let channel_validation_tests =
 ;;
 
 module StatusDispelValidationTests = struct
-  let effect ?dispel ~durations ~scalers () : Data.Effect_t.status_effect =
+  let effect ?dispel ?max_stacks ~durations ~scalers () : Data.Effect_t.status_effect =
     { target_mechanic = `Self { mechanic_type = `Self };
       target = `Any;
       durations;
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks
     }
   ;;
 
@@ -1204,7 +1262,22 @@ module StatusDispelValidationTests = struct
       bool
       "dispel with a scaler is invalid"
       false
-      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()))
+      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a stack cap of one"
+      true
+      (validate_status_effect (effect ~max_stacks:1 ~durations:[ timed ] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a stack cap of zero is invalid"
+      false
+      (validate_status_effect (effect ~max_stacks:0 ~durations:[ timed ] ~scalers:[ scaler ] ()));
+    check
+      bool
+      "a dispel with a stack cap is invalid"
+      false
+      (validate_status_effect (effect ~dispel:true ~max_stacks:3 ~durations:[] ~scalers:[] ()))
   ;;
 end
 
@@ -1408,7 +1481,8 @@ module EnrageValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      max_stacks = None
     }
   ;;
 
@@ -1452,12 +1526,22 @@ module LevelGrowthValidationTests = struct
     check bool "one" true (validate_max_level (Some 1));
     check bool "zero" false (validate_max_level (Some 0))
   ;;
+
+  let test_damage_growth () =
+    check bool "absent" true (validate_damage_growth None);
+    check bool "flat" true (validate_damage_growth (Some 0.));
+    check bool "one" true (validate_damage_growth (Some 1.));
+    check bool "three" true (validate_damage_growth (Some 3.));
+    check bool "negative" false (validate_damage_growth (Some (-0.1)));
+    check bool "above three" false (validate_damage_growth (Some 3.1))
+  ;;
 end
 
 let level_growth_validation_tests =
   [ "growth", `Quick, LevelGrowthValidationTests.test_growth;
     "cooldown_per_level", `Quick, LevelGrowthValidationTests.test_cooldown_per_level;
     "max_level", `Quick, LevelGrowthValidationTests.test_max_level
+  ; "damage_growth", `Quick, LevelGrowthValidationTests.test_damage_growth
   ]
 ;;
 
@@ -2194,7 +2278,12 @@ let () =
           ("a loot range not above 0", `Quick, test_balance_loot_refuses_a_loot_range_not_above_zero);
           ("no flask charges", `Quick, test_balance_survival_refuses_no_flask_charges);
           ("a survival fraction outside (0, 1]", `Quick, test_balance_survival_refuses_a_fraction_outside_zero_one);
-          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero)
+          ("a survival duration not above 0", `Quick, test_balance_survival_refuses_a_duration_not_above_zero);
+          ("a combat cap outside (0, 1)", `Quick, test_balance_combat_refuses_a_cap_outside_zero_one);
+          ("a combat rate not above 0", `Quick, test_balance_combat_refuses_a_rate_not_above_zero);
+          ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
+          ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
+          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps)
         ] );
     ]
   in

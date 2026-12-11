@@ -98,12 +98,23 @@ type character =
     foot_step_sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
     hit_sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
     (* Played where the character dies; absent = the generic death sound *)
+    ?hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     ?death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+    (* The hurt and death cries of a female body (a character drawn with the hero body); each one
+       absent = the character's `hurt_sound` or `death_sound` for both bodies. A body whose cry is
+       named by neither plays the generic sound (a male hero with no `death_sound` dies with the
+       generic death) *)
+    ?female_hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+    ?female_death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* Character level curve; absent = the game default *)
     ?xp_chart: xp_chart option;
     (* Starting level (absent = 1). A monster's level scales the character XP its kill pays and, against the level of
        its opponent, the damage it deals and takes. *)
     ?level: int option;
+    (* How fast this monster's damage grows with its level, as a factor on the global growth (`monster_damage_growth`
+       of the balance entity); absent = 1. Above 1 the monster hits harder at high levels for the same level-1
+       damage, below 1 softer. *)
+    ?damage_growth: float option <ocaml valid="Validation.validate_damage_growth">;
     (* The level cap, see [level_growth]; absent = no cap *)
     ?level_growth: level_growth option;
     (* Normal (absent), Elite or Boss: drop tables gate and tilt their rewards by it *)

@@ -65,7 +65,7 @@ let extract_entity_reference_definition dataset : Data.Common_t.entity_reference
 ;;
 
 let extract_entity_reference_from_skill_entity
-  Data.Skill_t.{ icon_reference; indicators; execution_root; _ }
+  Data.Skill_t.{ icon_reference; execution_root; _ }
   =
   let rec extract_entity_reference_from_skill_action_node
     (node : Data.Skill_t.skill_action_node_internal)
@@ -88,13 +88,11 @@ let extract_entity_reference_from_skill_entity
     | `Cleanse _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
     | `Move _ -> []
-    | `Interrupt { on_interrupt; _ } ->
-      Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
+    | `Interrupt { on_interrupt; blocked_by; _ } ->
+      Option.to_list blocked_by
+      @ Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
   in
   [ icon_reference ]
-  @ List.map
-      (fun (indicator : Data.Skill_t.skill_indicator) -> indicator.model_reference)
-      indicators
   @ extract_entity_reference_from_skill_action_node execution_root.child
 ;;
 
@@ -288,7 +286,10 @@ let extract_entity_reference_from_entity_definition
   | `Character { entity; _ } ->
     [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
     @ extract_from_option_entity_reference entity.auto_attack
+    @ extract_from_option_entity_reference entity.hurt_sound
     @ extract_from_option_entity_reference entity.death_sound
+    @ extract_from_option_entity_reference entity.female_hurt_sound
+    @ extract_from_option_entity_reference entity.female_death_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
     @ Option.value entity.starting_weapons ~default:[]

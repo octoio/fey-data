@@ -319,6 +319,27 @@ let test_extract_entity_reference_from_character () =
     (List.length character_refs >= 4)
 ;;
 
+let test_extract_entity_reference_from_character_female_sounds () =
+  let refs_of female_hurt_sound female_death_sound =
+    Dataset.extract_entity_reference_from_entity_definition
+      (`Character
+          { Data.Entity_t.owner = "ownr";
+            entity_type = `Character;
+            key = "MinimalCharacter";
+            version = 1;
+            id = "ownr:Character:MinimalCharacter:1";
+            entity =
+              { minimal_character with female_hurt_sound; female_death_sound }
+          })
+  in
+  check
+    int
+    "The female hurt and death sounds add one reference each"
+    (List.length (refs_of None None) + 2)
+    (List.length
+       (refs_of (Some minimal_entity_reference) (Some minimal_entity_reference)))
+;;
+
 let test_extract_entity_reference_from_character_death_sound () =
   let refs_of death_sound =
     Dataset.extract_entity_reference_from_entity_definition
@@ -385,8 +406,10 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               durations = [];
               scalers = [];
               status = status_ref;
-              dispel = None
-            }
+              dispel = None;
+              max_stacks = None
+            };
+        blocked_by = None
       }
   in
   let root =
@@ -403,6 +426,45 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
   in
   check bool "the status of an interrupt is a reference" true
     (List.exists (fun r -> r.Data.Common_t.key = "Stun") refs)
+;;
+
+let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
+  let blocked_by =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Status;
+      key = "Missing";
+      id = "ownr:Status:Missing:1"
+    }
+  in
+  let child =
+    `Interrupt
+      { Data.Skill_t.skill_action_node_type = `Interrupt;
+        name = "interrupt";
+        target_mechanic = `Selected { mechanic_type = `Selected };
+        target = `Enemy;
+        on_interrupt = None;
+        blocked_by = Some blocked_by
+      }
+  in
+  let root = { skill_with_projectile.execution_root with child } in
+  let skill =
+    match skill_with_projectile_entity_definition with
+    | `Skill s -> `Skill { s with entity = { s.entity with execution_root = root } }
+    | _ -> fail "expected a skill fixture"
+  in
+  let dataset = TestFixtures.create_dataset_with_definitions [ "data/json/interrupt.skill.json", skill ] in
+  let validated = Validate.validate_entity_definitions dataset in
+  let expected =
+    "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference blocked_by
+  in
+  check bool "the unknown blocker fails reference validation" true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         match error with
+         | Some e -> Base.String.is_substring
+                       (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
+         | None -> false)
+       validated.errors)
 ;;
 
 let test_extract_entity_reference_from_quest () =
@@ -2886,6 +2948,10 @@ let dataset_tests =
       `Quick
       test_extract_entity_reference_from_character_death_sound;
     test_case
+      "Extract entity reference from character female sounds"
+      `Quick
+      test_extract_entity_reference_from_character_female_sounds;
+    test_case
       "Extract entity reference from skill"
       `Quick
       test_extract_entity_reference_from_skill;
@@ -2897,6 +2963,8 @@ let dataset_tests =
       "Extract entity reference from skill with an interrupt status"
       `Quick
       test_extract_entity_reference_from_skill_with_interrupt_status;
+    test_case "Unknown interrupt blocker fails validation" `Quick
+      test_interrupt_with_an_unknown_blocking_status_is_rejected;
     test_case
       "Extract entity reference from quest"
       `Quick

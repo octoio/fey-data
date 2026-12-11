@@ -32,7 +32,6 @@ skill.skill_action_node_internal.Requirement: built: fey_core parses and execute
 skill.skill_experience.cooldown_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_experience.max_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_experience.power_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
-skill.skill_indicator_position.Character: default: console uses Character as the default position for new indicators
 skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
