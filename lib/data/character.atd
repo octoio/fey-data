@@ -111,6 +111,10 @@ type character =
     (* Starting level (absent = 1). A monster's level scales the character XP its kill pays and, against the level of
        its opponent, the damage it deals and takes. *)
     ?level: int option;
+    (* How fast this monster's damage grows with its level, as a factor on the global growth (`monster_damage_growth`
+       of the balance entity); absent = 1. Above 1 the monster hits harder at high levels for the same level-1
+       damage, below 1 softer. *)
+    ?damage_growth: float option <ocaml valid="Validation.validate_damage_growth">;
     (* The level cap, see [level_growth]; absent = no cap *)
     ?level_growth: level_growth option;
     (* Normal (absent), Elite or Boss: drop tables gate and tilt their rewards by it *)
