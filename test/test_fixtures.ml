@@ -599,6 +599,7 @@ let minimal_character =
     personal_quests = None;
     level = None;
     damage_growth = None;
+    health_growth = None;
     level_growth = None;
     rank = None;
     nest = None;

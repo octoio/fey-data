@@ -1527,13 +1527,13 @@ module LevelGrowthValidationTests = struct
     check bool "zero" false (validate_max_level (Some 0))
   ;;
 
-  let test_damage_growth () =
-    check bool "absent" true (validate_damage_growth None);
-    check bool "flat" true (validate_damage_growth (Some 0.));
-    check bool "one" true (validate_damage_growth (Some 1.));
-    check bool "three" true (validate_damage_growth (Some 3.));
-    check bool "negative" false (validate_damage_growth (Some (-0.1)));
-    check bool "above three" false (validate_damage_growth (Some 3.1))
+  let test_monster_growth () =
+    check bool "absent" true (validate_monster_growth None);
+    check bool "flat" true (validate_monster_growth (Some 0.));
+    check bool "one" true (validate_monster_growth (Some 1.));
+    check bool "three" true (validate_monster_growth (Some 3.));
+    check bool "negative" false (validate_monster_growth (Some (-0.1)));
+    check bool "above three" false (validate_monster_growth (Some 3.1))
   ;;
 end
 
@@ -1541,7 +1541,7 @@ let level_growth_validation_tests =
   [ "growth", `Quick, LevelGrowthValidationTests.test_growth;
     "cooldown_per_level", `Quick, LevelGrowthValidationTests.test_cooldown_per_level;
     "max_level", `Quick, LevelGrowthValidationTests.test_max_level
-  ; "damage_growth", `Quick, LevelGrowthValidationTests.test_damage_growth
+  ; "monster_growth", `Quick, LevelGrowthValidationTests.test_monster_growth
   ]
 ;;
 
