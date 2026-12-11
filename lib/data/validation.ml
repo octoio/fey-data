@@ -344,6 +344,9 @@ let share_if_some (x : float option) = Option.fold ~none:true ~some:(fun x -> x 
 
 let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 1) x
 
+(* A monster's own damage growth, a factor on the global growth: 0 (flat) to 3 *)
+let validate_damage_growth (x : float option) = Option.fold ~none:true ~some:(float_between 0. 3.) x
+
 (* A trigger effect does exactly one thing *)
 let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
   List.length
