@@ -100,8 +100,10 @@ type character =
     (* Played where the character dies; absent = the generic death sound *)
     ?hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     ?death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
-    (* The hurt and death cries of a female body (a character drawn with the hero body); absent =
-       `hurt_sound` and `death_sound` for both bodies *)
+    (* The hurt and death cries of a female body (a character drawn with the hero body); each one
+       absent = the character's `hurt_sound` or `death_sound` for both bodies. A body whose cry is
+       named by neither plays the generic sound (a male hero with no `death_sound` dies with the
+       generic death) *)
     ?female_hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     ?female_death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* Character level curve; absent = the game default *)
