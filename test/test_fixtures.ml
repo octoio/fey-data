@@ -186,7 +186,6 @@ let minimal_skill =
     target_type = `Enemy;
     execution_root = minimal_execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;
@@ -865,7 +864,6 @@ let skill_with_projectile =
     target_type = `Enemy;
     execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;
