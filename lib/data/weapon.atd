@@ -16,13 +16,16 @@ type weapon_category =
     | OneHandSword
     | TwoHandSword
     | Dagger
-    | Fist
     | Bow
     | Staff
     | Wand
     | Shield
     | Spear
     | Focus
+    (* paired one-handers: one item that fills both hands, like the daggers (fey-rs#51) *)
+    | TwinSwords
+    | TwinAxes
+    | TwinMaces
     ]
 
 type weapon_equip_index =

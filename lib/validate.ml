@@ -166,26 +166,101 @@ let interact_error_messages definitions =
     definitions
 ;;
 
-(* Every spawn of a quest tree, and every (character, anchor) a Rehome of it names *)
+(* Every (objective name, character) an Escort objective of a quest names *)
+let escorted_characters definitions =
+  let rec walk (node : Data.Quest_t.quest_node_internal) =
+    match node with
+    | `Sequence { children; _ } | `Parallel { children; _ } -> List.concat_map walk children
+    | `Protect { child; _ } -> walk child
+    | `Objective { condition = `Escort { character; _ }; name; _ } -> [ name, character ]
+    | `Objective _ | `Action _ | `Wait _ -> []
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; _ } -> walk entity.root
+      | _ -> [])
+    definitions
+;;
+
+(* A traveller needs a mobile, non-ambient body: not a structure, a nest or an ambient creature *)
+let escort_character_errors definitions =
+  let invalid =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } as definition
+          when entity.Data.Character_t.structure = Some true
+               || entity.ambient = Some true
+               || Option.is_some entity.nest ->
+          Some (Dataset.entity_reference_of_entity_definition definition)
+        | _ -> None)
+      definitions
+  in
+  List.filter_map
+    (fun (name, character) ->
+      if List.mem character invalid
+      then
+        Some
+          (Printf.sprintf
+             "Escort %s requires a mobile, non-ambient character: %s"
+             name
+             (Data.Common_j.string_of_entity_reference character))
+      else None)
+    (escorted_characters definitions)
+;;
+
+(* Every spawn a quest's actions make: its Spawn actions and the groups its StartReinforcements send *)
 let rec quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map quest_spawns children
   | `Protect { child; _ } -> quest_spawns child
-  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
+  | `Action { action = `Spawn { spawn; _ } | `StartReinforcements { spawn; _ }; _ } -> [ spawn ]
   | `Action _ | `Objective _ | `Wait _ -> []
 ;;
 
-(* Tier eligibility includes the groups emitted by Channel objectives. Keep this traversal
-   separate: other quest validations intentionally inspect only scripted Spawn actions. *)
+(* Whether the character [reference] names is hostile to the party, read from the Balance entity's
+   faction_relations as fey_core's [Relations::hostile_to_party] reads them: a pair holds both ways, a
+   faction is its own friend, an unlisted pair is neutral, an absent faction is Neutral. No Balance: nothing
+   is hostile *)
+let hostile_to_party definitions =
+  let relations =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Balance { entity; _ } -> entity.Data.Balance_t.faction_relations
+        | _ -> [])
+      definitions
+  in
+  let hostile faction =
+    faction <> `Adventurers
+    && List.exists
+         (fun (pair : Data.Balance_t.faction_relation) ->
+           pair.relation = `Hostile
+           && ((pair.a = `Adventurers && pair.b = faction) || (pair.b = `Adventurers && pair.a = faction)))
+         relations
+  in
+  fun reference ->
+    List.exists
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          hostile (Option.value entity.Data.Character_t.faction ~default:`Neutral)
+          && Dataset.entity_reference_of_entity_definition definition = reference
+        | _ -> false)
+      definitions
+;;
+
+(* Tier eligibility also counts the groups emitted by Channel objectives *)
 let rec tier_quest_spawns (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
     List.concat_map tier_quest_spawns children
   | `Protect { child; _ } -> tier_quest_spawns child
-  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ]
   | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns
-  | `Action _ | `Objective _ | `Wait _ -> []
+  | `Action _ as node -> quest_spawns node
+  | `Objective _ | `Wait _ -> []
 ;;
 
 let tiered_quest_spawn_error_messages definitions =
@@ -198,18 +273,7 @@ let tiered_quest_spawn_error_messages definitions =
         | _ -> false)
       definitions
   in
-  let hostile reference =
-    List.exists
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Character { entity; _ } ->
-          (match entity.Data.Character_t.faction with
-           | Some (`Wilds | `Slimes | `Crypt) ->
-             Dataset.entity_reference_of_entity_definition definition = reference
-           | _ -> false)
-        | _ -> false)
-      definitions
-  in
+  let hostile = hostile_to_party definitions in
   List.filter_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -290,18 +354,7 @@ let rehome_error_messages definitions =
 (* A spawn "set on the party" (target_adventurer_on_spawn) must be of a character hostile to it: an animal or a ward
    is never sent at the party *)
 let aggro_spawn_error_messages definitions =
-  let hostile_to_party reference =
-    List.exists
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Character { entity; _ } ->
-          (match entity.Data.Character_t.faction with
-           | Some (`Wilds | `Slimes | `Crypt) ->
-             Dataset.entity_reference_of_entity_definition definition = reference
-           | _ -> false)
-        | _ -> false)
-      definitions
-  in
+  let hostile_to_party = hostile_to_party definitions in
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -334,11 +387,7 @@ let tier_companion_error_messages definitions =
         predicate definition && Dataset.entity_reference_of_entity_definition definition = reference)
       definitions
   in
-  let hostile reference =
-    exists reference (function
-      | `Character { entity = { faction = Some (`Wilds | `Slimes | `Crypt); _ }; _ } -> true
-      | _ -> false)
-  in
+  let hostile = hostile_to_party definitions in
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
@@ -861,6 +910,7 @@ let tier_error_messages definitions =
     && Option.value t.rarity_tilt ~default:0. = 0.
     && Option.is_none t.guarantee_min_quality
     && Option.value t.gold_multiplier ~default:1. = 1.
+    && Option.is_none t.pack_traits
   in
   let base_errors =
     match List.sort (fun a b -> compare (order_of a) (order_of b)) tiers with
@@ -963,63 +1013,6 @@ let run_ending_error_messages definitions =
       endings
 ;;
 
-(* A weapon class with a model in each hand (a pair of daggers) takes both hands: each weapon of its categories is
-   [TwoHand] *)
-let weapon_pair_hand_error_messages definitions =
-  let pairs =
-    List.concat_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `WeaponClass { key; entity = { Data.Weapon_class_t.models = Some models; categories; _ }; _ }
-          when List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `MainHandAnchor) models
-               && List.exists (fun (m : Data.Weapon_class_t.weapon_class_model) -> m.held = `OffHandAnchor) models
-          -> List.map (fun c -> c, key) categories
-        | _ -> [])
-      definitions
-  in
-  List.filter_map
-    (fun (definition : Data.Entity_t.entity_definition_internal) ->
-      match definition with
-      | `Weapon { key; entity; _ } when entity.Data.Weapon_t.hand <> `TwoHand ->
-        List.assoc_opt entity.category pairs
-        |> Option.map (fun cls ->
-          Printf.sprintf
-            "Weapon %s: its class %s holds a model in each hand, so it takes both hands (hand TwoHand)"
-            key
-            cls)
-      | _ -> None)
-    definitions
-;;
-
-(* A weapon category belongs to at most one weapon class, so a weapon finds its animation set without a tie *)
-let weapon_class_error_messages definitions =
-  let classes =
-    List.filter_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `WeaponClass { key; entity; _ } -> Some (key, entity.Data.Weapon_class_t.categories)
-        | _ -> None)
-      definitions
-  in
-  let categories =
-    List.sort_uniq compare (List.concat_map (fun (_, categories) -> categories) classes)
-  in
-  List.filter_map
-    (fun category ->
-      match List.filter (fun (_, cs) -> List.mem category cs) classes with
-      | _ :: _ :: _ as owners ->
-        Some
-          (Printf.sprintf
-             "Weapon category %s is in the weapon classes %s"
-             (Base.String.strip ~drop:(fun c -> c = '"')
-                (Data.Weapon_j.string_of_weapon_category category))
-             (String.concat ", " (List.sort compare (List.map fst owners))))
-      | _ -> None)
-    categories
-;;
-
-(* A weapon's basic attack that strikes in its own tree (a melee weapon: a bow, a wand and a staff launch a
-   projectile) has a swing timing, else the client plays a cast instead of the swing (#398) *)
 let basic_attack_swing_error_messages definitions =
   let skills =
     List.filter_map
@@ -1043,6 +1036,237 @@ let basic_attack_swing_error_messages definitions =
          | _ -> None)
       | _ -> None)
     definitions
+;;
+
+(* A skill that is not a basic attack costs mana, for monsters as for players (#478). A character's skill list holds no
+   free skill but its auto attack, a skill a book can teach (a quality above None) is free only when it is a weapon's
+   basic attack, and the skill a skill's trigger casts is free only when that owner skill is a basic attack (a weapon's
+   or a character's auto attack): a basic attack's follow-up (FollowUpCut, cast by the swords' Slash and Great Sweep)
+   is free, a free skill behind a paid skill's trigger is refused. No item or status trigger casts a skill today. *)
+let free_skill_error_messages definitions =
+  let skills =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Skill { id; key; entity; _ } -> Some (id, (key, entity))
+        | _ -> None)
+      definitions
+  in
+  let free id =
+    match List.assoc_opt id skills with
+    | Some (_, skill) -> skill.Data.Skill_t.cost.mana = 0
+    | None -> false
+  in
+  let weapon_attacks =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Weapon { entity = { basic_attack = Some attack; _ }; _ } -> Some attack.id
+        | _ -> None)
+      definitions
+  in
+  let character_errors =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { key; entity; _ } ->
+          let basic = Option.map (fun (r : Data.Common_t.entity_reference) -> r.id) entity.auto_attack in
+          List.filter_map
+            (fun (skill : Data.Common_t.entity_reference) ->
+              if free skill.id && basic <> Some skill.id
+              then
+                Some
+                  (Printf.sprintf
+                     "Character %s: its skill %s costs no mana; only its basic attack (auto_attack) is free"
+                     key
+                     skill.key)
+              else None)
+            entity.skills
+        | _ -> [])
+      definitions
+  in
+  let learnable_errors =
+    List.filter_map
+      (fun (id, (key, (skill : Data.Skill_t.skill))) ->
+        if skill.quality <> `None && skill.cost.mana = 0 && not (List.mem id weapon_attacks)
+        then
+          Some
+            (Printf.sprintf
+               "Skill %s: a skill book can teach it and it costs no mana; only a weapon's basic attack is free"
+               key)
+        else None)
+      skills
+  in
+  let basic_attacks =
+    weapon_attacks
+    @ List.filter_map
+        (fun (definition : Data.Entity_t.entity_definition_internal) ->
+          match definition with
+          | `Character { entity = { auto_attack = Some attack; _ }; _ } -> Some attack.id
+          | _ -> None)
+        definitions
+  in
+  let trigger_errors =
+    List.concat_map
+      (fun (id, (key, (skill : Data.Skill_t.skill))) ->
+        if List.mem id basic_attacks
+        then []
+        else
+          List.concat_map
+            (fun (trigger : Data.Trigger_t.trigger) ->
+              List.filter_map
+                (fun (effect : Data.Trigger_t.trigger_effect) ->
+                  match effect.skill with
+                  | Some cast when free cast.id ->
+                    Some
+                      (Printf.sprintf
+                         "Skill %s: its trigger %s casts %s, which costs no mana; only a basic attack's trigger may cast a free skill"
+                         key
+                         trigger.key
+                         cast.key)
+                  | _ -> None)
+                trigger.effects)
+            (Option.value skill.triggers ~default:[]))
+      skills
+  in
+  character_errors @ learnable_errors @ trigger_errors
+;;
+
+(* The name of a JSON enum value, without its quotes *)
+let variant_name to_string value =
+  let text = to_string value in
+  String.sub text 1 (String.length text - 2)
+;;
+
+let purpose_name = variant_name Data.Balance_j.string_of_purpose
+let slot_name = variant_name Data.Balance_j.string_of_equipment_category
+let stat_name = variant_name Data.Balance_j.string_of_stat_type
+let event_name = variant_name Data.Balance_j.string_of_trigger_on
+let all_purposes : Data.Balance_t.purpose list = [ `Guardian; `Mender; `Striker; `Arcanist ]
+
+(* The armour slots, each of which has one job in the armour rules (#484) *)
+let armour_slots : Data.Balance_t.equipment_category list =
+  [ `Head; `Shoulders; `Chest; `Back; `Bracers; `Hands; `Legs; `Feet ]
+;;
+
+let rec duplicates = function
+  | [] -> []
+  | x :: rest -> if List.mem x rest then x :: duplicates (List.filter (( <> ) x) rest) else duplicates rest
+;;
+
+(* The armour rules of the Global balance entity hold one job per armour slot, one rule per purpose with a primary
+   stat, and one size for every line a purpose draws (#484). *)
+let armour_rules_error_messages (rules : Data.Balance_t.armour_rules) =
+  let job_slots = List.map (fun (job : Data.Balance_t.slot_job) -> job.slot) rules.jobs in
+  let slot_errors =
+    List.map (fun slot -> Printf.sprintf "Armour rules: the slot %s has two jobs" (slot_name slot)) (duplicates job_slots)
+    @ List.filter_map
+        (fun slot ->
+          if List.mem slot job_slots then None
+          else Some (Printf.sprintf "Armour rules: the slot %s has no job" (slot_name slot)))
+        armour_slots
+  in
+  let sized = List.map (fun (line : Data.Balance_t.line_size) -> line.stat) rules.line_sizes in
+  let size_errors =
+    List.map
+      (fun stat -> Printf.sprintf "Armour rules: the stat %s has two sizes in line_sizes" (stat_name stat))
+      (duplicates sized)
+  in
+  let purpose_errors =
+    List.filter_map
+      (fun purpose ->
+        match
+          List.length (List.filter (fun (rule : Data.Balance_t.purpose_rule) -> rule.purpose = purpose) rules.purposes)
+        with
+        | 0 -> Some (Printf.sprintf "Armour rules: the purpose %s has no rule" (purpose_name purpose))
+        | 1 -> None
+        | _ -> Some (Printf.sprintf "Armour rules: the purpose %s has two rules" (purpose_name purpose)))
+      all_purposes
+  in
+  let rule_errors =
+    List.concat_map
+      (fun (rule : Data.Balance_t.purpose_rule) ->
+        (if rule.primary = []
+         then [ Printf.sprintf "Armour rules: the purpose %s has no primary stat" (purpose_name rule.purpose) ]
+         else [])
+        @ List.filter_map
+            (fun stat ->
+              if List.mem stat sized
+              then None
+              else
+                Some
+                  (Printf.sprintf
+                     "Armour rules: the purpose %s draws the line %s, which has no size in line_sizes"
+                     (purpose_name rule.purpose)
+                     (stat_name stat)))
+            rule.lines)
+      rules.purposes
+  in
+  slot_errors @ size_errors @ purpose_errors @ rule_errors
+;;
+
+(* An armour piece lists the purposes it can drop as (none twice), its slot has a job in the armour rules, and each of
+   its triggers fires on an event every purpose it lists allows (#484). *)
+let armour_piece_error_messages (rules : Data.Balance_t.armour_rules) key (piece : Data.Equipment_t.equipment) =
+  let purpose_errors =
+    if piece.purposes = []
+    then [ Printf.sprintf "Equipment %s: it lists no purpose" key ]
+    else
+      List.map
+        (fun purpose -> Printf.sprintf "Equipment %s: it lists the purpose %s twice" key (purpose_name purpose))
+        (duplicates piece.purposes)
+  in
+  let job_errors =
+    if List.exists (fun (job : Data.Balance_t.slot_job) -> job.slot = piece.category) rules.jobs
+    then []
+    else [ Printf.sprintf "Equipment %s: its slot %s has no job in the armour rules" key (slot_name piece.category) ]
+  in
+  let events purpose =
+    match List.find_opt (fun (rule : Data.Balance_t.purpose_rule) -> rule.purpose = purpose) rules.purposes with
+    | Some rule -> rule.trigger_events
+    | None -> []
+  in
+  let trigger_errors =
+    List.concat_map
+      (fun (trigger : Data.Trigger_t.trigger) ->
+        List.filter_map
+          (fun purpose ->
+            if List.mem trigger.on (events purpose)
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Equipment %s: its trigger %s fires on %s, which the purpose %s does not allow"
+                   key
+                   trigger.key
+                   (event_name trigger.on)
+                   (purpose_name purpose)))
+          piece.purposes)
+      (Option.value piece.triggers ~default:[])
+  in
+  purpose_errors @ job_errors @ trigger_errors
+;;
+
+(* The armour check over a dataset: the rules of the Global balance entity, then every piece against them. No Balance
+   entity: nothing to check against. *)
+let armour_error_messages definitions =
+  match
+    List.find_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Balance { entity; _ } -> Some entity.Data.Balance_t.armour
+        | _ -> None)
+      definitions
+  with
+  | None -> []
+  | Some rules ->
+    armour_rules_error_messages rules
+    @ List.concat_map
+        (fun (definition : Data.Entity_t.entity_definition_internal) ->
+          match definition with
+          | `Equipment { key; entity; _ } -> armour_piece_error_messages rules key entity
+          | _ -> [])
+        definitions
 ;;
 
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
@@ -1095,6 +1319,27 @@ let channel_error_messages definitions =
        | _ -> None)
       definitions
   ;;
+
+(* A Cleanse node takes harm off allies or the caster (#49): one aimed at enemies is refused *)
+let cleanse_error_messages definitions =
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Skill { key; entity = skill; _ } ->
+        List.filter_map
+          (fun (n : Data.Skill_t.skill_action_cleanse_node) ->
+            if Data.Validation.cleanse_aims_at_allies n
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Skill %s: Cleanse node %s aims at enemies; a cleanse takes harm off allies or the caster \
+                    (target Ally, or a Self mechanic)"
+                   key n.name))
+          (Data.Validation.cleanse_nodes (`Requirement skill.execution_root))
+      | _ -> [])
+    definitions
+;;
 
 (* The screens show these texts as written (#450, #457), so the validation owns how long each may be: the
    limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
@@ -1222,7 +1467,8 @@ let sheet_stats (sheet : Data.Stat_t.stat_sheet) : (Data.Stat_t.stat_type * floa
     `ExperienceModifier, sheet.experience_modifier;
     `GoldModifier, sheet.gold_modifier;
     `LifeSteal, sheet.life_steal;
-    `HealthModifier, sheet.health_modifier
+    `HealthModifier, sheet.health_modifier;
+    `BlockChance, Option.value sheet.block_chance ~default:0.
   ]
 ;;
 
@@ -1265,30 +1511,97 @@ let character_sheet_error_messages definitions =
     definitions
 ;;
 
-(* What never attacks names no auto attack, everything else names one: a structure (the barn doors) and an animal
-   (skittish) have none, a monster or a hero without one is a data error (fey-rs #444) *)
+(* What never attacks names no auto attack, everything else names one: a structure (the barn doors), an animal
+   (skittish) and a character an Escort names (it gets the traveller brain, which never casts, fey-rs #479) have
+   none, a monster or a hero without one is a data error (fey-rs #444) *)
 let auto_attack_error_messages definitions =
+  let escorted = List.map snd (escorted_characters definitions) in
   List.filter_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
-      | `Character { key; entity; _ } ->
+      | `Character { key; entity; _ } as definition ->
         let never_attacks =
-          entity.Data.Character_t.structure = Some true || Option.is_some entity.skittish
+          entity.Data.Character_t.structure = Some true
+          || Option.is_some entity.skittish
+          || List.mem (Dataset.entity_reference_of_entity_definition definition) escorted
         in
         (match never_attacks, entity.auto_attack with
          | true, Some attack ->
            Some
              (Printf.sprintf
-                "Character %s: a structure or an animal never attacks, so it names no auto attack (it names %s)"
+                "Character %s: a structure, an animal or an escorted character never attacks, so it names no auto attack (it names %s)"
                 key
                 attack.key)
          | false, None ->
            Some
              (Printf.sprintf
-                "Character %s: names no auto attack; only a structure or an animal (skittish) goes without one"
+                "Character %s: names no auto attack; only a structure, an animal (skittish) or a character an Escort names goes without one"
                 key)
          | true, None | false, Some _ -> None)
       | _ -> None)
+    definitions
+;;
+
+(* A character's starting kit (starting_equipment, then starting_weapons) is all worn at once, by the rules of
+   fey_core's [Inventory::equip]: one piece per equipment category; one weapon in each hand, a two-hander taking
+   both; an off-hand weapon only of a category the main-hand weapon names in its off_hands. A non-player character
+   wears its kit with nothing in a bag, so a piece left over would sit unequipped (fey-rs #479) *)
+let kit_wear_error_messages definitions =
+  let find reference =
+    List.find_opt
+      (fun definition -> Dataset.entity_reference_of_entity_definition definition = reference)
+      definitions
+  in
+  let equipment =
+    List.filter_map (fun reference ->
+      match find reference with
+      | Some (`Equipment { entity; _ }) -> Some (reference.Data.Common_t.key, entity.Data.Equipment_t.category)
+      | _ -> None)
+  in
+  let weapons =
+    List.filter_map (fun reference ->
+      match find reference with
+      | Some (`Weapon { entity; _ }) -> Some (reference.Data.Common_t.key, entity.Data.Weapon_t.hand, entity)
+      | _ -> None)
+  in
+  let rec duplicate_categories = function
+    | [] -> []
+    | (key, category) :: rest ->
+      (match List.find_opt (fun (_, c) -> c = category) rest with
+       | Some (other, _) -> [ key, other ]
+       | None -> [])
+      @ duplicate_categories rest
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity; _ } ->
+        let pieces = equipment (Option.value entity.Data.Character_t.starting_equipment ~default:[]) in
+        let held = weapons (Option.value entity.starting_weapons ~default:[]) in
+        let in_hand hands = List.filter (fun (_, hand, _) -> List.mem hand hands) held in
+        let mains = in_hand [ `MainHand; `TwoHand ]
+        and offs = in_hand [ `OffHand; `TwoHand ] in
+        let names l = String.concat ", " (List.map (fun (k, _, _) -> k) l) in
+        List.map
+          (fun (a, b) ->
+            Printf.sprintf "Character %s: starting equipment %s and %s take the same slot" key a b)
+          (duplicate_categories pieces)
+        @ (if List.length mains > 1
+           then [ Printf.sprintf "Character %s: starting weapons %s cannot all be in the main hand" key (names mains) ]
+           else [])
+        @ (if List.length offs > 1
+           then [ Printf.sprintf "Character %s: starting weapons %s cannot all be in the off hand" key (names offs) ]
+           else [])
+        @ (match mains, offs with
+        | [ (main, `MainHand, main_entity) ], [ (off, `OffHand, off_entity) ]
+          when not (List.mem off_entity.Data.Weapon_t.category main_entity.Data.Weapon_t.off_hands) ->
+          [ Printf.sprintf
+              "Character %s: starting weapon %s does not allow %s in the off hand (its off_hands)"
+              key
+              main
+              off ]
+           | _ -> [])
+      | _ -> [])
     definitions
 ;;
 
@@ -1330,6 +1643,57 @@ let generator_error_messages definitions =
     Option.map
       (fun (p : Data.Room_prefab_t.room_prefab) -> p.generator)
       (List.assoc_opt reference prefabs)
+  in
+  let character_defs =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          Some ((Dataset.entity_reference_of_entity_definition definition).id, entity)
+        | _ -> None)
+      definitions
+  in
+  let character_radius (c : Data.Character_t.character) =
+    match c.body_radius with
+    | Some radius -> radius
+    | None ->
+      let base =
+        match c.character_type with
+        | `Adventurer -> Shared.radius_adventurer
+        | `Slime -> Shared.radius_slime
+        | `Boar -> Shared.radius_boar
+        | `Beast -> Shared.radius_beast
+      in
+      base
+      *. Option.fold
+           ~none:1.0
+           ~some:(fun (v : Data.Character_t.character_variant) -> v.scale.x)
+           c.variant
+  in
+  let rec spawned_by_node (node : Data.Quest_t.quest_node_internal) =
+    let spawn_characters (s : Data.Spawn_t.spawn) =
+      s.character.id
+      :: List.map
+           (fun (c : Data.Spawn_t.tier_companion) -> c.character.id)
+           (Option.value s.tier_companions ~default:[])
+    in
+    match node with
+    | `Sequence n -> List.concat_map spawned_by_node n.children
+    | `Parallel n -> List.concat_map spawned_by_node n.children
+    | `Protect n -> n.character.id :: spawned_by_node n.child
+    | `Wait _ -> []
+    | `Objective n ->
+      (match n.condition with
+       | `Channel c -> List.concat_map spawn_characters c.spawns
+       | _ -> [])
+    | `Action n ->
+      (match n.action with
+       | `Spawn a -> spawn_characters a.spawn
+       | `StartEscalation a -> [ a.spawn.id ]
+       | `StartDrains a -> [ a.spawn.id ]
+       | `SpawnAtRemains a -> [ a.character.id; a.remains_of.id ]
+       | `Rehome a -> [ a.character.id ]
+       | _ -> [])
   in
   let prefab_errors =
     List.concat_map
@@ -1379,6 +1743,39 @@ let generator_error_messages definitions =
             List.map
               (fun m -> Printf.sprintf "Stage %s generator: %s" stage_name m)
               (Mapgen_check.spec_problems ~prefab_kind spec)
+          in
+          let class_errors =
+            match spec.corridor_body_class with
+            | None -> []
+            | Some admitted ->
+              let quest_characters =
+                definitions
+                |> List.filter_map (fun (d : Data.Entity_t.entity_definition_internal) ->
+                     match d with
+                     | `Quest { entity; _ } when entity.stage.id = stage_name ->
+                       Some (spawned_by_node entity.root)
+                     | _ -> None)
+                |> List.concat
+              in
+              let adventurers =
+                character_defs
+                |> List.filter_map (fun (id, (c : Data.Character_t.character)) ->
+                     if c.character_type = `Adventurer then Some id else None)
+              in
+              (* Structures do not move, so corridors never have to let them through. *)
+              List.sort_uniq String.compare (quest_characters @ adventurers)
+              |> List.filter_map (fun id ->
+                   match List.assoc_opt id character_defs with
+                   | Some character
+                     when character.structure <> Some true && character_radius character > admitted ->
+                     Some
+                       (Printf.sprintf
+                          "Stage %s corridor body class %g does not admit character %s (radius %g)"
+                          stage_name
+                          admitted
+                          id
+                          (character_radius character))
+                   | _ -> None)
           in
           let bindings =
             List.filter_map
@@ -1546,7 +1943,7 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
         | _ -> [])
       definitions
   in
@@ -1554,6 +1951,11 @@ let generator_error_messages definitions =
 ;;
 
 let validate_entity_definitions dataset =
+  let reachability_closed_errors = Dataset.unreached_set_closure_errors dataset in
+  let unreached_entity_errors = Dataset.unreached_entity_errors dataset in
+  let missing_code_key_root_errors =
+    Dataset.reachability_root_key_errors (take_definitions dataset)
+  in
   let entity_definition_references = extract_entity_reference_definition dataset in
   let entity_reference_definitions_duplication_errors =
     List.filter
@@ -1591,8 +1993,6 @@ let validate_entity_definitions dataset =
   let interact_errors = interact_error_messages (take_definitions dataset) in
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
-  let weapon_class_errors = weapon_class_error_messages (take_definitions dataset) in
-  let weapon_pair_errors = weapon_pair_hand_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
@@ -1606,6 +2006,10 @@ let validate_entity_definitions dataset =
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
+  let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
+  let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
+  let armour_errors = armour_error_messages (take_definitions dataset) in
+  let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -1615,6 +2019,10 @@ let validate_entity_definitions dataset =
         })
       (entity_reference_definitions_error_messages
        @ entity_reference_error_messages
+       @ reachability_closed_errors
+       @ unreached_entity_errors
+       @ escort_character_errors (take_definitions dataset)
+       @ missing_code_key_root_errors
        @ anchor_ownership_errors
        @ chest_errors
        @ quest_anchor_subset_errors
@@ -1622,8 +2030,6 @@ let validate_entity_definitions dataset =
        @ interact_errors
        @ drop_table_errors
        @ tier_errors
-       @ weapon_class_errors
-       @ weapon_pair_errors
        @ basic_attack_swing_errors
        @ text_length_errors
        @ generator_errors
@@ -1636,7 +2042,11 @@ let validate_entity_definitions dataset =
        @ status_errors
        @ conversion_errors
        @ character_sheet_errors
-       @ auto_attack_errors)
+       @ auto_attack_errors
+       @ kit_wear_errors
+       @ free_skill_errors
+       @ armour_errors
+       @ cleanse_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

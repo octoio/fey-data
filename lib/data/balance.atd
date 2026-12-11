@@ -1,4 +1,213 @@
 type metadata <ocaml from="Common"> = abstract
+type faction <ocaml from="Character"> = abstract
+type equipment_category <ocaml from="Equipment"> = abstract
+type purpose <ocaml from="Equipment"> = abstract
+type stat_type <ocaml from="Stat"> = abstract
+type trigger_on <ocaml from="Trigger"> = abstract
+type int_range <ocaml from="Common"> = abstract
+type xp_chart <ocaml from="Common"> = abstract
+type faction_relation_kind = [ Hostile | Friendly ]
+
+(* A faction is friendly to itself (and is not listed); an unlisted pair is neutral; pairs are unordered. *)
+type faction_relation = {
+  a: faction;
+  b: faction;
+  relation: faction_relation_kind;
+}
+
+(* One value per rarity *)
+type rarity_sizes = {
+  common: float;
+  uncommon: float;
+  rare: float;
+  epic: float;
+  legendary: float;
+}
+
+(* One count range per rarity *)
+type rarity_counts = {
+  common: int_range;
+  uncommon: int_range;
+  rare: int_range;
+  epic: int_range;
+  legendary: int_range;
+}
+
+(* The job of an armour slot: the stat every piece of that slot gives, at its rarity's size *)
+type slot_job = {
+  slot: equipment_category;
+  stat: stat_type;
+  size: rarity_sizes;
+}
+
+(* The size of an extra line of armour, by rarity *)
+type line_size = {
+  stat: stat_type;
+  size: rarity_sizes;
+}
+
+(* What an armour purpose gives: one primary stat drawn from primary, extra lines drawn from lines, and the
+   events its pieces' triggers may fire on *)
+type purpose_rule = {
+  purpose: purpose;
+  primary: stat_type list;
+  lines: stat_type list;
+  trigger_events: trigger_on list;
+}
+
+(* What an armour piece gives, by its slot, its purpose and its rarity (#484). The slot's job, the little Armor
+   every piece keeps and the purpose's primary are the piece's fixed lines; its extra lines are drawn from its
+   purpose's lines, at the sizes of line_sizes. Every value is fixed for a rarity (no range). *)
+type armour_rules = {
+  (* one job per armour slot (Head, Shoulders, Chest, Back, Bracers, Hands, Legs, Feet); the expected hero of the
+     balance model wears one piece per job, in list order *)
+  jobs: slot_job list;
+  (* the little Armor every piece keeps *)
+  armor: rarity_sizes;
+  (* the size of the purpose's primary stat *)
+  primary: rarity_sizes;
+  (* how many extra lines a piece draws *)
+  extra_lines: rarity_counts;
+  (* the size of each stat an extra line can be, one per stat *)
+  line_sizes: line_size list;
+  (* one rule per purpose *)
+  purposes: purpose_rule list;
+}
+
+(* How a skill's level scales it when its own experience table does not say (#38) *)
+type skill_defaults = {
+  (* the power a skill gains per level above 1 (damage, heals, status magnitudes) when its table names none *)
+  power_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the cut of a skill's cooldown per level above 1 when its table names none *)
+  cooldown_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the largest cut per level a skill's table may set for its cooldown (a share, at most 1) *)
+  cooldown_per_level_max: float <ocaml valid="Validation.float_share">;
+  (* how many levels past level 1 still scale a skill; a higher level scales it no further *)
+  scaling_levels: int <ocaml valid="Validation.int_min 1">;
+}
+
+(* Kill XP, what a level gives and the default curves (#38) *)
+type progression = {
+  (* the character XP a kill pays per level of the victim *)
+  kill_xp: float <ocaml valid="Validation.float_positive">;
+  (* the share of kill XP lost per level the killer is above the victim *)
+  kill_xp_level_step: float <ocaml valid="Validation.float_share">;
+  (* the least share of kill XP a kill pays, however high the killer's level *)
+  kill_xp_floor: float <ocaml valid="Validation.float_share">;
+  (* the stat points every level a player character gains gives (#186) *)
+  points_per_level: int <ocaml valid="Validation.int_min 1">;
+  (* the Health a player character gains with each level by itself, points apart (#518) *)
+  health_per_level: float <ocaml valid="Validation.float_positive">;
+  (* the XP chart of every character and skill that names none of its own *)
+  default_xp_chart: xp_chart <ocaml valid="Validation.positive_xp_chart">;
+  (* how a skill's level scales it when its table does not say *)
+  skill_defaults: skill_defaults;
+}
+
+(* How much threat each kind of hit draws, and how long a fight lasts without activity (#38) *)
+type threat = {
+  (* the threat per point of damage dealt *)
+  damage: float <ocaml valid="Validation.float_positive">;
+  (* the threat per point healed *)
+  heal: float <ocaml valid="Validation.float_positive">;
+  (* the multiplier of a Threat-type hit (a taunt) *)
+  threat: float <ocaml valid="Validation.float_positive">;
+  (* the threat per point of mana restored *)
+  mana: float <ocaml valid="Validation.float_positive">;
+  (* the seconds without activity after which a threat table is dropped (the fight ends) *)
+  timeout_secs: float <ocaml valid="Validation.float_positive">;
+  (* the seconds a hit to or from a boss keeps it in that fight (the leash rule) *)
+  boss_fight_secs: float <ocaml valid="Validation.float_positive">;
+}
+
+(* What a kill drops, how many cards a pick offers and how close one stands to loot a corpse (#38) *)
+type loot = {
+  (* the chance a kill drops a skill book *)
+  skill_book_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the cards of every "pick one" offer: the skills a used book offers, the weapons of a cache, the cards
+     of a personal quest's offer *)
+  pick_options: int <ocaml valid="Validation.int_min 1">;
+  (* how close, on the ground plane, a character must stand to open a corpse *)
+  loot_range: float <ocaml valid="Validation.float_positive">;
+}
+
+(* The player's rest and regeneration rules: the flask, the revive of a fallen ally and the health globe (#38) *)
+type flask = {
+  (* the charges of a full flask *)
+  charges: int <ocaml valid="Validation.int_min 1">;
+  (* the share of its maximum health a drink heals *)
+  heal_fraction: float <ocaml valid="Validation.float_share">;
+  (* how long a drink heals over, in seconds *)
+  heal_secs: float <ocaml valid="Validation.float_positive">;
+  (* how long the flask cools after a drink, in seconds *)
+  cooldown_secs: float <ocaml valid="Validation.float_positive">;
+}
+
+type revive = {
+  (* how long a revive channel takes, in seconds *)
+  channel_secs: float <ocaml valid="Validation.float_positive">;
+  (* the share of its maximum mana a player revived by an ally comes back with *)
+  mana_fraction: float <ocaml valid="Validation.float_share">;
+  (* the share of its maximum health a reviver must have to start a revive, and pays when it completes *)
+  cost_fraction: float <ocaml valid="Validation.float_share">;
+}
+
+type globe = {
+  (* how long a health globe lies before it fades, in seconds *)
+  lifetime_secs: float <ocaml valid="Validation.float_positive">;
+}
+
+type survival = {
+  (* the healing flask: charges, heal and cooldown *)
+  flask: flask;
+  (* reviving a fallen ally: channel time, mana back, health cost *)
+  revive: revive;
+  (* the health globe a kill can leave *)
+  globe: globe;
+}
+
+(* How armour and resistance mitigate a hit, how a level difference changes damage, the attack speed limits and
+   the diminishing returns of crowd control (#38) *)
+type mitigation = {
+  (* the largest share of a hit that resistance removes (or adds, for a negative resistance) *)
+  cap: float <ocaml valid="Validation.float_open_share">;
+  (* how fast the mitigation curve rises towards its cap per point of resistance *)
+  decay: float <ocaml valid="Validation.float_positive">;
+}
+
+type level_difference = {
+  (* the share of damage gained per level the attacker is above the target (lost per level below) *)
+  damage_step: float <ocaml valid="Validation.float_positive">;
+  (* the level-difference damage factor stays within 1 plus or minus this share *)
+  damage_limit: float <ocaml valid="Validation.float_open_share">;
+}
+
+type attack_speed = {
+  (* the lowest AttackSpeed that counts: the auto-attack interval is the cooldown divided by AttackSpeed *)
+  min: float <ocaml valid="Validation.float_positive">;
+  (* the highest AttackSpeed that counts *)
+  max: float;
+} <ocaml valid="Validation.validate_attack_speed">
+
+type diminishing = {
+  (* how long, in seconds, a character must go without one kind of crowd control to take it at full length
+     again *)
+  window_secs: float <ocaml valid="Validation.float_positive">;
+  (* the share of its duration the 1st, 2nd, ... application of one kind of crowd control within the window
+     keeps; an application past the list is resisted *)
+  steps: float list <ocaml valid="Validation.validate_diminishing_steps">;
+}
+
+type combat = {
+  (* the mitigation curve of armour and resistance *)
+  mitigation: mitigation;
+  (* how a level difference between attacker and target changes damage *)
+  level_difference: level_difference;
+  (* the AttackSpeed limits *)
+  attack_speed: attack_speed;
+  (* the diminishing returns of crowd control *)
+  diminishing: diminishing;
+}
 
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
@@ -8,6 +217,7 @@ type metadata <ocaml from="Common"> = abstract
    with the level). *)
 type balance = {
   metadata: metadata;
+  faction_relations: faction_relation list <ocaml valid="Validation.validate_faction_relations">;
   party_health: float <ocaml valid="Validation.float_min 0.01">;
   party_damage: float <ocaml valid="Validation.float_min 0.01">;
   party_mana: float <ocaml valid="Validation.float_min 0.01">;
@@ -16,4 +226,18 @@ type balance = {
   monster_mana: float <ocaml valid="Validation.float_min 0.01">;
   monster_health_growth: float <ocaml valid="Validation.float_min 0.0">;
   monster_damage_growth: float <ocaml valid="Validation.float_min 0.0">;
+  (* the share of a blocked hit's damage that lands; the batch's balance check sets it *)
+  block_taken: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* what armour pieces give (#484) *)
+  armour: armour_rules;
+  (* kill XP, what a level gives and the default curves (#38) *)
+  progression: progression;
+  (* the threat weights and fight timers (#38) *)
+  threat: threat;
+  (* the skill book chance, the cards of a pick and the loot range (#38) *)
+  loot: loot;
+  (* the flask, revive and health globe numbers (#38) *)
+  survival: survival;
+  (* the mitigation, level difference, attack speed and crowd-control numbers (#38) *)
+  combat: combat;
 }

@@ -63,6 +63,7 @@ type skill_action_node_type =
   | Projectile
   | Move
   | Interrupt
+  | Cleanse
   ]
 
 type skill_action_sequence_node = {
@@ -85,16 +86,17 @@ type skill_action_delay_node = {
   delay: float;
 }
 
+type skill_animation_key = string <ocaml valid="Validation.string_min_length 1">
+
 (* Gameplay timing vs presentation: [duration] and [show_progress] are GAMEPLAY timing (how long
-   the action blocks the caster and whether a cast bar is shown). [animations] are PRESENTATION
-   cues only (Fey-owned AnimationSource entities); the sim passes the refs through unchanged and
-   each engine adapter decides what, if anything, to play. *)
+   the action blocks the caster and whether a cast bar is shown). [animations] holds presentation clip keys mapped
+   by the model's sidecar. A key without a mapping plays the client's fallback. *)
 type skill_action_animation_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   show_progress: bool;
   duration: float <ocaml valid="Validation.float_min 0.">;
-  animations: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `AnimationSource">;
+  animations: skill_animation_key list <ocaml valid="Validation.list_min_length 1">;
 }
 
 type skill_action_sound_node = {
@@ -175,14 +177,27 @@ type skill_action_move_node = {
 (* Cancels the running cast of each character the mechanic and team pick. The cost and cooldown of the target's
    cast are spent. Leaves no status behind, except [on_interrupt]: a status applied to each character whose cast
    was really cancelled (an idle one is untouched). Its target mechanic must be Selected, which stands for the
-   interrupted character *)
+   interrupted character. [blocked_by]: a character that carries this status is not interrupted and gets no
+   [on_interrupt] (an interrupt a target cannot suffer twice in a row: [on_interrupt] puts the same status) *)
 type skill_action_interrupt_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   target_mechanic: effect_target_mechanic_internal;
   target: effect_target;
   ?on_interrupt: status_effect option;
+  ?blocked_by: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
 } <ocaml valid="Validation.validate_interrupt_node">
+
+(* Takes every harmful status off each character the mechanic and team pick: every application put on by the world
+   (a hazard) or by a character hostile to the bearer, control and damage over time alike. What its bearer or its
+   allies put on it stays. Names no status: a new harmful status is cleansed without editing the skill. It aims at
+   allies or the caster only *)
+type skill_action_cleanse_node = {
+  skill_action_node_type <json name="type">: skill_action_node_type;
+  name: string;
+  target_mechanic: effect_target_mechanic_internal;
+  target: effect_target;
+}
 
 type skill_action_node_internal = 
   [ Sequence of skill_action_sequence_node
@@ -198,19 +213,8 @@ type skill_action_node_internal =
   | Projectile of skill_action_projectile_node
   | Move of skill_action_move_node
   | Interrupt of skill_action_interrupt_node
+  | Cleanse of skill_action_cleanse_node
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
-
-type skill_indicator_position = 
-  [ Character
-  | Mouse
-  | FromCharacterToMouse
-  ]
- 
-type skill_indicator <ocaml attr="deriving eq,show"> = {
-  model_reference: entity_reference <ocaml valid="Validation.entity_reference_of_type `Model">;
-  position: skill_indicator_position;
-  scale: vector3;
-}
 
 (* Skill progression: a skill earns [xp_per_use] XP for its caster each time a cast of it completes;
    levels follow [chart]. A skill without this table earns no XP. Each level above 1 makes the skill's Damage and Heal
@@ -250,7 +254,6 @@ type skill = {
   target_type: skill_target_type;
   execution_root: skill_action_requirement_node;
   cast_distance: cast_distance;
-  indicators: skill_indicator list;
   ?experience: skill_experience option;
   (* true: the caster may walk while this skill is cast and the cast runs on (movement skills); absent = a move input
      before the cast window ends cancels the cast, mana and cooldown coming back when nothing has landed

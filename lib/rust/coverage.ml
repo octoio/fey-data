@@ -19,6 +19,9 @@ type field_kind =
 type kind =
   | Variant
   | Field of field_kind
+  | Any_field
+      (* recorded for every field the data sets, whatever its kind; only the pipeline reads ask
+         for it (a required field is never a coverage item) *)
 
 type item =
   { type_key : string * string; (* (module, ATD type) *)
@@ -38,7 +41,8 @@ let describe item =
      | Variant -> "variant"
      | Field Optional_field -> "optional field"
      | Field Defaulted -> "field with a default"
-     | Field List_field -> "list field")
+     | Field List_field -> "list field"
+     | Any_field -> "field")
     item.name
     (fst item.type_key)
     (snd item.type_key)
@@ -168,6 +172,10 @@ and walk_field ctx used (entry : entry) members (field : Atd.Ast.field) : unit =
         | Some fk, Some v when is_set fk v ->
           Hashtbl.replace used { type_key = key_of entry; kind = Field fk; name = jname } ()
         | _ -> ());
+       (match inner with
+        | Some v when is_set List_field v ->
+          Hashtbl.replace used { type_key = key_of entry; kind = Any_field; name = jname } ()
+        | _ -> ());
        Option.iter (walk ctx used ~module_name:entry.module_name value_type) inner)
   | _ -> ()
 
@@ -198,18 +206,23 @@ let used_items ctx root (documents : Yojson.Safe.t list) : (item, unit) Hashtbl.
 
 (* ---- the allowlist ------------------------------------------------------ *)
 
-(* One row per line, `module.type.name: reason`; blank lines and `#` comments are skipped *)
-let parse_allowlist (text : string) : (string * string) list =
+(* The rows of a list file, `key: rest`, with their line number (from 1); blank lines and `#`
+   comments are skipped; a line with no colon is a row with no rest *)
+let numbered_rows (text : string) : (int * (string * string)) list =
   String.split_on_char '\n' text
-  |> List.map String.trim
-  |> List.filter (fun line -> line <> "" && line.[0] <> '#')
-  |> List.map (fun line ->
-    match String.index_opt line ':' with
-    | Some i ->
-      ( String.trim (String.sub line 0 i),
-        String.trim (String.sub line (i + 1) (String.length line - i - 1)) )
-    | None -> (line, ""))
+  |> List.mapi (fun i line -> (i + 1, String.trim line))
+  |> List.filter (fun (_, line) -> line <> "" && line.[0] <> '#')
+  |> List.map (fun (n, line) ->
+    ( n,
+      match String.index_opt line ':' with
+      | Some i ->
+        ( String.trim (String.sub line 0 i),
+          String.trim (String.sub line (i + 1) (String.length line - i - 1)) )
+      | None -> (line, "") ))
 ;;
+
+(* One row per line, `module.type.name: reason`; blank lines and `#` comments are skipped *)
+let parse_allowlist (text : string) : (string * string) list = List.map snd (numbered_rows text)
 
 (* The four verdicts of a row: `default`, `built`, `for #N` (an open issue) or `remove` *)
 let verdict_ok verdict =
@@ -310,4 +323,72 @@ let check ~allowlist_file ~root ?(other_roots = []) ~(modules : (string * Atd.As
       orphans_list
   in
   unused @ List.filter_map row_problem allowlist @ duplicates @ orphans
+;;
+
+(* ---- the pipeline reads ------------------------------------------------- *)
+
+(* fey-assets `pipeline/data-reads.txt`: one row per schema field a fey-assets script reads and the
+   game does not, `module.type.field: path/of/the/script.py`. The game's own code protects what it
+   reads; these rows protect what only the art pipeline reads (fey-rs#439: a field it read was
+   removed as dead data). A row's field must be in the schema and set by some entity. *)
+type pipeline_read =
+  { line : int;
+    key : string; (* `module.type.field`, the allowlist's key *)
+    script : string
+  }
+
+(* The rows of the file, or the problems of its malformed lines (with their line number) *)
+let parse_pipeline_reads ~reads_file (text : string) : (pipeline_read list, string list) result =
+  let row (line, (key, script)) =
+    if List.length (String.split_on_char '.' key) <> 3 || List.mem "" (String.split_on_char '.' key)
+    then Error (Printf.sprintf "%s:%d: `%s` is not `module.type.field: script`" reads_file line key)
+    else if script = ""
+    then Error (Printf.sprintf "%s:%d: row `%s` names no reading script" reads_file line key)
+    else Ok { line; key; script }
+  in
+  let rows = List.map row (numbered_rows text) in
+  match List.filter_map (function Error e -> Some e | Ok _ -> None) rows with
+  | [] -> Ok (List.filter_map Result.to_option rows)
+  | errors -> Error errors
+;;
+
+(* The problems of the rows against the schema and the data; empty when every row names a field
+   the schema has and some entity sets *)
+let check_pipeline_reads ~reads_file ~root ~(modules : (string * Atd.Ast.module_body) list)
+  ~(documents : Yojson.Safe.t list) (rows : pipeline_read list) : string list
+  =
+  let modules = List.map (fun (path, body) -> (Utils.module_of_file path, body)) modules in
+  let ctx = Main.build_context modules in
+  let fields =
+    List.concat_map
+      (fun (entry : entry) ->
+        match entry.expr with
+        | Atd.Ast.Record (_, fields, _) ->
+          List.filter_map
+            (function
+              | `Field (_, (name, _, annot), _) when not (is_ignored annot) ->
+                Some { type_key = key_of entry; kind = Any_field; name = json_name annot name }
+              | _ -> None)
+            fields
+        | _ -> [])
+      (reachable ctx [ root ])
+  in
+  let used = used_items ctx root documents in
+  List.filter_map
+    (fun { line; key; script } ->
+      match List.find_opt (fun f -> key_of_item f = key) fields with
+      | None ->
+        Some
+          (Printf.sprintf
+             "%s:%d: `%s` is read by %s in fey-assets but is not in the schema: change the \
+              script and this row first"
+             reads_file line key script)
+      | Some field when not (Hashtbl.mem used field) ->
+        Some
+          (Printf.sprintf
+             "%s:%d: `%s` is read by %s in fey-assets but no entity sets it: change the script \
+              and this row first"
+             reads_file line key script)
+      | Some _ -> None)
+    rows
 ;;

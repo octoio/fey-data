@@ -95,13 +95,16 @@ let crypt : G.generator_spec =
     pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
+    corridor_body_class = None;
     fill = `Combat;
     max_attempts = Some 64;
     candidates = Some 3;
     par = None;
     gates = None;
     sewer = None;
+    maze = None;
     water = None;
+    wildlife = None;
   }
 ;;
 
@@ -215,7 +218,7 @@ let test_par_must_not_be_upside_down () =
 let anchor_ref key = reference `Anchor key
 let character = minimal_character_reference
 
-let spawn_node id anchor : Data.Quest_t.quest_node_internal =
+let spawn_node_with_character id anchor character : Data.Quest_t.quest_node_internal =
   `Action
     { Data.Quest_t.node_type = `Action;
       id;
@@ -234,6 +237,9 @@ let spawn_node id anchor : Data.Quest_t.quest_node_internal =
               }
           }
     }
+;;
+
+let spawn_node id anchor = spawn_node_with_character id anchor character
 ;;
 
 let quest_of children : Data.Quest_t.quest =
@@ -470,6 +476,75 @@ let test_a_sewer_is_a_crypt_with_a_sluice_and_fords () =
     (has_problem ~substring:"only a Crypt generator is a sewer" { crypt with sewer; generator = `Forest })
 ;;
 
+(* A maze spec modelled on TheMaze: the entrance, the centre and the combat chambers only *)
+let maze_spec : G.generator_spec =
+  { crypt with
+    requirements =
+      [ requirement `Entrance 1 1 `Small; requirement `Boss 1 1 `Small; requirement `Combat 4 5 `Small ];
+    gates = None;
+    pinned = None;
+    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25 }
+  }
+;;
+
+let test_a_maze_is_a_crypt_without_sewer_or_gates () =
+  check (list string) "a crypt maze" [] (problems maze_spec);
+  check
+    bool
+    "gates"
+    true
+    (has_problem ~substring:"a maze has no sewer and no gates" { maze_spec with gates = Some gates_of_crypt });
+  check
+    bool
+    "forest"
+    true
+    (has_problem ~substring:"only a Crypt generator is a maze" { maze_spec with generator = `Forest })
+;;
+
+(* a maze holds the entrance, the centre (the boss's) and combat chambers, one entrance and one centre *)
+let test_a_maze_holds_only_its_entrance_centre_and_combat_rooms () =
+  let with_req r = { maze_spec with requirements = maze_spec.requirements @ [ r ] } in
+  check
+    bool
+    "rest"
+    true
+    (has_problem ~substring:"a maze has no rest room" (with_req (requirement `Rest 1 1 `Small)));
+  check
+    bool
+    "two boss rooms"
+    true
+    (has_problem
+       ~substring:"a maze has exactly one boss room"
+       { maze_spec with requirements = replace_role `Boss (requirement `Boss 1 2 `Small) maze_spec.requirements })
+;;
+
+(* TheMazeQuest's demands on TheMaze: the chest and its guard stand in the maze's centre, so they ask for the boss's
+   room and no treasure room (fey_core quest::role_of) *)
+let test_the_maze_quest_asks_for_no_treasure_room () =
+  let demands : Mapgen_check.slot_demand list =
+    [ { slot = `PackSpawn; count = 4; optional = false };
+      { slot = `BossSpawn; count = 1; optional = false };
+      { slot = `ExitPortal; count = 1; optional = false };
+      { slot = `Chest; count = 1; optional = false };
+      { slot = `ChestGuard; count = 1; optional = false }
+    ]
+  in
+  let raised = Mapgen_check.apply_demands maze_spec demands in
+  check
+    bool
+    "no treasure room"
+    false
+    (List.exists (fun (r : G.room_requirement) -> r.role = `Treasure) raised.requirements);
+  check (list string) "still a maze" [] (problems raised)
+;;
+
+(* a swamp's shrine stands on the boss island, so a swamp quest's shrine asks for no rest room *)
+let test_a_swamp_shrine_asks_for_no_rest_room () =
+  let swamp = { crypt with generator = `Swamp; requirements = [ requirement `Entrance 1 1 `Medium ] } in
+  let raised = Mapgen_check.apply_demands swamp [ { slot = `Shrine; count = 1; optional = false } ] in
+  check bool "no rest room" false (List.exists (fun (r : G.room_requirement) -> r.role = `Rest) raised.requirements)
+;;
+
 let test_only_a_forest_or_a_swamp_has_water_rules () =
   let water : G.water_rules option =
     Some
@@ -487,6 +562,13 @@ let test_only_a_forest_or_a_swamp_has_water_rules () =
   check bool "a swamp" false (has_problem ~substring:"water rules" { crypt with water; generator = `Swamp });
   check bool "a forest" false (has_problem ~substring:"water rules" { crypt with water; generator = `Forest });
   check bool "a crypt" true (has_problem ~substring:"only a Forest or a Swamp generator has water rules" { crypt with water })
+;;
+
+let test_only_a_forest_has_wildlife_rules () =
+  let wildlife : G.wildlife_rules option = Some { open_clearance = 16.5 } in
+  check bool "a forest" false (has_problem ~substring:"wildlife rules" { crypt with wildlife; generator = `Forest });
+  check bool "a crypt" true (has_problem ~substring:"only a Forest generator has wildlife rules" { crypt with wildlife });
+  check bool "a swamp" true (has_problem ~substring:"wildlife rules" { crypt with wildlife; generator = `Swamp })
 ;;
 
 (* ---- dataset rules ---- *)
@@ -650,6 +732,55 @@ let sound_world =
 
 let test_a_sound_generated_stage_has_no_errors () =
   check (list string) "no errors" [] (errors sound_world)
+;;
+
+let wide_character_world ?structure character_type =
+  let wide_ref = reference `Character "WideSpawn" in
+  let character_data : Data.Character_t.character =
+    { minimal_character with character_type; structure; body_radius = Some 0.6 }
+  in
+  let wide_character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Character;
+        key = "WideSpawn";
+        version = 1;
+        id = wide_ref.id;
+        entity = character_data
+      }
+  in
+  let narrow_spec = { crypt with corridor_body_class = Some 0.5 } in
+  let stage = [ anchor_definition "Spawn" (Some (binding `PlayerSpawn 0)) ] in
+  let anchors, spawns =
+    match character_type with
+    | `Adventurer -> [ "Spawn" ], []
+    | _ ->
+      ( [ "Spawn"; "Pack0" ],
+        [ anchor_definition "Pack0" (Some (binding `PackSpawn 0));
+          quest_definition (quest_of [ spawn_node_with_character 1 (anchor_ref "Pack0") wide_ref ])
+        ] )
+  in
+  prefabs @ (wide_character :: stage) @ spawns @ [ stage_definition anchors (Some narrow_spec) ]
+;;
+
+let test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors () =
+  let messages = errors (wide_character_world `Slime) in
+  check
+    bool
+    "names the character and radius"
+    true
+    (mentions ~substring:"WideSpawn:1 (radius 0.6)" messages)
+;;
+
+let test_stage_class_validation_skips_structures () =
+  List.iter
+    (fun character_type ->
+      check (list string) "anchored structure passes" []
+        (errors (wide_character_world ~structure:true character_type));
+      check bool "moving character of the same radius is refused" true
+        (mentions ~substring:"WideSpawn:1 (radius 0.6)"
+           (errors (wide_character_world ~structure:false character_type))))
+    [ `Adventurer; `Slime ]
 ;;
 
 let test_a_static_stage_is_not_checked () =
@@ -979,7 +1110,13 @@ let () =
           test_case "Impossible pins are refused" `Quick test_impossible_pins_are_refused;
           test_case "Par must not be upside down" `Quick test_par_must_not_be_upside_down;
           test_case "A sewer is a crypt with a sluice and fords" `Quick test_a_sewer_is_a_crypt_with_a_sluice_and_fords;
+          test_case "A maze is a crypt without sewer or gates" `Quick test_a_maze_is_a_crypt_without_sewer_or_gates;
+          test_case
+            "A maze holds only its entrance, centre and combat rooms"
+            `Quick
+            test_a_maze_holds_only_its_entrance_centre_and_combat_rooms;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
+          test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
         ] );
       ( "Quest demands",
@@ -991,10 +1128,14 @@ let () =
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;
           test_case "Water and cocoon demands ask for no room" `Quick test_water_and_cocoon_demands_ask_for_no_room;
           test_case "A chest guard demand asks for a treasure room" `Quick test_a_chest_guard_demand_asks_for_a_treasure_room;
+          test_case "The maze quest asks for no treasure room" `Quick test_the_maze_quest_asks_for_no_treasure_room;
+          test_case "A swamp shrine asks for no rest room" `Quick test_a_swamp_shrine_asks_for_no_rest_room;
           test_case "Lever and gate pack demands ask for no room" `Quick test_lever_and_gate_pack_demands_ask_for_no_room
         ] );
       ( "Dataset rules",
         [ test_case "A sound generated stage has no errors" `Quick test_a_sound_generated_stage_has_no_errors;
+          test_case "The corridor class names an oversized quest spawn" `Quick test_stage_class_validation_names_a_spawn_too_wide_for_its_corridors;
+          test_case "The corridor class skips structures" `Quick test_stage_class_validation_skips_structures;
           test_case "A static stage is not checked" `Quick test_a_static_stage_is_not_checked;
           test_case "Every anchor needs a binding" `Quick test_every_anchor_of_a_generated_stage_needs_a_binding;
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;

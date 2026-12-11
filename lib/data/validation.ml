@@ -6,6 +6,15 @@ let int_between min max (x : int) = int_min min x && int_max max x
 let float_min min (x : float) = min <= x
 let float_max max (x : float) = x <= max
 let float_positive (x : float) = Float.is_finite x && x > 0.
+
+(* A share: above 0 and at most 1 *)
+let float_share (x : float) = float_positive x && x <= 1.
+
+(* An open share: above 0 and below 1 *)
+let float_open_share (x : float) = float_positive x && x < 1.
+
+(* An XP chart whose every number is above 0 *)
+let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
@@ -14,6 +23,28 @@ let string_min_length min s = String.length s >= min
 
 let string_min_length_if_some min (s : string option) = Option.fold ~none:true ~some:(string_min_length min) s
 let string_length_between min max s = string_min_length min s && string_max_length max s
+
+let validate_faction_relations relations =
+  let pair relation =
+    if relation.Balance_t.a = relation.b then None
+    else Some (min relation.a relation.b, max relation.a relation.b)
+  in
+  let pairs = List.filter_map pair relations in
+  List.length pairs = List.length relations
+  && List.length (List.sort_uniq compare pairs) = List.length pairs
+;;
+
+(* The AttackSpeed limits: the lowest above 0 and below the highest *)
+let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
+let validate_diminishing_steps steps =
+  let rec non_increasing = function
+    | a :: (b :: _ as rest) -> b <= a && non_increasing rest
+    | _ -> true
+  in
+  steps <> [] && List.for_all (float_between 0. 1.) steps && non_increasing steps
+;;
 
 (* A tag is a '<' closed by a later '>': presentation markup (Unity rich text) has no place in game data *)
 let string_has_tag s =
@@ -28,10 +59,6 @@ let plain_text s = not (string_has_tag s)
 let plain_message s = string_min_length 1 s && plain_text s
 
 let plain_message_if_some (s : string option) = Option.fold ~none:true ~some:plain_message s
-
-let vector2_between min max { x; y } =
-  float_between min.x max.x x && float_between min.y max.y y
-;;
 
 let vector3_between (min : vector3) (max : vector3) ({ x; y; z } : vector3) =
   float_between min.x max.x x
@@ -113,6 +140,11 @@ let validate_quest (quest : Quest_t.quest) =
   validate_quest_node_ids quest && quest_optional_placement_ok ~in_parallel:false quest.root
 ;;
 
+(* The flanker's arrival status is the flanker's: no arrival without a flanker *)
+let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
+  Option.is_some drains.flanker || Option.is_none drains.flanker_arrives_under
+;;
+
 (* A controlled summon is steered for its lifetime, so it needs one *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   match node.controlled with
@@ -152,6 +184,26 @@ let validate_interrupt_node (n : Skill_t.skill_action_interrupt_node) =
   | Some _ -> false
 ;;
 
+(* A cleanse takes harm off allies or the caster, never off an enemy: its mechanic is Self, or it picks allies
+   (an Ally target, and a Team mechanic only of allies) *)
+let cleanse_aims_at_allies (n : Skill_t.skill_action_cleanse_node) =
+  match n.target_mechanic with
+  | `Self _ -> true
+  | `Team { team; _ } -> team = `Ally && n.target = `Ally
+  | `Selected _ | `Circle _ | `Rectangle _ | `Cone _ -> n.target = `Ally
+;;
+
+(* The Cleanse nodes of an action tree *)
+let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Cleanse n -> [ n ]
+  | `Sequence n -> List.concat_map cleanse_nodes n.children
+  | `Parallel n -> List.concat_map cleanse_nodes n.children
+  | `Requirement n -> cleanse_nodes n.child
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Interrupt _ -> []
+;;
+
 (* Whether a hit of the action tree satisfies [p] *)
 let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   match node with
@@ -159,7 +211,7 @@ let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
   | `Requirement n -> has_hit p n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ -> false
+  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
 ;;
 
 (* Whether a hit of the action tree revives *)
@@ -176,7 +228,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -220,9 +272,10 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
+  let cap_ok = Option.fold ~none:true ~some:(int_min 1) effect.max_stacks in
   match effect.dispel with
-  | Some true -> effect.scalers = [] && effect.durations = []
-  | Some false | None -> true
+  | Some true -> effect.scalers = [] && effect.durations = [] && effect.max_stacks = None
+  | Some false | None -> cap_ok
 ;;
 
 (* An enrage applies its effects to the monster itself: at least one, each applying (not dispelling) a
@@ -237,6 +290,28 @@ let validate_enrage_effects (effects : Effect_t.status_effect list) =
          | `Self _ -> true
          | _ -> false)
        effects
+;;
+
+(* A pack trait's below-health threshold is a fraction strictly between 0 and 1 *)
+let validate_low_health_below (x : float) = Float.is_finite x && x > 0. && x < 1.
+
+(* A pack trait does at least one thing (fey-rs #53) *)
+let validate_pack_trait (t : Pack_trait_t.pack_trait) =
+  Option.fold ~none:false ~some:(fun l -> l <> []) t.multipliers
+  || Option.is_some t.renew
+  || Option.is_some t.below_health
+  || t.hunts_healers = Some true
+;;
+
+(* A tier's pack traits: a share in (0, 1] and a non-empty list of PackTrait references, none twice *)
+let validate_pack_traits (p : Quest_t.pack_traits) =
+  Float.is_finite p.share
+  && p.share > 0.
+  && p.share <= 1.
+  && p.traits <> []
+  && List.for_all (fun (r : entity_reference) -> r.entity_type = `PackTrait) p.traits
+  && List.length (List.sort_uniq compare (List.map (fun (r : entity_reference) -> r.id) p.traits))
+     = List.length p.traits
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
@@ -268,6 +343,9 @@ let validate_cooldown_per_level (x : float option) =
 let share_if_some (x : float option) = Option.fold ~none:true ~some:(fun x -> x > 0. && x <= 1.) x
 
 let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 1) x
+
+(* A monster's own damage or Health growth, a factor on the global growth: 0 (flat) to 3 *)
+let validate_monster_growth (x : float option) = Option.fold ~none:true ~some:(float_between 0. 3.) x
 
 (* A trigger effect does exactly one thing *)
 let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
@@ -433,10 +511,8 @@ let validate_entity_definition_internal
   | `AudioClip { owner; id; entity_type; key; version; _ }
   | `Sound { owner; id; entity_type; key; version; _ }
   | `Image { owner; id; entity_type; key; version; _ }
-  | `SoundBank { owner; id; entity_type; key; version; _ }
   | `DropTable { owner; id; entity_type; key; version; _ }
   | `Character { owner; id; entity_type; key; version; _ }
-  | `AnimationSource { owner; id; entity_type; key; version; _ }
   | `Projectile { owner; id; entity_type; key; version; _ }
   | `Quest { owner; id; entity_type; key; version; _ }
   | `Anchor { owner; id; entity_type; key; version; _ }
@@ -446,14 +522,12 @@ let validate_entity_definition_internal
   | `RoomPrefab { owner; id; entity_type; key; version; _ }
   | `Achievement { owner; id; entity_type; key; version; _ }
   | `Balance { owner; id; entity_type; key; version; _ }
-  | `PersonalQuest { owner; id; entity_type; key; version; _ } ->
+  | `PersonalQuest { owner; id; entity_type; key; version; _ }
+  | `PackTrait { owner; id; entity_type; key; version; _ } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_quest_difficulty_type entity.difficulty_type
-  | `Cursor { owner; id; entity_type; key; version; entity } ->
-    validate_entity_definition ~owner ~entity_type ~key ~version ~id
-    && key = Entity_util.string_of_cursor_type entity.cursor_type
   | `Stat { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
     && key = Entity_util.string_of_stat_type entity.stat_type
@@ -502,6 +576,12 @@ let float_min_if_some min (x : float option) =
   match x with
   | None -> true
   | Some x -> Float.is_finite x && float_min min x
+;;
+
+let float_between_if_some min max (x : float option) =
+  match x with
+  | None -> true
+  | Some x -> Float.is_finite x && float_between min max x
 ;;
 
 (* An effect key (vfx.atd): lowercase words, digits and "-" in groups joined by "/". *)
@@ -660,17 +740,18 @@ let validate_prop_scale (scale : float option) =
   Option.fold ~none:true ~some:(fun s -> Float.is_finite s && s >= 0.1 && s <= 10.) scale
 ;;
 
+(* A prop stands on finite coordinates *)
+let stage_prop_finite (p : Stage_t.stage_prop) =
+  Float.is_finite p.x && Float.is_finite p.z && Option.fold ~none:true ~some:Float.is_finite p.yaw
+;;
+
 (* Scenery stands on finite ground coordinates *)
 let validate_stage_props (props : Stage_t.stage_prop list option) =
-  Option.fold
-    ~none:true
-    ~some:
-      (List.for_all (fun (p : Stage_t.stage_prop) ->
-         Float.is_finite p.x
-         && Float.is_finite p.z
-         && Option.fold ~none:true ~some:Float.is_finite p.yaw))
-    props
+  Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
+
+(* A character's carried prop sits at finite coordinates in the character's frame *)
+let validate_carried_prop (prop : Stage_t.stage_prop option) = Option.fold ~none:true ~some:stage_prop_finite prop
 
 (* A class lists at least one category, none twice *)
 let validate_weapon_class_categories (categories : Weapon_t.weapon_category list) =
@@ -685,20 +766,6 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
-(* The models of a weapon class: at least one, each held in a hand socket (MainHandAnchor, OffHandAnchor, TwoHandAnchor)
-   and put away on a hip or the back, no two held in one hand or put away on one place *)
-let validate_weapon_class_models (models : Weapon_class_t.weapon_class_model list) =
-  let held = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.held) models in
-  let away = List.map (fun (m : Weapon_class_t.weapon_class_model) -> m.sheathed) models in
-  let distinct l = List.length l = List.length (List.sort_uniq compare l) in
-  models <> []
-  && distinct held
-  && distinct away
-  && List.for_all (fun h -> h = `MainHandAnchor || h = `OffHandAnchor || h = `TwoHandAnchor) held
-  && List.for_all (fun a -> a = `HipLeftAnchor || a = `HipRightAnchor || a = `BackAnchor) away
-;;
-
-let validate_weapon_class_models_if_some = Option.fold ~none:true ~some:validate_weapon_class_models
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
 let prefab_id_regex = Re.Perl.compile_pat "^[a-z0-9]+(\\.[a-z0-9_]+)+$"

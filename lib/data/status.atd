@@ -118,4 +118,6 @@ type status = {
      its duration). Only a StatChange status: a hit over time, a control or a shield on the dead makes no sense. Absent
      or false: death clears it. *)
   ?keeps_through_death: bool option;
+  (* True: player cleanses and dispels cannot remove this status. *)
+  ?cannot_be_cleansed: bool option;
 } <ocaml valid="Validation.validate_keeps_through_death">

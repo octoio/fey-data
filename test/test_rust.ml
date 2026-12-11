@@ -175,6 +175,14 @@ let test_shared_constants_are_emitted () =
     "the clearance"
     (find_file files "constants")
     (Printf.sprintf "pub const DECOR_CLEARANCE: f32 = %.1f;" Gamedata.Shared.decor_clearance);
+  check_has
+    "the adventurer's radius"
+    (find_file files "constants")
+    "pub const RADIUS_ADVENTURER: f64 = 0.4;";
+  check_has
+    "the navigation classes"
+    (find_file files "constants")
+    "pub const NAV_CLASSES: [f64; 6] = [0.5, 0.75, 1.0, 1.5, 2.25, 3.5];";
   check_has "listed" (find_file files "mod") "pub mod constants;"
 ;;
 
@@ -382,6 +390,52 @@ let test_parse_allowlist () =
   check (list (pair string string)) "rows" [ ("a.b.C", "the reason: with colon"); ("bad", "") ] rows
 ;;
 
+(* ---- the pipeline reads (fey-assets pipeline/data-reads.txt) ----------- *)
+
+let pipeline_reads text docs =
+  match Rust.Coverage.parse_pipeline_reads ~reads_file:"reads.txt" text with
+  | Error problems -> problems
+  | Ok rows ->
+    Rust.Coverage.check_pipeline_reads
+      ~reads_file:"reads.txt"
+      ~root:("root", "root")
+      ~modules:[ coverage_schema ]
+      ~documents:(List.map Yojson.Safe.from_string docs)
+      rows
+;;
+
+let test_pipeline_read_set_field_passes () =
+  check (list string) "required and nested fields set" []
+    (pipeline_reads "# header\n\nroot.root.color: pipeline/a.py\nroot.side.len: pipeline/b.py\n" [ full_doc ])
+;;
+
+let test_pipeline_read_missing_field_fails () =
+  match pipeline_reads "root.root.models: pipeline/hero/extract.py\n" [ full_doc ] with
+  | [ p ] ->
+    check_has "line" p "reads.txt:1:";
+    check_has "script named" p "read by pipeline/hero/extract.py in fey-assets";
+    check_has "not in the schema" p "not in the schema: change the script and this row first"
+  | ps -> fail (Printf.sprintf "expected one problem, got %d" (List.length ps))
+;;
+
+let test_pipeline_read_unset_field_fails () =
+  match pipeline_reads "\nroot.root.note: pipeline/c.py\n" [ {|{"color": "Red", "shapes": []}|} ] with
+  | [ p ] ->
+    check_has "line" p "reads.txt:2:";
+    check_has "script named" p "read by pipeline/c.py";
+    check_has "no entity" p "no entity sets it"
+  | ps -> fail (Printf.sprintf "expected one problem, got %d" (List.length ps))
+;;
+
+let test_pipeline_read_malformed_row_fails () =
+  match pipeline_reads "root.root.color: a.py\n# c\nroot.color\nroot.root.note:\n" [ full_doc ] with
+  | [ a; b ] ->
+    check_has "no field part" a "reads.txt:3:";
+    check_has "no script" b "reads.txt:4:";
+    check_has "no script says it" b "names no reading script"
+  | ps -> fail (Printf.sprintf "expected two problems, got %d" (List.length ps))
+;;
+
 let () =
   run
     "Rust generator"
@@ -417,7 +471,11 @@ let () =
           test_case "json name" `Quick test_coverage_json_name;
           test_case "empty lists" `Quick test_coverage_empty_lists;
           test_case "defaults and null" `Quick test_coverage_defaults_and_null;
-          test_case "allowlist parsing" `Quick test_parse_allowlist
+          test_case "allowlist parsing" `Quick test_parse_allowlist;
+          test_case "pipeline read of a set field passes" `Quick test_pipeline_read_set_field_passes;
+          test_case "pipeline read of a missing field fails" `Quick test_pipeline_read_missing_field_fails;
+          test_case "pipeline read of an unset field fails" `Quick test_pipeline_read_unset_field_fails;
+          test_case "pipeline read malformed row fails" `Quick test_pipeline_read_malformed_row_fails
         ] )
     ]
 ;;

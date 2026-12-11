@@ -12,6 +12,7 @@ type stage_theme =
   | Crypt
   | Swamp
   | Sewer
+  | Maze
   ]
 
 (* What an obstacle looks like on the client; the simulation never reads it. *)
@@ -66,7 +67,8 @@ type stage_prop = {
 (* Which ground a ground zone is. Water is walkable but slows everyone inside it to 60% speed (unless the character
    swims); Dry is the ground on an island; Boardwalk is the ground under a boardwalk, walked exactly like Dry but
    with its own look and footstep sound. Road (a packed dirt road or yard), Tilled (a ploughed field) and Mud
-   (trampled mud) are walked exactly like Dry too: they only change how the ground is painted and how it sounds. *)
+   (trampled mud) are walked exactly like Dry too: they only change how the ground is painted and how it sounds. Paved (the stone flags of a bridge, a square or a
+   yard) is walked exactly like Dry: it changes only how the ground is painted and how it sounds. *)
 type ground_kind =
   [ Water
   | Dry
@@ -74,6 +76,7 @@ type ground_kind =
   | Road
   | Tilled
   | Mud
+  | Paved
   ]
 
 (* A patch of ground, in stage coordinates: a circle ([radius]) or an oriented box ([half_x], [half_z], turned by [yaw]
@@ -125,4 +128,8 @@ type stage = {
      its position by the anchor's [binding]. The stage's own [obstacles] and anchor transforms stay as the hand-made
      version, used while generation is off. Every anchor of a stage with a generator must have a binding. *)
   ?generator: generator_spec option;
+  (* true: the stage's walls block what the party sees: a body that no living party member has a line of sight to,
+     within the sight radius, is not sent to the client and the fog clears only where a member can see (the maze,
+     fey-rs #541). Absent = false: what the party sees is a distance only. *)
+  ?walls_block_sight: bool option;
 }

@@ -62,27 +62,6 @@
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
 
 (rule
- (targets animation_j.ml animation_j.mli)
- (deps animation.atd)
- (mode fallback)
- (action
-  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets animation_t.ml animation_t.mli)
- (deps animation.atd)
- (mode fallback)
- (action
-  (run atdgen -t %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets animation_v.ml animation_v.mli)
- (deps animation.atd)
- (mode fallback)
- (action
-  (run atdgen -v %{deps} -deriving-conv "eq,show")))
-
-(rule
  (targets audio_j.ml audio_j.mli)
  (deps audio.atd)
  (mode fallback)
@@ -162,27 +141,6 @@
 (rule
  (targets common_v.ml common_v.mli)
  (deps common.atd)
- (mode fallback)
- (action
-  (run atdgen -v %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets cursor_j.ml cursor_j.mli)
- (deps cursor.atd)
- (mode fallback)
- (action
-  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets cursor_t.ml cursor_t.mli)
- (deps cursor.atd)
- (mode fallback)
- (action
-  (run atdgen -t %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets cursor_v.ml cursor_v.mli)
- (deps cursor.atd)
  (mode fallback)
  (action
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
@@ -330,6 +288,27 @@
 (rule
  (targets model_v.ml model_v.mli)
  (deps model.atd)
+ (mode fallback)
+ (action
+  (run atdgen -v %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets pack_trait_j.ml pack_trait_j.mli)
+ (deps pack_trait.atd)
+ (mode fallback)
+ (action
+  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets pack_trait_t.ml pack_trait_t.mli)
+ (deps pack_trait.atd)
+ (mode fallback)
+ (action
+  (run atdgen -t %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets pack_trait_v.ml pack_trait_v.mli)
+ (deps pack_trait.atd)
  (mode fallback)
  (action
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
@@ -725,9 +704,6 @@
   anchor_j
   anchor_t
   anchor_v
-  animation_j
-  animation_t
-  animation_v
   audio_j
   audio_t
   audio_v
@@ -740,9 +716,6 @@
   common_j
   common_t
   common_v
-  cursor_j
-  cursor_t
-  cursor_v
   drop_j
   drop_t
   drop_v
@@ -764,6 +737,9 @@
   model_j
   model_t
   model_v
+  pack_trait_j
+  pack_trait_t
+  pack_trait_v
   personal_quest_j
   personal_quest_t
   personal_quest_v

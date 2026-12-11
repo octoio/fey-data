@@ -1,0 +1,41 @@
+type metadata <ocaml from="Common"> = abstract
+type stat_type <ocaml from="Stat"> = abstract
+type status_effect <ocaml from="Effect"> = abstract
+
+(* The pixel glyph a monster's plate draws beside the trait's word (the metadata title). *)
+type trait_glyph =
+  [ Shield
+  | Boot
+  | Flame
+  | Eye
+  ]
+
+(* A factor on one derived stat of the body, applied like a tier affix: [(multiplier - 1) * derived] is added. *)
+type trait_multiplier = {
+  stat: stat_type;
+  multiplier: float <ocaml valid="Validation.float_positive">;
+}
+
+(* Applied to the body at its spawn, then every [every] seconds while it lives. Each effect targets Self. *)
+type renewed_effects = {
+  every: float <ocaml valid="Validation.float_min 1.">;
+  effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+}
+
+(* Applied once, the first time the body's health falls under [below] of its maximum. Each effect targets Self. *)
+type low_health_effects = {
+  below: float <ocaml valid="Validation.validate_low_health_below">;
+  effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+}
+
+(* A trait a monster pack carries on a run tier (the tier's [pack_traits], quest.atd; fey-rs #53): every member of the
+   pack gets it, and its plate shows the glyph and the metadata title. [hunts_healers]: the body goes for a healer
+   first, like a definition with that flag. A trait does at least one thing. *)
+type pack_trait = {
+  metadata: metadata;
+  glyph: trait_glyph;
+  ?multipliers: trait_multiplier list option;
+  ?renew: renewed_effects option;
+  ?below_health: low_health_effects option;
+  ?hunts_healers: bool option;
+} <ocaml valid="Validation.validate_pack_trait">

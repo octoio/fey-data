@@ -186,7 +186,6 @@ let minimal_skill =
     target_type = `Enemy;
     execution_root = minimal_execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;
@@ -213,9 +212,7 @@ let minimal_equipment =
     category = `Head;
     quality = `Common;
     icon_reference = minimal_entity_reference;
-    base_stat_affixes = [];
-    random_stat_affix_count = minimal_int_range;
-    random_stat_affixes = [];
+    purposes = [ `Guardian ];
     triggers = None;
     min_level = None;
     visual = None
@@ -256,8 +253,7 @@ let minimal_skill_book_entity_definition : Data.Entity_t.entity_definition_inter
 (* Minimal valid weapon class *)
 let minimal_weapon_class =
   { Data.Weapon_class_t.metadata = minimal_metadata;
-    categories = [ `OneHandSword ];
-    models = None
+    categories = [ `OneHandSword ]
   }
 ;;
 
@@ -272,9 +268,70 @@ let minimal_weapon_class_entity_definition : Data.Entity_t.entity_definition_int
     }
 ;;
 
+(* Minimal armour rules: no job, no purpose *)
+let minimal_rarity_sizes : Data.Balance_t.rarity_sizes =
+  { common = 0.0; uncommon = 0.0; rare = 0.0; epic = 0.0; legendary = 0.0 }
+;;
+
+let minimal_rarity_counts : Data.Balance_t.rarity_counts =
+  { common = minimal_int_range;
+    uncommon = minimal_int_range;
+    rare = minimal_int_range;
+    epic = minimal_int_range;
+    legendary = minimal_int_range
+  }
+;;
+
+let minimal_armour_rules : Data.Balance_t.armour_rules =
+  { jobs = [];
+    armor = minimal_rarity_sizes;
+    primary = minimal_rarity_sizes;
+    extra_lines = minimal_rarity_counts;
+    line_sizes = [];
+    purposes = []
+  }
+;;
+
+(* The shipped progression and threat numbers (#38) *)
+let minimal_progression : Data.Balance_t.progression =
+  { kill_xp = 25.0;
+    kill_xp_level_step = 0.1;
+    kill_xp_floor = 0.1;
+    points_per_level = 3;
+    health_per_level = 3.0;
+    default_xp_chart = { base = 100; increment = 50.0; growth = 1.25 };
+    skill_defaults =
+      { power_per_level = 0.05; cooldown_per_level = 0.01; cooldown_per_level_max = 0.1; scaling_levels = 10 }
+  }
+;;
+
+let minimal_threat : Data.Balance_t.threat =
+  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
+;;
+
+let minimal_loot : Data.Balance_t.loot =
+  { skill_book_chance = 0.05; pick_options = 3; loot_range = 3.0 }
+;;
+
+let minimal_survival : Data.Balance_t.survival =
+  { flask = { charges = 3; heal_fraction = 0.4; heal_secs = 2.0; cooldown_secs = 10.0 };
+    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5 };
+    globe = { lifetime_secs = 20.0 }
+  }
+;;
+
+let minimal_combat : Data.Balance_t.combat =
+  { mitigation = { cap = 0.7; decay = 0.01 };
+    level_difference = { damage_step = 0.03; damage_limit = 0.3 };
+    attack_speed = { min = 0.25; max = 4.0 };
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] }
+  }
+;;
+
 (* Minimal valid balance *)
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    faction_relations = [];
     party_health = 1.0;
     party_damage = 1.0;
     party_mana = 1.0;
@@ -282,7 +339,14 @@ let minimal_balance =
     monster_damage = 1.0;
     monster_mana = 1.0;
     monster_health_growth = 1.0;
-    monster_damage_growth = 1.0
+    monster_damage_growth = 1.0;
+    block_taken = 0.5;
+    armour = minimal_armour_rules;
+    progression = minimal_progression;
+    threat = minimal_threat;
+    loot = minimal_loot;
+    survival = minimal_survival;
+    combat = minimal_combat
   }
 ;;
 
@@ -294,6 +358,29 @@ let minimal_balance_entity_definition : Data.Entity_t.entity_definition_internal
       version = 1;
       id = "ownr:Balance:Global:1";
       entity = minimal_balance
+    }
+;;
+
+(* A balance whose faction relations are the shipped ones toward the party: the monster factions are hostile
+   to the Adventurers, the Folk friendly *)
+let party_balance_entity_definition : Data.Entity_t.entity_definition_internal =
+  let pair b relation = { Data.Balance_t.a = `Adventurers; b; relation } in
+  `Balance
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Balance;
+      key = "Global";
+      version = 1;
+      id = "ownr:Balance:Global:1";
+      entity =
+        { minimal_balance with
+          faction_relations =
+            [ pair `Folk `Friendly;
+              pair `Wilds `Hostile;
+              pair `Slimes `Hostile;
+              pair `Crypt `Hostile;
+              pair `Bandits `Hostile
+            ]
+        }
     }
 ;;
 
@@ -324,6 +411,28 @@ let minimal_personal_quest_entity_definition : Data.Entity_t.entity_definition_i
       version = 1;
       id = "ownr:PersonalQuest:First:1";
       entity = minimal_personal_quest
+    }
+;;
+
+(* Minimal valid pack trait *)
+let minimal_pack_trait =
+  { Data.Pack_trait_t.metadata = minimal_metadata;
+    glyph = `Eye;
+    multipliers = None;
+    renew = None;
+    below_health = None;
+    hunts_healers = Some true
+  }
+;;
+
+let minimal_pack_trait_entity_definition : Data.Entity_t.entity_definition_internal =
+  `PackTrait
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `PackTrait;
+      key = "Hunters";
+      version = 1;
+      id = "ownr:PackTrait:Hunters:1";
+      entity = minimal_pack_trait
     }
 ;;
 
@@ -387,7 +496,8 @@ let minimal_status =
     break_burst = None;
     triggers = None;
     vfx = None;
-    keeps_through_death = None
+    keeps_through_death = None;
+    cannot_be_cleansed = None
   }
 ;;
 
@@ -455,7 +565,8 @@ let minimal_stat_sheet =
     gold_modifier = 0.0;
     life_steal = 0.0;
     health_modifier = 1.0;
-    health_globe_chance = None
+    health_globe_chance = None;
+    block_chance = None
   }
 ;;
 
@@ -472,7 +583,10 @@ let minimal_character =
     drop_table = minimal_entity_reference;
     foot_step_sound = minimal_entity_reference;
     hit_sound = minimal_entity_reference;
+    hurt_sound = None;
     death_sound = None;
+    female_hurt_sound = None;
+    female_death_sound = None;
     xp_chart = None;
     enrage = None;
     hunts_healers = None;
@@ -484,6 +598,8 @@ let minimal_character =
     first_personal_quest = None;
     personal_quests = None;
     level = None;
+    damage_growth = None;
+    health_growth = None;
     level_growth = None;
     rank = None;
     nest = None;
@@ -492,7 +608,8 @@ let minimal_character =
     skittish = None;
     director_cost = None;
     model_family = None;
-    visual_layers = None
+    visual_layers = None;
+    carried_prop = None
   }
 ;;
 
@@ -547,27 +664,6 @@ let minimal_image_entity_definition : Data.Entity_t.entity_definition_internal =
       version = 1;
       id = "ownr:Image:MinimalImage:1";
       entity = minimal_image
-    }
-;;
-
-(* Minimal valid cursor *)
-let minimal_vector2 = { Data.Common_t.x = 0.0; y = 0.0 }
-
-let minimal_cursor =
-  { Data.Cursor_t.cursor_type = `General;
-    icon_reference = minimal_entity_reference;
-    hot_spot = minimal_vector2
-  }
-;;
-
-let minimal_cursor_entity_definition : Data.Entity_t.entity_definition_internal =
-  `Cursor
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `Cursor;
-      key = "MinimalCursor";
-      version = 1;
-      id = "ownr:Cursor:MinimalCursor:1";
-      entity = minimal_cursor
     }
 ;;
 
@@ -648,30 +744,6 @@ let minimal_sound_entity_definition : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
-(* Minimal valid sound_bank *)
-let minimal_sound_bank =
-  { Data.Audio_t.hit_miss = minimal_entity_reference;
-    item_received = minimal_entity_reference;
-    gold_received = minimal_entity_reference;
-    level_up = minimal_entity_reference;
-    menu_open = minimal_entity_reference;
-    menu_close = minimal_entity_reference;
-    equipped = minimal_entity_reference;
-    message = minimal_entity_reference
-  }
-;;
-
-let minimal_sound_bank_entity_definition : Data.Entity_t.entity_definition_internal =
-  `SoundBank
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `SoundBank;
-      key = "MinimalSoundBank";
-      version = 1;
-      id = "ownr:SoundBank:MinimalSoundBank:1";
-      entity = minimal_sound_bank
-    }
-;;
-
 (* Minimal valid drop_table *)
 let minimal_gold_rule : Data.Drop_t.gold_rule =
   { Data.Drop_t.chance = 0.5; amount = minimal_int_range }
@@ -704,25 +776,6 @@ let minimal_drop_table_entity_definition : Data.Entity_t.entity_definition_inter
       version = 1;
       id = "ownr:DropTable:MinimalDropTable:1";
       entity = minimal_drop_table
-    }
-;;
-
-(* Minimal valid animation_source *)
-let minimal_animation_source_internal =
-  { Data.Animation_t.cue = `AttackGeneric;
-    variant = 0;
-    looping = false
-  }
-;;
-
-let minimal_animation_source_entity_definition : Data.Entity_t.entity_definition_internal =
-  `AnimationSource
-    { Data.Entity_t.owner = "ownr";
-      entity_type = `AnimationSource;
-      key = "MinimalAnimationSource";
-      version = 1;
-      id = "ownr:AnimationSource:MinimalAnimationSource:1";
-      entity = minimal_animation_source_internal
     }
 ;;
 
@@ -812,7 +865,6 @@ let skill_with_projectile =
     target_type = `Enemy;
     execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
-    indicators = [];
     experience = None;
     walk_while_casting = None;
     cancels_cast = None;
@@ -1057,7 +1109,8 @@ let minimal_stage =
     ground = None;
     gates = None;
     decor = None;
-    generator = None
+    generator = None;
+    walls_block_sight = None
   }
 ;;
 

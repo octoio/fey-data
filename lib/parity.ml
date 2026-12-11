@@ -11,13 +11,10 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `AudioClip _ -> `AudioClip
   | `Sound _ -> `Sound
   | `Image _ -> `Image
-  | `Cursor _ -> `Cursor
   | `Stat _ -> `Stat
   | `Quality _ -> `Quality
-  | `SoundBank _ -> `SoundBank
   | `DropTable _ -> `DropTable
   | `Character _ -> `Character
-  | `AnimationSource _ -> `AnimationSource
   | `Projectile _ -> `Projectile
   | `Quest _ -> `Quest
   | `QuestDifficulty _ -> `QuestDifficulty
@@ -29,6 +26,7 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `Achievement _ -> `Achievement
   | `Balance _ -> `Balance
   | `PersonalQuest _ -> `PersonalQuest
+  | `PackTrait _ -> `PackTrait
 ;;
 
 let test_stat_sheet_parity
@@ -58,7 +56,8 @@ let test_stat_sheet_parity
      gold_modifier;
      life_steal;
      health_modifier;
-     health_globe_chance
+     health_globe_chance;
+     block_chance
    } :
     Data.Stat_t.stat_sheet)
   : int
@@ -90,10 +89,5 @@ let test_stat_sheet_parity
   | `LifeSteal -> Int.of_float life_steal
   | `HealthModifier -> Int.of_float health_modifier
   | `HealthGlobeChance -> Int.of_float (Option.value health_globe_chance ~default:0.)
-;;
-
-let test_animation_parity (animation_source : Data.Animation_t.animation_source)
-  : Data.Animation_t.animation_cue
-  =
-  animation_source.cue
+  | `BlockChance -> Int.of_float (Option.value block_chance ~default:0.)
 ;;

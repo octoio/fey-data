@@ -56,6 +56,10 @@ let spec_problems
   if c.branch_len.min > c.branch_len.max
   then pushf "branch length [%d, %d]: min > max" c.branch_len.min c.branch_len.max;
   if Option.value spec.party_size ~default:4 = 0 then push "party size 0";
+  (match spec.corridor_body_class with
+   | None -> ()
+   | Some class_ when List.mem class_ Shared.nav_classes -> ()
+   | Some class_ -> pushf "corridor body class %g is not a navigation class" class_);
   let longest = c.main_path.max in
   let farthest_reqs = List.filter farthest spec.requirements in
   if List.length farthest_reqs > 1
@@ -167,8 +171,23 @@ let spec_problems
     match spec.gates with
     | Some { shortcuts = false; locked = Some _ } -> ()
     | _ -> push "a sewer has a locked gate (its sluice) and no shortcut gates (loops are fords)");
+  if Option.is_some spec.maze
+  then (
+    if spec.generator <> `Crypt then push "only a Crypt generator is a maze";
+    if Option.is_some spec.sewer || Option.is_some spec.gates
+    then push "a maze has no sewer and no gates";
+    List.iter
+      (fun (r : room_requirement) ->
+        match r.role with
+        | (`Entrance | `Boss) when r.min <> 1 || r.max <> 1 ->
+          pushf "a maze has exactly one %s room" (role_name r.role)
+        | `Entrance | `Boss | `Combat -> ()
+        | other -> pushf "a maze has no %s room" (role_name other))
+      spec.requirements);
   if Option.is_some spec.water && spec.generator = `Crypt
   then push "only a Forest or a Swamp generator has water rules";
+  if Option.is_some spec.wildlife && spec.generator <> `Forest
+  then push "only a Forest generator has wildlife rules";
   List.rev !out
 ;;
 
@@ -194,6 +213,8 @@ let slot_order : anchor_slot -> int = function
   | `CallSpawn -> 16
   | `EntranceLamp -> 17
   | `Brazier -> 18
+  | `ForestThicket -> 19
+  | `ForestDeepThicket -> 20
 ;;
 
 type slot_demand =
@@ -268,11 +289,14 @@ let demands (quest : Data.Quest_t.quest) (bindings : (string * anchor_binding) l
          (List.map (fun (slot, (count, optional)) -> { slot; count; optional }) !by_slot))
 ;;
 
-let role_of_slot : anchor_slot -> room_role option = function
+(* The room role a demanded slot asks for, as fey_core's [quest::role_of]: the swamp's shrine is on the boss island
+   (the builder makes it), so a swamp quest that names the shrine asks for no rest room; a maze's chest is in its
+   centre, the boss's room (fey-rs #541). *)
+let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = function
   | `PackSpawn -> Some `Combat
   | `BossSpawn | `ExitPortal -> Some `Boss
-  | `Shrine -> Some `Rest
-  | `Chest | `ChestGuard -> Some `Treasure
+  | `Shrine -> if spec.generator = `Swamp then None else Some `Rest
+  | `Chest | `ChestGuard -> if Option.is_some spec.maze then Some `Boss else Some `Treasure
   | `ObjectiveZone -> Some `Objective
   | `PlayerSpawn
   | `EntryPortal
@@ -285,7 +309,9 @@ let role_of_slot : anchor_slot -> room_role option = function
   | `Healing
   | `Lever
   | `GatePack
-  | `CallSpawn -> None
+  | `CallSpawn
+  | `ForestThicket
+  | `ForestDeepThicket -> None
 ;;
 
 let new_requirement role n size : room_requirement =
@@ -306,7 +332,7 @@ let new_requirement role n size : room_requirement =
 (* The spec with its requirements raised so the layout carries every demanded anchor; a demanded room becomes hard *)
 let apply_demands (spec : generator_spec) (demands : slot_demand list) : generator_spec =
   let apply (spec : generator_spec) d =
-    match role_of_slot d.slot with
+    match role_of_slot spec d.slot with
     | None -> spec
     | Some role ->
       let reqs = spec.requirements in
