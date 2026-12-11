@@ -65,7 +65,7 @@ let extract_entity_reference_definition dataset : Data.Common_t.entity_reference
 ;;
 
 let extract_entity_reference_from_skill_entity
-  Data.Skill_t.{ icon_reference; indicators; execution_root; _ }
+  Data.Skill_t.{ icon_reference; execution_root; _ }
   =
   let rec extract_entity_reference_from_skill_action_node
     (node : Data.Skill_t.skill_action_node_internal)
@@ -93,9 +93,6 @@ let extract_entity_reference_from_skill_entity
       @ Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
   in
   [ icon_reference ]
-  @ List.map
-      (fun (indicator : Data.Skill_t.skill_indicator) -> indicator.model_reference)
-      indicators
   @ extract_entity_reference_from_skill_action_node execution_root.child
 ;;
 

@@ -216,18 +216,6 @@ type skill_action_node_internal =
   | Cleanse of skill_action_cleanse_node
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
-type skill_indicator_position = 
-  [ Character
-  | Mouse
-  | FromCharacterToMouse
-  ]
- 
-type skill_indicator <ocaml attr="deriving eq,show"> = {
-  model_reference: entity_reference <ocaml valid="Validation.entity_reference_of_type `Model">;
-  position: skill_indicator_position;
-  scale: vector3;
-}
-
 (* Skill progression: a skill earns [xp_per_use] XP for its caster each time a cast of it completes;
    levels follow [chart]. A skill without this table earns no XP. Each level above 1 makes the skill's Damage and Heal
    hits [power_per_level] stronger (default 0.05) and its cooldown [cooldown_per_level] shorter (default 0.01),
@@ -266,7 +254,6 @@ type skill = {
   target_type: skill_target_type;
   execution_root: skill_action_requirement_node;
   cast_distance: cast_distance;
-  indicators: skill_indicator list;
   ?experience: skill_experience option;
   (* true: the caster may walk while this skill is cast and the cast runs on (movement skills); absent = a move input
      before the cast window ends cancels the cast, mana and cooldown coming back when nothing has landed
