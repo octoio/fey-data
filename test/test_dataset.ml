@@ -319,6 +319,27 @@ let test_extract_entity_reference_from_character () =
     (List.length character_refs >= 4)
 ;;
 
+let test_extract_entity_reference_from_character_female_sounds () =
+  let refs_of female_hurt_sound female_death_sound =
+    Dataset.extract_entity_reference_from_entity_definition
+      (`Character
+          { Data.Entity_t.owner = "ownr";
+            entity_type = `Character;
+            key = "MinimalCharacter";
+            version = 1;
+            id = "ownr:Character:MinimalCharacter:1";
+            entity =
+              { minimal_character with female_hurt_sound; female_death_sound }
+          })
+  in
+  check
+    int
+    "The female hurt and death sounds add one reference each"
+    (List.length (refs_of None None) + 2)
+    (List.length
+       (refs_of (Some minimal_entity_reference) (Some minimal_entity_reference)))
+;;
+
 let test_extract_entity_reference_from_character_death_sound () =
   let refs_of death_sound =
     Dataset.extract_entity_reference_from_entity_definition
@@ -2926,6 +2947,10 @@ let dataset_tests =
       "Extract entity reference from character death sound"
       `Quick
       test_extract_entity_reference_from_character_death_sound;
+    test_case
+      "Extract entity reference from character female sounds"
+      `Quick
+      test_extract_entity_reference_from_character_female_sounds;
     test_case
       "Extract entity reference from skill"
       `Quick

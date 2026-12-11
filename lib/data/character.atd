@@ -100,6 +100,10 @@ type character =
     (* Played where the character dies; absent = the generic death sound *)
     ?hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     ?death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+    (* The hurt and death cries of a female body (a character drawn with the hero body); absent =
+       `hurt_sound` and `death_sound` for both bodies *)
+    ?female_hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+    ?female_death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* Character level curve; absent = the game default *)
     ?xp_chart: xp_chart option;
     (* Starting level (absent = 1). A monster's level scales the character XP its kill pays and, against the level of

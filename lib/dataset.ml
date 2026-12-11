@@ -291,6 +291,8 @@ let extract_entity_reference_from_entity_definition
     @ extract_from_option_entity_reference entity.auto_attack
     @ extract_from_option_entity_reference entity.hurt_sound
     @ extract_from_option_entity_reference entity.death_sound
+    @ extract_from_option_entity_reference entity.female_hurt_sound
+    @ extract_from_option_entity_reference entity.female_death_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
     @ Option.value entity.starting_weapons ~default:[]
