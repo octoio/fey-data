@@ -40,14 +40,15 @@ let coverage_root = ("entity", "entity_definition_internal")
    what [write_entity_index] writes *)
 let other_roots = [ ("portrait", "portrait_meta"); ("entity", "entity_index_container") ]
 
-let check_schema_coverage modules =
+let entity_documents () =
+  Gamedata.Io.find_all_files_in_directory
+    (fun file -> Filename.check_suffix file ".json")
+    Config.Constants.json_folder
+  |> List.map Yojson.Safe.from_file
+;;
+
+let check_schema_coverage modules documents =
   Gamedata.Io.print_info "Checking schema coverage...";
-  let documents =
-    Gamedata.Io.find_all_files_in_directory
-      (fun file -> Filename.check_suffix file ".json")
-      Config.Constants.json_folder
-    |> List.map Yojson.Safe.from_file
-  in
   let allowlist =
     Rust.Coverage.parse_allowlist
       (Gamedata.Io.read_file Config.Constants.coverage_allowlist_file)
@@ -66,6 +67,32 @@ let check_schema_coverage modules =
   | problems ->
     List.iter Gamedata.Io.print_warning problems;
     exit 1
+;;
+
+(* The fields only the fey-assets pipeline reads (its `pipeline/data-reads.txt`) must still be in
+   the schema and set by the data; a missing file is an error, an empty one is fine *)
+let check_pipeline_reads modules documents =
+  let file = Config.Constants.pipeline_reads_file in
+  Gamedata.Io.print_info "Checking the pipeline reads...";
+  if not (Sys.file_exists file)
+  then (
+    Gamedata.Io.print_error
+      (Printf.sprintf "No pipeline reads list at %s (fey-assets pipeline/data-reads.txt)" file);
+    exit 1);
+  match Rust.Coverage.parse_pipeline_reads ~reads_file:file (Gamedata.Io.read_file file) with
+  | Error problems ->
+    List.iter Gamedata.Io.print_warning problems;
+    exit 1
+  | Ok rows ->
+    (match
+       Rust.Coverage.check_pipeline_reads ~reads_file:file ~root:coverage_root ~modules ~documents rows
+     with
+     | [] ->
+       Gamedata.Io.print_success
+         (Printf.sprintf "pipeline reads: %d rows, all in the schema" (List.length rows))
+     | problems ->
+       List.iter Gamedata.Io.print_warning problems;
+       exit 1)
 ;;
 
 (* Last, once validation, coverage and the index passed: the json folder's stamp *)
@@ -113,7 +140,9 @@ let () =
     Gamedata.Io.print_success "Validation successful";
     Gamedata.Io.print_info "Reading ATD files...";
     let modules = parse_atd_modules (get_all_atd_files ()) in
-    check_schema_coverage modules;
+    let documents = entity_documents () in
+    check_schema_coverage modules documents;
+    check_pipeline_reads modules documents;
     write_entity_index dataset;
     generate_rust_types modules;
     write_data_stamp ();
