@@ -822,6 +822,20 @@ let test_every_anchor_of_a_generated_stage_needs_a_binding () =
     (mentions ~substring:"anchor ownr:Anchor:Spawn:1 needs a binding" (errors world))
 ;;
 
+(* a patrol circuit is a loop of a maze's paths (fey-rs #541): a PatrolLoop binding on any other generator is refused *)
+let test_a_patrol_loop_binds_only_on_a_maze () =
+  let world spec =
+    prefabs
+    @ [ anchor_definition "Spawn" (Some (binding `PlayerSpawn 0));
+        anchor_definition "Patrol" (Some (binding `PatrolLoop 0));
+        stage_definition [ "Spawn"; "Patrol" ] (Some spec)
+      ]
+  in
+  let refused = "anchor ownr:Anchor:Patrol:1 is bound to the PatrolLoop slot" in
+  check bool "refused on a crypt" true (mentions ~substring:refused (errors (world crypt)));
+  check bool "allowed on a maze" false (mentions ~substring:refused (errors (world maze_spec)))
+;;
+
 let test_ordinals_must_be_contiguous () =
   let world =
     prefabs
@@ -1162,6 +1176,7 @@ let () =
           test_case "The corridor class skips structures" `Quick test_stage_class_validation_skips_structures;
           test_case "A static stage is not checked" `Quick test_a_static_stage_is_not_checked;
           test_case "Every anchor needs a binding" `Quick test_every_anchor_of_a_generated_stage_needs_a_binding;
+          test_case "A patrol loop binds only on a maze" `Quick test_a_patrol_loop_binds_only_on_a_maze;
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;
           test_case "Every binds a template lamp post only" `Quick test_every_binds_a_template_lamp_post_or_spawn_point_only;
           test_case "A gated stage needs its levers and gate pack" `Quick test_a_gated_stage_needs_its_levers_and_its_gate_pack;

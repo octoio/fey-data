@@ -1923,6 +1923,23 @@ let generator_error_messages definitions =
                               s.anchor.id))
                      wake)
           in
+          (* a patrol circuit is a loop of a maze's paths (fey-rs #541): no other generator lays one *)
+          let patrol_errors =
+            if Option.is_some spec.maze
+            then []
+            else
+              List.filter_map
+                (fun (id, (b : Data.Generator_t.anchor_binding)) ->
+                  if b.slot = `PatrolLoop
+                  then
+                    Some
+                      (Printf.sprintf
+                         "Stage %s: anchor %s is bound to the PatrolLoop slot, which only a maze generator lays"
+                         stage_name
+                         id)
+                  else None)
+                bindings
+          in
           let bindings_counted = List.filter (fun (_, b) -> not (every b)) bindings in
           let ordinal_errors =
             let slots =
@@ -1990,7 +2007,8 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ patrol_errors @ ordinal_errors
+          @ quest_errors
         | _ -> [])
       definitions
   in

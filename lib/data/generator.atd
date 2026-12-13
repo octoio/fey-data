@@ -59,6 +59,9 @@ type anchor_slot =
   (* a spot of a non-boss clearing between the two healing shrines: the sacrifice shrine, one per stage at most,
      present with the Global balance's [delirium.shrine.place_chance] (#541) *)
   | Sacrifice
+  (* a maze only: the first waypoint of the maze's [ordinal]-th patrol circuit (a loop of its paths, longest first);
+     a monster spawned there walks the circuit (fey-rs #541) *)
+  | PatrolLoop
   ]
 
 (* The theme turns it into units *)
