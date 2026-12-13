@@ -109,7 +109,7 @@ type skill_action_sound_node = {
 type skill_action_hit_effect_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
-  hit_effect: hit_effect;
+  hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
 }
 
 type skill_action_status_effect_node = {

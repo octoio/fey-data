@@ -22,7 +22,7 @@ type projectile_impact_type =
 
 type projectile_impact_hit = {
   impact_type <json name="type">: projectile_impact_type;
-  hit_effect: hit_effect;
+  hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
 }
 
 type projectile_impact_status = {
