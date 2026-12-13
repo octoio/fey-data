@@ -2136,7 +2136,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?max_chain ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; on; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
+    { key; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
       terminal = None; effects }
   ;;
 
@@ -2208,6 +2208,19 @@ module TriggerValidationTests = struct
     let with_triggers weapon_triggers =
       { p with families = { first with weapon_triggers } :: rest }
     in
+    let step pieces bonus : synergy_step = { pieces; bonus } in
+    let valid per_piece steps = validate_prefix { p with synergy = { per_piece; steps } } in
+    check bool "valid steps" true (valid 0. [step 2 0.; step 5 0.15]);
+    check bool "negative per piece" false (valid (-0.1) []);
+    List.iter (fun steps -> check bool "invalid steps" false (valid 0.03 steps))
+      [[step 1 0.]; [step 2 (-0.1)]; [step 3 0.; step 3 0.]; [step 4 0.; step 2 0.]];
+    let steps step_triggers = validate_prefix { p with families = { first with step_triggers } :: rest } in
+    check bool "step event" false (steps [trigger `Kill]);
+    check bool "duplicate step keys" false (steps [trigger `Hit; trigger `Crit]);
+    List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
+      [`Hit; `Crit; `Kill; `DamageTaken];
+    List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block];
     check bool "one per kind" true (validate_prefix p);
     check bool "missing" false (validate_prefix { p with families = rest });
     check bool "duplicate instead of another kind" false

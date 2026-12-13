@@ -403,6 +403,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
+  && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
   && trigger.effects <> []
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
@@ -443,13 +444,21 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
 let validate_prefix (rules : Balance_t.prefix_rules) =
   let kinds = List.map (fun (f : Balance_t.prefix_family) -> f.kind) rules.families in
   let expected = [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ] in
+  let rec rising previous = function
+    | [] -> true
+    | (step : Balance_t.synergy_step) :: rest ->
+      step.pieces > previous && step.bonus >= 0. && rising step.pieces rest
+  in
   let c = rules.chance in
-  List.sort compare kinds = List.sort compare expected
+  rules.synergy.per_piece >= 0.
+  && rising 1 rules.synergy.steps
+  && List.sort compare kinds = List.sort compare expected
   && List.for_all (fun x -> x >= 0. && x <= 1.) [ c.common; c.uncommon; c.rare; c.epic; c.legendary ]
   && List.for_all
        (fun (f : Balance_t.prefix_family) ->
-         validate_triggers (Some f.weapon_triggers)
-         && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) f.weapon_triggers)
+         let triggers = f.weapon_triggers @ f.step_triggers in
+         validate_triggers (Some triggers)
+         && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) triggers)
        rules.families
 ;;
 

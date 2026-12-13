@@ -1,4 +1,5 @@
 type entity_reference <ocaml from="Common"> = abstract
+type damage_kind <ocaml from="Effect"> = abstract
 type hit_effect <ocaml from="Effect"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
 
@@ -50,6 +51,8 @@ type trigger = {
   (* unique among the triggers of one owner; shows up in the balance metrics *)
   key: string;
   on: trigger_on;
+  (* Only events raised by a hit or tick of this kind. *)
+  ?kind: damage_kind option;
   ?relation: trigger_relation option;
   (* probability in [0, 1] that a trigger that passed every check fires; drawn from the Trigger stream *)
   chance: float;

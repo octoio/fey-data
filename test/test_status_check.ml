@@ -148,7 +148,7 @@ let test_every_carrier_of_an_application_is_found () =
       min_amount = None;
       status = None;
       min_stacks = None;
-      max_chain = None;
+      kind = None; max_chain = None;
       terminal = None;
       effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None } ]
     }
