@@ -39,7 +39,7 @@ type equipment = {
        lines come from the armour rules of the Global balance entity, by its slot, purpose and quality *)
     purposes: purpose list;
     (* effects that fire on something happening to the wearer while the item is worn (see trigger.atd) *)
-    ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
+    ?triggers: trigger list option <ocaml valid="Validation.validate_item_triggers">;
     (* character level needed to equip it; absent = any *)
     ?min_level: int option <ocaml valid="Validation.int_min_if_some 2">;
     (* the look layer shown for it, see visual.atd; it replaces the base layer of the category's slot *)
