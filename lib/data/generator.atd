@@ -215,6 +215,16 @@ type maze_rules = {
   dead_ends: int_range;
   (* The most patrol circuits a maze lays (fey-rs #541): the PatrolLoop anchors its stage binds ask for at most this many. *)
   patrol_circuits: int <ocaml valid="Validation.int_min 0">;
+  (* The glyph traps in the floor of some paths (fey-rs #541), see [maze_traps]. Absent = none. *)
+  ?traps: maze_traps option;
+}
+
+(* Glyphs drawn across the floor of a maze's straight one-cell passages, wall to wall, plain to see (fey-rs #541): the
+   maze lays [count] of them ([min, max], drawn by the seed; a layout with room for fewer than [min] is re-rolled), each
+   a Glyph ground zone carrying [effects] (shared by every glyph of the layout). *)
+type maze_traps = {
+  count: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
+  effects: ground_effect list <ocaml valid="Validation.list_min_length 1">;
 }
 
 (* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
