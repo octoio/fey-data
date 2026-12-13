@@ -2,7 +2,8 @@
    them). An effect is named by a key such as "fire/gather" or "frost/bolt": lowercase words joined by "-",
    groups joined by "/". The client owns the recipe behind each key (which masks and meshes of its asset packs,
    how they move and fade) and tints it with the element's colour, so the data carries no licensed content and
-   no colours. A key the client does not know draws nothing. *)
+   no colours. A key the client does not know draws nothing. The element is a look: the damage kind of the
+   skill or status (effect.atd) is the rule's fact, and the element defaults to it. *)
 
 type vfx_element =
   [ Physical
@@ -17,13 +18,14 @@ type vfx_element =
   ]
 
 (* Effects of a skill, by phase. [element] is the colour family of every effect of the skill (hit sparks and cast
-   glow included). Each key is optional.
+   glow included); absent, the colour of the skill's kind. Named only where the look differs from the kind (a
+   Holy heal with the Heal look): an element equal to the kind is refused. Each key is optional.
    - [cast]: on the caster from the start of the cast until it lands (loops for the cast time)
    - [release]: on the caster at the landing tick (a dash or blink: at the point it left from)
    - [impact]: on every character this skill hits (a blink or dash: at the arrival point)
    - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph) *)
 type skill_vfx = {
-  element: vfx_element;
+  ?element: vfx_element option;
   ?cast: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?release: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
@@ -38,8 +40,8 @@ type projectile_vfx = {
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
 }
 
-(* The effect on a character while it has the status (from StatusApplied until StatusEnded). *)
+(* The effect on a character while it has the status (from StatusApplied until StatusEnded), in the colour of the
+   status's kind (a status with an effect names its kind). *)
 type status_vfx = {
-  element: vfx_element;
   effect: string <ocaml valid="Validation.vfx_key">;
 }

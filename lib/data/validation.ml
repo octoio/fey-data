@@ -231,10 +231,17 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
+(* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
+   kind is refused *)
+let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
+  v.element <> Some (kind :> Vfx_t.vfx_element)
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
+  Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
+  && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -331,6 +338,17 @@ let validate_keeps_through_death (s : Status_t.status) =
   match s.mechanic with
   | `StatChange _ -> true
   | _ -> false
+;;
+
+(* A status: kept through death only as a stat change; a hit over time names the kind of its ticks, and a status
+   with an effect the kind that colours it *)
+let validate_status (s : Status_t.status) =
+  validate_keeps_through_death s
+  && (Option.is_some s.kind
+      ||
+      match s.mechanic, s.vfx with
+      | `HitOverTime _, _ | _, Some _ -> false
+      | _, None -> true)
 ;;
 
 (* Per-level growth of a skill's power: never negative (a level never weakens) *)

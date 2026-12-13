@@ -30,10 +30,8 @@ let status key title ?vfx stat : Data.Entity_t.entity_definition_internal =
         { minimal_status with
           metadata = { minimal_metadata with title };
           mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat };
-          vfx =
-            Option.map
-              (fun effect -> { Data.Vfx_t.element = `Physical; effect })
-              vfx
+          kind = Option.map (fun _ -> `Physical) vfx;
+          vfx = Option.map (fun effect -> { Data.Vfx_t.effect }) vfx
         }
     }
 ;;

@@ -89,6 +89,19 @@ type damage_school =
   | Magical
   ]
 
+(* The family of a hit: what a prefixed item, a synergy or the colour of the number reads. It does not pick the
+   resistance: the school does (damage_school). *)
+type damage_kind =
+  [ Physical
+  | Fire
+  | Frost
+  | Arcane
+  | Poison
+  | Holy
+  | Nature
+  | Void
+  ]
+
 (* [school] (Damage and Heal hits only): every scaler of this hit feeds that school, so a damage hit is mitigated by
    its Armor (Physical) or MagicResist (Magical) whatever the scaler stats are. Absent: each scaler goes to the
    school of its stat (AbilityPower, Int, Mana, MagicResist are magical, every other stat is physical). A heal is
@@ -101,7 +114,9 @@ type damage_school =
    caster's facing, which after a dash is toward the spot the dash left. It moves like a dash (the Move node's
    motion), stopped short of obstacles (positive).
    [mana_on_hit] (Damage hits only): mana the caster gets for each target this hit lands on (not dodged), added to
-   its mana up to the maximum (positive). *)
+   its mana up to the maximum (positive).
+   [kind]: the family of this hit when it differs from its owner's. Absent: the kind of the skill or status whose
+   node, trigger or tick it is, else Physical (a hit of an item's trigger). *)
 type hit_effect = {
   hit_type: hit_type;
   scalers: effect_scaling list;
@@ -115,6 +130,7 @@ type hit_effect = {
   ?knockback: float option;
   ?pull: float option;
   ?mana_on_hit: float option;
+  ?kind: damage_kind option;
 } <ocaml valid="Validation.validate_hit_effect">
 
 (* Where a status duration type lives: in effect.atd so that status.atd can import trigger.atd (which imports this file) *)

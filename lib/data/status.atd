@@ -4,6 +4,7 @@ type stat_type <ocaml from="Stat"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type status_vfx <ocaml from="Vfx"> = abstract
+type damage_kind <ocaml from="Effect"> = abstract
 
 type status_effect_mechanic_type =
     [ StatChange
@@ -112,6 +113,9 @@ type status = {
     ?break_burst: float option <ocaml valid="Validation.validate_break_burst">;
     (* effects that fire on something happening to the afflicted character while it has the status (see trigger.atd) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
+  (* the family of the status: the kind of its ticks and the colour of its effect (required on a HitOverTime status
+     and on a status with a vfx, effect.atd) *)
+  ?kind: damage_kind option;
   (* the effect on the afflicted character while the status lasts (see vfx.atd) *)
   ?vfx: status_vfx option;
   (* true: the status stays on a character that dies and is revived (it still ends with its room or dungeon scope and
@@ -120,4 +124,4 @@ type status = {
   ?keeps_through_death: bool option;
   (* True: player cleanses and dispels cannot remove this status. *)
   ?cannot_be_cleansed: bool option;
-} <ocaml valid="Validation.validate_keeps_through_death">
+} <ocaml valid="Validation.validate_status">

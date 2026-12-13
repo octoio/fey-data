@@ -1353,7 +1353,8 @@ module ReviveHitValidationTests = struct
       execute;
       knockback;
       pull;
-      mana_on_hit
+      mana_on_hit;
+      kind = None
     }
   ;;
 
@@ -1773,6 +1774,49 @@ let cone_and_burst_validation_tests =
   ]
 ;;
 
+module DamageKindValidationTests = struct
+  let skill_vfx element : Data.Vfx_t.skill_vfx =
+    { element; cast = None; release = None; impact = None; area = None }
+  ;;
+
+  let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
+  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison" }
+
+  let hit_over_time : Data.Status_t.status_effect_mechanic_internal =
+    `HitOverTime { mechanic_type = `HitOverTime; hit = `Damage; tick_rate = 1. }
+  ;;
+
+  let status ?(mechanic = Test_fixtures.minimal_status.mechanic) kind vfx =
+    { Test_fixtures.minimal_status with mechanic; kind; vfx }
+  ;;
+
+  let test_skill_element_differs_from_its_kind () =
+    check bool "no vfx" true (validate_skill (skill `Fire None));
+    check bool "the look of the kind" true (validate_skill (skill `Fire (Some None)));
+    check bool "a Heal look on a Holy skill" true (validate_skill (skill `Holy (Some (Some `Heal))));
+    check bool "the element repeats the kind" false (validate_skill (skill `Fire (Some (Some `Fire))))
+  ;;
+
+  let test_hit_over_time_names_its_kind () =
+    check bool "a hit over time with a kind" true (validate_status (status ~mechanic:hit_over_time (Some `Poison) None));
+    check bool "a hit over time without one" false (validate_status (status ~mechanic:hit_over_time None None));
+    check bool "a stat change without one" true (validate_status (status None None));
+    check bool "a stat change with one" true (validate_status (status (Some `Frost) None))
+  ;;
+
+  let test_a_status_effect_takes_the_colour_of_its_kind () =
+    check bool "an effect and a kind" true (validate_status (status (Some `Poison) (Some status_vfx)));
+    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)))
+  ;;
+end
+
+let damage_kind_validation_tests =
+  [ "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
+    "a hit over time names its kind", `Quick, DamageKindValidationTests.test_hit_over_time_names_its_kind;
+    "a status's effect takes the colour of its kind", `Quick, DamageKindValidationTests.test_a_status_effect_takes_the_colour_of_its_kind
+  ]
+;;
+
 module NestValidationTests = struct
   let nest burst_at burst_count : Data.Character_t.nest =
     { burst_at; burst = make_entity_reference ~entity_type:`Character (); burst_count }
@@ -2079,7 +2123,8 @@ module TriggerValidationTests = struct
       execute = None;
       knockback = None;
       pull = None;
-      mana_on_hit = None
+      mana_on_hit = None;
+      kind = None
     }
   ;;
 
@@ -2319,6 +2364,7 @@ let () =
       ("Enrage Validation", enrage_validation_tests);
       ("Pack Trait Validation", pack_trait_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
+      ("Damage Kind Validation", damage_kind_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);
       ("Maze Traps Validation", maze_traps_validation_tests);
