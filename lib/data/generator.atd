@@ -213,6 +213,8 @@ type maze_rules = {
   loop_span: int;
   (* Passage cells with one opening (dead ends) the finished maze holds: [min, max]; a layout outside it is re-rolled. *)
   dead_ends: int_range;
+  (* The most patrol circuits a maze lays (fey-rs #541): the PatrolLoop anchors its stage binds ask for at most this many. *)
+  patrol_circuits: int <ocaml valid="Validation.int_min 0">;
 }
 
 (* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
