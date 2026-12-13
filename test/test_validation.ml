@@ -1461,6 +1461,13 @@ module ReviveHitValidationTests = struct
     check bool "a trigger's hit with a share" true (Data.Trigger_v.validate_trigger_effect [] effect = None)
   ;;
 
+  let test_a_share_that_can_crit_is_rejected () =
+    let crit = Str.global_replace (Str.regexp_string {|"can_crit": false|}) {|"can_crit": true|} share_hit in
+    let effect = Data.Trigger_j.trigger_effect_of_string ({|{"hit": |} ^ crit ^ "}") in
+    check bool "a trigger's hit with a share that can crit" false
+      (Data.Trigger_v.validate_trigger_effect [] effect = None)
+  ;;
+
   let test_a_share_outside_a_trigger_is_rejected () =
     let node =
       Data.Skill_j.skill_action_hit_effect_node_of_string
@@ -1546,6 +1553,9 @@ let revive_hit_validation_tests =
     ( "a_share_inside_a_trigger_is_accepted",
       `Quick,
       ReviveHitValidationTests.test_a_share_inside_a_trigger_is_accepted );
+    ( "a_share_that_can_crit_is_rejected",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_that_can_crit_is_rejected );
     ( "a_share_outside_a_trigger_is_rejected",
       `Quick,
       ReviveHitValidationTests.test_a_share_outside_a_trigger_is_rejected );

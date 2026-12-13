@@ -259,7 +259,10 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.pull = None
     && effect.mana_on_hit = None
   in
-  let share_ok = Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 2.) effect.trigger_share in
+  (* A share already holds the firing hit's crit: the hit that carries it cannot crit again. *)
+  let share_ok =
+    Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 2. && not effect.can_crit) effect.trigger_share
+  in
   let no_share = effect.trigger_share = None in
   match effect.hit_type with
   | `Revive ->
