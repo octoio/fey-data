@@ -123,7 +123,8 @@ type sacrifice_shrine = {
 } <ocaml valid="Validation.validate_sacrifice_shrine">
 
 (* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
-   swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. *)
+   swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. The points are shown
+   nowhere; only a grade of unease leaks to the village (calm, faint with any point, strong from [strong_points]). *)
 type delirium = {
   (* the quest a swap sends the party to; a stage must bind it *)
   quest: entity_reference <ocaml valid="Validation.entity_reference_of_type `Quest">;
@@ -131,6 +132,8 @@ type delirium = {
   chance_per_point: float <ocaml valid="Validation.float_between 0. 1.">;
   (* the highest swap chance, however many points *)
   max_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the points from which the unease is strong: the quest card flickers as it is picked *)
+  strong_points: int <ocaml valid="Validation.int_min 1">;
   (* the sacrifice shrine that gives points *)
   shrine: sacrifice_shrine;
 }

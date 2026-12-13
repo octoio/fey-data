@@ -335,6 +335,7 @@ let minimal_delirium : Data.Balance_t.delirium =
   { quest = { owner = "ownr"; entity_type = `Quest; key = "MinimalQuest"; version = 1; id = "ownr:Quest:MinimalQuest:1" };
     chance_per_point = 0.15;
     max_chance = 0.75;
+    strong_points = 3;
     shrine =
       { gold_base = 30;
         gold_per_quest = 20;
