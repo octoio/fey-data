@@ -467,6 +467,37 @@ let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
        validated.errors)
 ;;
 
+let test_an_effort_sound_naming_no_sound_is_refused () =
+  let effort_sound =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Sound;
+      key = "Missing";
+      id = "ownr:Sound:Missing:1"
+    }
+  in
+  let character =
+    match minimal_character_entity_definition with
+    | `Character c ->
+      `Character { c with entity = { c.entity with effort_sound = Some effort_sound } }
+    | _ -> fail "expected a character fixture"
+  in
+  let dataset =
+    TestFixtures.create_dataset_with_definitions [ "data/json/grunt.character.json", character ]
+  in
+  let validated = Validate.validate_entity_definitions dataset in
+  let expected =
+    "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference effort_sound
+  in
+  check bool "the unknown effort sound fails reference validation" true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         match error with
+         | Some e -> Base.String.is_substring
+                       (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
+         | None -> false)
+       validated.errors)
+;;
+
 let test_extract_entity_reference_from_quest () =
   let quest_refs =
     Dataset.extract_entity_reference_from_entity_definition
@@ -2965,6 +2996,8 @@ let dataset_tests =
       test_extract_entity_reference_from_skill_with_interrupt_status;
     test_case "Unknown interrupt blocker fails validation" `Quick
       test_interrupt_with_an_unknown_blocking_status_is_rejected;
+    test_case "An effort sound naming no sound is refused" `Quick
+      test_an_effort_sound_naming_no_sound_is_refused;
     test_case
       "Extract entity reference from quest"
       `Quick
