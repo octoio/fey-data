@@ -452,6 +452,21 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
     List.length keys = List.length (List.sort_uniq compare keys)
 ;;
 
+(* A trigger's card sentence: present and not blank *)
+let has_text (t : Trigger_t.trigger) = Option.fold ~none:false ~some:(fun s -> String.trim s <> "") t.text
+
+(* The triggers of an item (weapon, equipment): unique keys, and each one has its card sentence *)
+let validate_item_triggers (triggers : Trigger_t.trigger list option) =
+  validate_triggers triggers && List.for_all has_text (Option.value ~default:[] triggers)
+;;
+
+(* The triggers of a status, a skill or a prefix family: unique keys, and none has a card sentence (they have no
+   card line of their own) *)
+let validate_textless_triggers (triggers : Trigger_t.trigger list option) =
+  validate_triggers triggers
+  && List.for_all (fun (t : Trigger_t.trigger) -> Option.is_none t.text) (Option.value ~default:[] triggers)
+;;
+
 let validate_prefix (rules : Balance_t.prefix_rules) =
   let kinds = List.map (fun (f : Balance_t.prefix_family) -> f.kind) rules.families in
   let expected = [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ] in
@@ -468,7 +483,7 @@ let validate_prefix (rules : Balance_t.prefix_rules) =
   && List.for_all
        (fun (f : Balance_t.prefix_family) ->
          let triggers = f.weapon_triggers @ f.step_triggers in
-         validate_triggers (Some triggers)
+         validate_textless_triggers (Some triggers)
          && String.trim f.weapon_text <> ""
          && String.trim f.armour_text <> ""
          && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) triggers)

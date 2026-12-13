@@ -50,6 +50,10 @@ type trigger_effect = {
 type trigger = {
   (* unique among the triggers of one owner; shows up in the balance metrics *)
   key: string;
+  (* the player sentence an item card prints for this trigger: what happens, in one line, no numbers. Required on
+     the triggers of a weapon or an equipment piece, refused on those of a status, a skill or a prefix family (they
+     have no card line of their own) *)
+  ?text: string option;
   on: trigger_on;
   (* Only events raised by a hit or tick of this kind. *)
   ?kind: damage_kind option;

@@ -284,7 +284,7 @@ type skill = {
      be cast twice in a row and then every [cooldown] seconds *)
   ?charges: int option <ocaml valid="Validation.validate_charges">;
   (* effects that fire on something happening to a character that knows the skill (see trigger.atd) *)
-  ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
+  ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
   (* seconds from the start of the cast to the hit, for skills with an attack cue: the client plays the attack clip at
      the rate (clip impact time / hit_delay) so the hit lands with the simulation's. Absent: the client's default *)
   ?hit_delay: float option <ocaml valid="Validation.float_min_if_some 0.05">;

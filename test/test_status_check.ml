@@ -140,7 +140,7 @@ let test_every_carrier_of_an_application_is_found () =
   let swift = "ownr:Status:Swift:1" in
   pinned (applying "S" "Swift" 0.5) [ swift, 1 ];
   let trigger =
-    { Data.Trigger_t.key = "t";
+    { Data.Trigger_t.key = "t"; text = None;
       on = `Hit;
       relation = None;
       chance = 1.;

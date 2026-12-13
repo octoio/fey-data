@@ -1109,7 +1109,7 @@ let trigger_cast_errors ~basic ~owner_mana =
         entity }
   in
   let trigger : Data.Trigger_t.trigger =
-    { key = "Cut"; on = `Hit; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+    { key = "Cut"; text = None; on = `Hit; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
       min_stacks = None; kind = None; max_chain = None; terminal = None;
       effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
   in
@@ -1172,7 +1172,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 ;;
 
 let armour_trigger on : Data.Trigger_t.trigger =
-  { key = "Thorns"; on; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
+  { key = "Thorns"; text = None; on; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; status = None;
     min_stacks = None; kind = None; max_chain = None; terminal = None; effects = [] }
 ;;
 
