@@ -110,7 +110,6 @@ let test_balance_sacrifice_shrine_chances_sum_to_one_at_most () =
   check bool "0.6 and 0.4" true (shrine (fun s -> { s with reward_chance = 0.6; delirium_chance = 0.4 }));
   check bool "a boon chance above 1" false (shrine (fun s -> { s with boon_chance = 1.5 }));
   check bool "a place chance below 0" false (shrine (fun s -> { s with place_chance = -0.1 }));
-  check bool "no toll use" false (shrine (fun s -> { s with health_uses = 0 }));
   check bool "no delirium point" false (shrine (fun s -> { s with delirium_points = 0 }))
 ;;
 

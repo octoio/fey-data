@@ -105,15 +105,11 @@ type progression = {
   skill_defaults: skill_defaults;
 }
 
-(* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
-   swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. *)
 (* The sacrifice shrine (#541): one player pays a price, then one draw answers: a reward with [reward_chance], else
    [delirium_points] of delirium for the party with [delirium_chance], else nothing. A reward is the boon status with
-   [boon_chance], else a skill book of Rare or better. *)
+   [boon_chance], else a skill book of Rare or better. A Health price is a stack of the ShrineToll status: its
+   magnitude and the most a body may carry (refused past them) are the status's own [stack]. *)
 type sacrifice_shrine = {
-  (* the ShrineToll stacks a body may carry for the run: a Health price is refused past them (each stack's
-     magnitude is the status's own, its [stack.magnitudes]) *)
-  health_uses: int <ocaml valid="Validation.int_min 1">;
   (* the gold price: base plus so much per quest won this run *)
   gold_base: int <ocaml valid="Validation.int_min 0">;
   gold_per_quest: int <ocaml valid="Validation.int_min 0">;
@@ -126,6 +122,8 @@ type sacrifice_shrine = {
   place_chance: float <ocaml valid="Validation.float_between 0. 1.">;
 } <ocaml valid="Validation.validate_sacrifice_shrine">
 
+(* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
+   swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. *)
 type delirium = {
   (* the quest a swap sends the party to; a stage must bind it *)
   quest: entity_reference <ocaml valid="Validation.entity_reference_of_type `Quest">;
