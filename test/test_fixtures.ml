@@ -362,6 +362,14 @@ let minimal_balance =
     monster_damage_growth = 1.0;
     block_taken = 0.5;
     armour = minimal_armour_rules;
+    prefix =
+      { families =
+          List.map
+            (fun kind : Data.Balance_t.prefix_family ->
+              { kind; name = "Test"; weapon_lines = []; weapon_triggers = []; armour_lines = [] })
+            [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ];
+        chance = minimal_rarity_sizes;
+        epic_lines = [] };
     progression = minimal_progression;
     delirium = minimal_delirium;
     threat = minimal_threat;

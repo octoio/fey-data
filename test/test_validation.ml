@@ -2201,6 +2201,26 @@ module TriggerValidationTests = struct
       (validate_trigger (trigger ~effects:[ around_the_corpse ] `Death))
   ;;
 
+  let test_prefix_rules () =
+    let open Data.Balance_t in
+    let p = shipped_balance.prefix in
+    let first = List.hd p.families and rest = List.tl p.families in
+    let with_triggers weapon_triggers =
+      { p with families = { first with weapon_triggers } :: rest }
+    in
+    check bool "one per kind" true (validate_prefix p);
+    check bool "missing" false (validate_prefix { p with families = rest });
+    check bool "duplicate instead of another kind" false
+      (validate_prefix { p with families = first :: first :: List.tl rest });
+    check bool "below zero" false (validate_prefix { p with chance = { p.chance with rare = -0.1 } });
+    check bool "above one" false (validate_prefix { p with chance = { p.chance with legendary = 1.1 } });
+    check bool "hit and crit" true
+      (validate_prefix (with_triggers [ trigger ~key:"a" `Hit; trigger ~key:"b" `Crit ]));
+    check bool "duplicate key" false
+      (validate_prefix (with_triggers [ trigger ~key:"a" `Hit; trigger ~key:"a" `Crit ]));
+    check bool "kill" false (validate_prefix (with_triggers [ trigger `Kill ]))
+  ;;
+
   let test_validate_triggers () =
     check bool "none" true (validate_triggers None);
     check bool "empty" true (validate_triggers (Some []));
@@ -2218,7 +2238,8 @@ module TriggerValidationTests = struct
 end
 
 let trigger_validation_tests =
-  [ ( "validate_trigger_effect",
+  [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+    ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);

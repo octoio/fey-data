@@ -4,6 +4,9 @@ type faction <ocaml from="Character"> = abstract
 type equipment_category <ocaml from="Equipment"> = abstract
 type purpose <ocaml from="Equipment"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
+type damage_kind <ocaml from="Effect"> = abstract
+type stat_affix <ocaml from="Affix"> = abstract
+type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
 type int_range <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
@@ -24,6 +27,20 @@ type rarity_sizes = {
   epic: float;
   legendary: float;
 }
+
+type prefix_family = {
+  kind: damage_kind;
+  name: string;
+  weapon_lines: stat_affix list;
+  weapon_triggers: trigger list;
+  armour_lines: stat_affix list;
+}
+
+type prefix_rules = {
+  families: prefix_family list;
+  chance: rarity_sizes;
+  epic_lines: stat_affix list;
+} <ocaml valid="Validation.validate_prefix">
 
 (* One count range per rarity *)
 type rarity_counts = {
@@ -264,6 +281,7 @@ type balance = {
   block_taken: float <ocaml valid="Validation.float_between 0. 1.">;
   (* what armour pieces give (#484) *)
   armour: armour_rules;
+  prefix: prefix_rules;
   (* kill XP, what a level gives and the default curves (#38) *)
   progression: progression;
   (* the hidden delirium and the quest it swaps the pick for (#541) *)
