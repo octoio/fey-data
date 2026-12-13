@@ -449,6 +449,8 @@ let validate_prefix (rules : Balance_t.prefix_rules) =
   && List.for_all
        (fun (f : Balance_t.prefix_family) ->
          validate_triggers (Some f.weapon_triggers)
+         && String.trim f.weapon_text <> ""
+         && String.trim f.armour_text <> ""
          && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) f.weapon_triggers)
        rules.families
 ;;

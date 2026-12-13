@@ -2221,6 +2221,18 @@ module TriggerValidationTests = struct
     check bool "kill" false (validate_prefix (with_triggers [ trigger `Kill ]))
   ;;
 
+  let test_prefix_texts () =
+    let open Data.Balance_t in
+    let p = shipped_balance.prefix in
+    let first = List.hd p.families and rest = List.tl p.families in
+    let with_first f = { p with families = f first :: rest } in
+    check bool "shipped texts" true (validate_prefix p);
+    check bool "empty weapon text" false
+      (validate_prefix (with_first (fun f -> { f with weapon_text = "" })));
+    check bool "blank armour text" false
+      (validate_prefix (with_first (fun f -> { f with armour_text = "  " })))
+  ;;
+
   let test_validate_triggers () =
     check bool "none" true (validate_triggers None);
     check bool "empty" true (validate_triggers (Some []));
@@ -2239,6 +2251,7 @@ end
 
 let trigger_validation_tests =
   [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+    ("prefix texts", `Quick, TriggerValidationTests.test_prefix_texts);
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
