@@ -34,6 +34,10 @@ type prefix_family = {
   weapon_triggers: trigger list;
   step_triggers: trigger list;
   armour_lines: stat_affix list;
+  (* What the prefix does, one player sentence for a weapon and one for an armour piece: the
+     card of a prefixed item shows the one of its kind *)
+  weapon_text: string;
+  armour_text: string;
 }
 
 type synergy_step = {

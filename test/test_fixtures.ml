@@ -366,7 +366,14 @@ let minimal_balance =
       { families =
           List.map
             (fun kind : Data.Balance_t.prefix_family ->
-              { kind; name = "Test"; weapon_triggers = []; step_triggers = []; armour_lines = [] })
+              { kind;
+                name = "Test";
+                weapon_triggers = [];
+                step_triggers = [];
+                armour_lines = [];
+                weapon_text = "Test.";
+                armour_text = "Test."
+              })
             [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ];
         chance = minimal_rarity_sizes;
         synergy = { per_piece = 0.; steps = [] };
