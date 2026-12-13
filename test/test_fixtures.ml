@@ -184,6 +184,7 @@ let minimal_skill =
     cost = { Data.Skill_t.mana = 0 };
     cooldown = 0.0;
     target_type = `Enemy;
+    kind = `Physical;
     execution_root = minimal_execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
     experience = None;
@@ -517,6 +518,7 @@ let minimal_status =
     triggers = None;
     vfx = None;
     keeps_through_death = None;
+    kind = None;
     cannot_be_cleansed = None
   }
 ;;
@@ -885,6 +887,7 @@ let skill_with_projectile =
     cost = { Data.Skill_t.mana = 10 };
     cooldown = 2.0;
     target_type = `Enemy;
+    kind = `Physical;
     execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
     experience = None;
