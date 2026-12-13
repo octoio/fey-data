@@ -291,6 +291,26 @@ let tiered_quest_spawn_error_messages definitions =
     definitions
 ;;
 
+(* What a quest sets at an anchor, for the patrol spawn points (fey-rs #541): its one-time spawns (Spawn actions and
+   the groups of Channel objectives), and the anchors of what spawns again and again (reinforcements, drains) *)
+let rec spawns_and_repeaters (node : Data.Quest_t.quest_node_internal) =
+  match node with
+  | `Sequence { children; _ } | `Parallel { children; _ } ->
+    List.fold_left
+      (fun (spawns, repeaters) child ->
+        let more, again = spawns_and_repeaters child in
+        spawns @ more, repeaters @ again)
+      ([], [])
+      children
+  | `Protect { child; _ } -> spawns_and_repeaters child
+  | `Action { action = `Spawn { spawn; _ }; _ } -> [ spawn ], []
+  | `Action { action = `StartReinforcements { spawn; _ }; _ } -> [], [ "reinforcements", spawn.anchor ]
+  | `Action { action = `StartDrains { anchor; call_anchor; _ }; _ } ->
+    [], ("drains", anchor) :: Option.to_list (Option.map (fun a -> "drains", a) call_anchor)
+  | `Objective { condition = `Channel { spawns; _ }; _ } -> spawns, []
+  | `Action _ | `Objective _ | `Wait _ -> [], []
+;;
+
 let rec quest_rehomes (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
@@ -1677,6 +1697,14 @@ let generator_error_messages definitions =
         | _ -> None)
       definitions
   in
+  let anchor_entities =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Anchor { entity; _ } -> Some ((Dataset.entity_reference_of_entity_definition definition).id, entity)
+        | _ -> None)
+      definitions
+  in
   let template_anchors =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -1923,6 +1951,79 @@ let generator_error_messages definitions =
                               s.anchor.id))
                      wake)
           in
+          (* a patrol circuit is a loop of a maze's paths (fey-rs #541): no other generator lays one, a maze lays at most
+             [patrol_circuits], and the spawn point bound to one is a point where one monster spawns, once *)
+          let patrol_errors =
+            let patrols =
+              List.filter (fun (_, (b : Data.Generator_t.anchor_binding)) -> b.slot = `PatrolLoop) bindings
+            in
+            let fail fmt = Printf.ksprintf (fun m -> Printf.sprintf "Stage %s: %s" stage_name m) fmt in
+            match spec.maze with
+            | None ->
+              List.map
+                (fun (id, _) -> fail "anchor %s is bound to the PatrolLoop slot, which only a maze generator lays" id)
+                patrols
+            | Some maze ->
+              let cap = maze.patrol_circuits in
+              let binding_errors =
+                List.concat_map
+                  (fun (id, (b : Data.Generator_t.anchor_binding)) ->
+                    (match List.assoc_opt id anchor_entities with
+                     | Some (`SpawnPoint { Data.Anchor_t.team = None; radius = None; _ }) -> []
+                     | Some (`SpawnPoint { Data.Anchor_t.team = None; radius = Some _; _ }) ->
+                       [ fail "patrol anchor %s has a radius; a patrol spawn point is a point" id ]
+                     | _ -> [ fail "anchor %s is bound to the PatrolLoop slot, which only a monster SpawnPoint may be" id ])
+                    @
+                    if every b
+                    then (
+                      match b.min_count with
+                      | Some n when n > cap -> [ fail "patrol anchor %s asks for %d circuits, the maze lays at most %d" id n cap ]
+                      | _ -> [])
+                    else (
+                      let ordinal = Option.value b.ordinal ~default:0 in
+                      if ordinal >= cap
+                      then [ fail "patrol anchor %s has ordinal %d, the maze lays at most %d circuits" id ordinal cap ]
+                      else []))
+                  patrols
+              in
+              let spawn_errors =
+                List.concat_map
+                  (fun (d : Data.Entity_t.entity_definition_internal) ->
+                    match d with
+                    | `Quest { entity = quest; _ } when quest.stage = stage_reference ->
+                      let quest_name = ref_string (Dataset.entity_reference_of_entity_definition d) in
+                      let spawns, repeaters = spawns_and_repeaters quest.root in
+                      List.concat_map
+                        (fun (id, _) ->
+                          let here = List.filter (fun (s : Data.Spawn_t.spawn) -> s.anchor.id = id) spawns in
+                          let count = List.length here in
+                          (if count > 1
+                           then [ fail "quest %s spawns %d times at patrol anchor %s, which takes one monster" quest_name count id ]
+                           else [])
+                          @ List.concat_map
+                              (fun (s : Data.Spawn_t.spawn) ->
+                                (if s.spawn_count <> 1
+                                 then
+                                   [ fail "quest %s spawns %d at patrol anchor %s, which takes one monster" quest_name s.spawn_count id ]
+                                 else [])
+                                @ (if s.tier_adds = Some true
+                                   then [ fail "quest %s adds tier adds at patrol anchor %s" quest_name id ]
+                                   else [])
+                                @
+                                match s.tier_companions with
+                                | Some (_ :: _) -> [ fail "quest %s spawns tier companions at patrol anchor %s" quest_name id ]
+                                | _ -> [])
+                              here
+                          @ List.filter_map
+                              (fun (kind, (a : Data.Common_t.entity_reference)) ->
+                                if a.id = id then Some (fail "quest %s starts %s at patrol anchor %s" quest_name kind id) else None)
+                              repeaters)
+                        patrols
+                    | _ -> [])
+                  definitions
+              in
+              binding_errors @ spawn_errors
+          in
           let bindings_counted = List.filter (fun (_, b) -> not (every b)) bindings in
           let ordinal_errors =
             let slots =
@@ -1990,7 +2091,8 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ ordinal_errors @ quest_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ patrol_errors @ ordinal_errors
+          @ quest_errors
         | _ -> [])
       definitions
   in

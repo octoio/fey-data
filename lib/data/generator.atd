@@ -59,6 +59,9 @@ type anchor_slot =
   (* a spot of a non-boss clearing between the two healing shrines: the sacrifice shrine, one per stage at most,
      present with the Global balance's [delirium.shrine.place_chance] (#541) *)
   | Sacrifice
+  (* a maze only: the first waypoint of the maze's [ordinal]-th patrol circuit (a loop of its paths, longest first);
+     a monster spawned there walks the circuit (fey-rs #541) *)
+  | PatrolLoop
   ]
 
 (* The theme turns it into units *)
@@ -210,6 +213,8 @@ type maze_rules = {
   loop_span: int;
   (* Passage cells with one opening (dead ends) the finished maze holds: [min, max]; a layout outside it is re-rolled. *)
   dead_ends: int_range;
+  (* The most patrol circuits a maze lays (fey-rs #541): the PatrolLoop anchors its stage binds ask for at most this many. *)
+  patrol_circuits: int <ocaml valid="Validation.int_min 0">;
 }
 
 (* Where a Forest keeps its wild animals (fey-rs #11): [open_clearance] is the open ground a wild animal keeps toward
