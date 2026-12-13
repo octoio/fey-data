@@ -440,6 +440,19 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
     List.length keys = List.length (List.sort_uniq compare keys)
 ;;
 
+let validate_prefix (rules : Balance_t.prefix_rules) =
+  let kinds = List.map (fun (f : Balance_t.prefix_family) -> f.kind) rules.families in
+  let expected = [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ] in
+  let c = rules.chance in
+  List.sort compare kinds = List.sort compare expected
+  && List.for_all (fun x -> x >= 0. && x <= 1.) [ c.common; c.uncommon; c.rare; c.epic; c.legendary ]
+  && List.for_all
+       (fun (f : Balance_t.prefix_family) ->
+         validate_triggers (Some f.weapon_triggers)
+         && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) f.weapon_triggers)
+       rules.families
+;;
+
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
    fighter is no structure, nest, lurker or animal *)
