@@ -1269,6 +1269,30 @@ let armour_error_messages definitions =
         definitions
 ;;
 
+(* The delirium quest of the Global balance (#541) is where a swapped pick sends the party: the village's portal opens
+   onto the quest's stage, and that stage starts it, so a stage must bind it. That the quest exists is the reference
+   check's. *)
+let delirium_error_messages definitions =
+  let bound_quests =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Stage { entity = { quest = Some quest; _ }; _ } -> Some quest.id
+        | _ -> None)
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Balance { entity; _ } ->
+        let quest = entity.Data.Balance_t.delirium.quest in
+        if List.mem quest.id bound_quests
+        then None
+        else Some (Printf.sprintf "Balance delirium quest %s is bound by no stage (a stage's quest must name it)" quest.key)
+      | _ -> None)
+    definitions
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -2010,6 +2034,7 @@ let validate_entity_definitions dataset =
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
+  let delirium_errors = delirium_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -2046,7 +2071,8 @@ let validate_entity_definitions dataset =
        @ kit_wear_errors
        @ free_skill_errors
        @ armour_errors
-       @ cleanse_errors)
+       @ cleanse_errors
+       @ delirium_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

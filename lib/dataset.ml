@@ -332,7 +332,7 @@ let extract_entity_reference_from_entity_definition
     let statuses (effects : Data.Effect_t.status_effect list) = List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects in
     Option.fold ~none:[] ~some:(fun (r : Data.Pack_trait_t.renewed_effects) -> statuses r.effects) entity.renew
     @ Option.fold ~none:[] ~some:(fun (b : Data.Pack_trait_t.low_health_effects) -> statuses b.effects) entity.below_health
-  | `Balance _
+  | `Balance { entity; _ } -> [ entity.delirium.quest ]
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
