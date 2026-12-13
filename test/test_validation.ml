@@ -2133,7 +2133,20 @@ module TriggerValidationTests = struct
     check bool "min stacks on another event" false
       (validate_trigger (trigger ~min_stacks:3 `Hit));
     check bool "min stacks of zero" false
-      (validate_trigger (trigger ~status ~min_stacks:0 `StatusApplied))
+      (validate_trigger (trigger ~status ~min_stacks:0 `StatusApplied));
+    check bool "a Death hit at Selected (the corpse has no selected target)" false
+      (validate_trigger (trigger `Death));
+    let around_the_corpse =
+      { hit_only with
+        hit =
+          Some
+            { hit_effect with
+              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2. }
+            }
+      }
+    in
+    check bool "a Death hit in a circle" true
+      (validate_trigger (trigger ~effects:[ around_the_corpse ] `Death))
   ;;
 
   let test_validate_triggers () =
