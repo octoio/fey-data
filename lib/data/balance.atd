@@ -32,10 +32,22 @@ type prefix_family = {
   kind: damage_kind;
   name: string;
   weapon_triggers: trigger list;
+  step_triggers: trigger list;
   armour_lines: stat_affix list;
 }
 
+type synergy_step = {
+  pieces: int;
+  bonus: float;
+}
+
+type prefix_synergy = {
+  per_piece: float;
+  steps: synergy_step list;
+}
+
 type prefix_rules = {
+  synergy: prefix_synergy;
   families: prefix_family list;
   chance: rarity_sizes;
   epic_lines: stat_affix list;

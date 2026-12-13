@@ -337,7 +337,7 @@ let extract_entity_reference_from_entity_definition
   | `Balance { entity; _ } -> entity.delirium.quest
     :: List.concat_map
          (fun (f : Data.Balance_t.prefix_family) ->
-           extract_entity_reference_from_triggers (Some f.weapon_triggers))
+           extract_entity_reference_from_triggers (Some (f.weapon_triggers @ f.step_triggers)))
          entity.prefix.families
   | `WeaponClass _
   | `RoomPrefab _
