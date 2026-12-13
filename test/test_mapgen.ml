@@ -629,6 +629,25 @@ let shrine_definition key binding : Data.Entity_t.entity_definition_internal =
     }
 ;;
 
+let sacrifice_definition key binding : Data.Entity_t.entity_definition_internal =
+  `Anchor
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Anchor;
+      key;
+      version = 1;
+      id = (anchor_ref key).id;
+      entity =
+        `SacrificeShrine
+          { Data.Anchor_t.anchor_type = `SacrificeShrine;
+            body = None;
+            metadata = minimal_metadata;
+            transform = minimal_transform;
+            binding;
+            model = "Obelisk"
+          }
+    }
+;;
+
 let lever_definition key binding : Data.Entity_t.entity_definition_internal =
   `Anchor
     { Data.Entity_t.owner = "ownr";
@@ -845,11 +864,16 @@ let test_every_binds_a_template_lamp_post_or_spawn_point_only () =
     []
     (errors (stage (shrine_definition "Lamp" (Some (every_binding `Healing None)))));
   check
+    (list string)
+    "a sacrifice shrine may repeat (#541)"
+    []
+    (errors (stage (sacrifice_definition "Lamp" (Some (every_binding `Sacrifice None)))));
+  check
     bool
     "a portal may not"
     true
     (mentions
-       ~substring:"bound with every, which only a LampPost, a HealingShrine, a SpawnPoint or a Lever may be"
+       ~substring:"bound with every, which only a LampPost, a HealingShrine, a SacrificeShrine, a SpawnPoint or a Lever may be"
        (errors (stage (anchor_definition "Lamp" (Some (every_binding `Marker None))))));
   check
     bool

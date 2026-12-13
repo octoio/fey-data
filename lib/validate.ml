@@ -471,8 +471,8 @@ let party_footprint (anchor : Data.Anchor_t.anchor_internal) =
   | `Zone { radius; _ } -> Some radius
   | `SpawnPoint { team = Some _; _ } -> Some clearance
   | `SpawnPoint _ -> None
-  | `Portal _ | `QuestBoard _ | `LampPost _ | `HealingShrine _ | `Lever _ | `Merchant _ | `Chest _ ->
-    Some clearance
+  | `Portal _ | `QuestBoard _ | `LampPost _ | `HealingShrine _ | `SacrificeShrine _ | `Lever _ | `Merchant _
+  | `Chest _ -> Some clearance
 ;;
 
 let anchor_transform (anchor : Data.Anchor_t.anchor_internal) =
@@ -483,6 +483,7 @@ let anchor_transform (anchor : Data.Anchor_t.anchor_internal) =
   | `QuestBoard a -> a.transform
   | `LampPost a -> a.transform
   | `HealingShrine a -> a.transform
+  | `SacrificeShrine a -> a.transform
   | `Lever a -> a.transform
   | `Merchant a -> a.transform
   | `Chest a -> a.transform
@@ -560,6 +561,7 @@ let anchor_binding_of (entity : Data.Anchor_t.anchor_internal) =
   | `Portal a -> a.binding
   | `LampPost a -> a.binding
   | `HealingShrine a -> a.binding
+  | `SacrificeShrine a -> a.binding
   | `Lever a -> a.binding
   | `Chest a -> a.binding
   | `QuestBoard _ | `Merchant _ -> None
@@ -1679,7 +1681,7 @@ let generator_error_messages definitions =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
         match definition with
-        | `Anchor { entity = `LampPost _ | `HealingShrine _ | `SpawnPoint _ | `Lever _; _ } ->
+        | `Anchor { entity = `LampPost _ | `HealingShrine _ | `SacrificeShrine _ | `SpawnPoint _ | `Lever _; _ } ->
           Some (Dataset.entity_reference_of_entity_definition definition).id
         | _ -> None)
       definitions
@@ -1861,7 +1863,7 @@ let generator_error_messages definitions =
                 then
                   Some
                     (Printf.sprintf
-                       "Stage %s: anchor %s is bound with every, which only a LampPost, a HealingShrine, a SpawnPoint or a Lever may be"
+                       "Stage %s: anchor %s is bound with every, which only a LampPost, a HealingShrine, a SacrificeShrine, a SpawnPoint or a Lever may be"
                        stage_name
                        id)
                 else if b.ordinal <> None

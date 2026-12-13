@@ -56,6 +56,9 @@ type anchor_slot =
   | ForestThicket
   (* the forest thicket farthest from the party's entry, where the deer keep: one per layout at most *)
   | ForestDeepThicket
+  (* a spot of a non-boss clearing between the two healing shrines: the sacrifice shrine, one per stage at most,
+     present with the Global balance's [delirium.shrine.place_chance] (#541) *)
+  | Sacrifice
   ]
 
 (* The theme turns it into units *)
@@ -251,7 +254,7 @@ type generator_spec = {
 (* A generated stage's anchor is the [ordinal]-th (default 0, counted by room depth then room) anchor of [slot] in the
    layout; the anchor's transform is the hand-made fallback and is ignored by the generator.
    With [every] the anchor is a template: the generator makes one anchor of it per [slot] in the layout (so [ordinal]
-   must be absent), only allowed on the anchor kinds that make sense repeated (LampPost, HealingShrine, SpawnPoint).
+   must be absent), only allowed on the anchor kinds that make sense repeated (LampPost, HealingShrine, SacrificeShrine, SpawnPoint, Lever).
    [min_count] (only with [every]): the generator rejects a layout with fewer than that many anchors of the slot, and the
    quest completability check counts a spawn at this anchor [min_count] times. *)
 type anchor_binding = {

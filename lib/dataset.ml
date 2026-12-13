@@ -365,6 +365,8 @@ let reachability_root_keys : (Data.Common_t.entity_type * string * string) list 
   [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
   ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
   ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
+  ; `Status, "ShrineToll", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::pay_sacrifice"
+  ; `Status, "ShrineBoon", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::answer_sacrifice"
   ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"

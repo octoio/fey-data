@@ -105,6 +105,23 @@ type progression = {
   skill_defaults: skill_defaults;
 }
 
+(* The sacrifice shrine (#541): one player pays a price, then one draw answers: a reward with [reward_chance], else
+   [delirium_points] of delirium for the party with [delirium_chance], else nothing. A reward is the boon status with
+   [boon_chance], else a skill book of Rare or better. A Health price is a stack of the ShrineToll status: its
+   magnitude and the most a body may carry (refused past them) are the status's own [stack]. *)
+type sacrifice_shrine = {
+  (* the gold price: base plus so much per quest won this run *)
+  gold_base: int <ocaml valid="Validation.int_min 0">;
+  gold_per_quest: int <ocaml valid="Validation.int_min 0">;
+  reward_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  delirium_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  delirium_points: int <ocaml valid="Validation.int_min 1">;
+  (* the share of rewards that are a boon stack (the rest are a book) *)
+  boon_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the chance a generated stage that binds the shrine has one, decided from its layout seed *)
+  place_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+} <ocaml valid="Validation.validate_sacrifice_shrine">
+
 (* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
    swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. *)
 type delirium = {
@@ -114,6 +131,8 @@ type delirium = {
   chance_per_point: float <ocaml valid="Validation.float_between 0. 1.">;
   (* the highest swap chance, however many points *)
   max_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the sacrifice shrine that gives points *)
+  shrine: sacrifice_shrine;
 }
 
 (* How much threat each kind of hit draws, and how long a fight lasts without activity (#38) *)

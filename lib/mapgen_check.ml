@@ -215,6 +215,7 @@ let slot_order : anchor_slot -> int = function
   | `Brazier -> 18
   | `ForestThicket -> 19
   | `ForestDeepThicket -> 20
+  | `Sacrifice -> 21
 ;;
 
 type slot_demand =
@@ -307,6 +308,7 @@ let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = fun
   | `EntranceLamp
   | `Brazier
   | `Healing
+  | `Sacrifice
   | `Lever
   | `GatePack
   | `CallSpawn
