@@ -97,6 +97,13 @@ let test_balance_delirium_refuses_a_chance_outside_zero_one () =
   check bool "chances of 0 and 1" true (delirium (fun d -> { d with chance_per_point = 0.0; max_chance = 1.0 }))
 ;;
 
+(* #541: the unease is strong from one point at least *)
+let test_balance_delirium_refuses_a_strong_unease_below_one_point () =
+  let delirium f = balance_ok { shipped_balance with delirium = f shipped_balance.delirium } in
+  check bool "strong from 0 points" false (delirium (fun d -> { d with strong_points = 0 }));
+  check bool "strong from 1 point" true (delirium (fun d -> { d with strong_points = 1 }))
+;;
+
 (* #541: the shrine's reward and delirium chances share one draw, so they sum to 1 at most *)
 let test_balance_sacrifice_shrine_chances_sum_to_one_at_most () =
   let shrine f =
@@ -2333,6 +2340,7 @@ let () =
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
+          ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
           ("the sacrifice shrine's chances sum to 1 at most", `Quick, test_balance_sacrifice_shrine_chances_sum_to_one_at_most)
         ] );
     ]
