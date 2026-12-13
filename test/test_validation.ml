@@ -1796,6 +1796,27 @@ let wildlife_validation_tests =
   ]
 ;;
 
+(* The glyph traps of a maze (fey-rs #541): a count range with min <= max (one at least), and one effect at least *)
+let maze_traps_validation_tests =
+  let effect : Data.Generator_t.ground_effect =
+    { status = { id = "Octoio:Status:GlyphBurn:1"; owner = "Octoio"; entity_type = `Status; key = "GlyphBurn"; version = 1 };
+      who = `Walkers; period = 1.; durations = [];
+      magnitude = 0.6; path_cost = Some 6. }
+  in
+  let valid ?(effects = [ effect ]) min max =
+    Data.Generator_v.validate_maze_traps [] { count = { min; max }; effects } = None
+  in
+  [ ( "maze traps: count ordered, effects non-empty",
+      `Quick,
+      fun () ->
+        check bool "4 to 6" true (valid 4 6);
+        check bool "one exactly" true (valid 1 1);
+        check bool "min above max" false (valid 6 4);
+        check bool "none at least" false (valid 0 3);
+        check bool "no effect" false (valid ~effects:[] 4 6) )
+  ]
+;;
+
 module BodyRadiusValidationTests = struct
   (* The minimal character is not a valid entity on its own (placeholder references): the radius counts only
      when it changes what the validator says about it. *)
@@ -2293,6 +2314,7 @@ let () =
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);
+      ("Maze Traps Validation", maze_traps_validation_tests);
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
