@@ -131,6 +131,10 @@ type hit_effect = {
   ?pull: float option;
   ?mana_on_hit: float option;
   ?kind: damage_kind option;
+  (* only in a trigger's effects, on a Damage or Heal hit, in (0, 2]: the hit adds this share of the raw amount
+     (before mitigation, after the attacker's own factors, crit included) of the hit that fired the trigger to
+     its scalers' total *)
+  ?trigger_share: float option;
 } <ocaml valid="Validation.validate_hit_effect">
 
 (* Where a status duration type lives: in effect.atd so that status.atd can import trigger.atd (which imports this file) *)

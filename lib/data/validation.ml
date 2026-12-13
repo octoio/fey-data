@@ -259,10 +259,13 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.pull = None
     && effect.mana_on_hit = None
   in
+  let share_ok = Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 2.) effect.trigger_share in
+  let no_share = effect.trigger_share = None in
   match effect.hit_type with
   | `Revive ->
     effect.school = None
     && damage_only
+    && no_share
     &&
     (match effect.target_mechanic, effect.target, effect.scalers with
      | `Selected _, `Ally, [ { base; _ } ] -> base > 0. && base <= 100.
@@ -273,9 +276,14 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && positive effect.pull
     && positive effect.mana_on_hit
     && (effect.knockback = None || effect.pull = None)
-  | `Heal -> damage_only
-  | `Threat | `Mana -> effect.school = None && damage_only
+    && share_ok
+  | `Heal -> damage_only && share_ok
+  | `Threat | `Mana -> effect.school = None && damage_only && no_share
 ;;
+
+(* A share of the hit that fired a trigger exists only in a trigger's effects: a skill node or a projectile has no
+   such hit *)
+let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =

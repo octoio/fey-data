@@ -2335,7 +2335,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
               knockback = None;
               pull = None;
               mana_on_hit = None;
-              kind = None
+              kind = None;
+              trigger_share = None
             }
         }
     else

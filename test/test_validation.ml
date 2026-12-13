@@ -1339,6 +1339,7 @@ module ReviveHitValidationTests = struct
     ?knockback
     ?pull
     ?mana_on_hit
+    ?trigger_share
     scalers
     : Data.Effect_t.hit_effect
     =
@@ -1354,7 +1355,8 @@ module ReviveHitValidationTests = struct
       knockback;
       pull;
       mana_on_hit;
-      kind = None
+      kind = None;
+      trigger_share
     }
   ;;
 
@@ -1432,6 +1434,47 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~mana_on_hit:1. [ scaler 5. ]))
   ;;
 
+  let test_trigger_share () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a share on a damage hit" true (validate_hit_effect (damage ~trigger_share:0.1 []));
+    check bool "a share on a heal" true
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~trigger_share:0.5 []));
+    check bool "a share of two" true (validate_hit_effect (damage ~trigger_share:2. []));
+    check bool "no share" false (validate_hit_effect (damage ~trigger_share:0. []));
+    check bool "over two" false (validate_hit_effect (damage ~trigger_share:2.5 []));
+    check bool "a share on mana" false
+      (validate_hit_effect (effect ~hit_type:`Mana ~target:`Ally ~trigger_share:0.1 []));
+    check bool "a share on a revive" false
+      (validate_hit_effect (effect ~trigger_share:0.1 [ scaler 50. ]))
+  ;;
+
+  (* The same hit, with a share, inside a trigger's effect and in a skill's Hit node *)
+  let share_hit =
+    {|{"hit_type": "Damage", "scalers": [], "target_mechanic": {"type": "Selected"}, "target": "Enemy",
+       "hit_sound": {"id": "Octoio:Sound:HitGeneral:1", "owner": "Octoio", "type": "Sound", "key": "HitGeneral",
+                     "version": 1},
+       "can_crit": false, "can_miss": false, "trigger_share": 0.1}|}
+  ;;
+
+  let test_a_share_inside_a_trigger_is_accepted () =
+    let effect = Data.Trigger_j.trigger_effect_of_string ({|{"hit": |} ^ share_hit ^ "}") in
+    check bool "a trigger's hit with a share" true (Data.Trigger_v.validate_trigger_effect [] effect = None)
+  ;;
+
+  let test_a_share_outside_a_trigger_is_rejected () =
+    let node =
+      Data.Skill_j.skill_action_hit_effect_node_of_string
+        ({|{"type": "Hit", "name": "Hit", "hit_effect": |} ^ share_hit ^ "}")
+    in
+    check bool "a skill's Hit node with a share" false
+      (Data.Skill_v.validate_skill_action_hit_effect_node [] node = None);
+    let impact =
+      Data.Projectile_j.projectile_impact_hit_of_string ({|{"type": "Hit", "hit_effect": |} ^ share_hit ^ "}")
+    in
+    check bool "a projectile's hit with a share" false
+      (Data.Projectile_v.validate_projectile_impact_hit [] impact = None)
+  ;;
+
   let test_pull () =
     let damage = effect ~hit_type:`Damage ~target:`Enemy in
     check bool "a pull on a damage hit" true
@@ -1499,6 +1542,13 @@ let revive_hit_validation_tests =
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
+    "trigger share", `Quick, ReviveHitValidationTests.test_trigger_share;
+    ( "a_share_inside_a_trigger_is_accepted",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_inside_a_trigger_is_accepted );
+    ( "a_share_outside_a_trigger_is_rejected",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_outside_a_trigger_is_rejected );
     "validate_execute_bonus", `Quick, ReviveHitValidationTests.test_validate_execute_bonus;
     "validate_skill", `Quick, ReviveHitValidationTests.test_validate_skill
   ]
@@ -2124,7 +2174,8 @@ module TriggerValidationTests = struct
       knockback = None;
       pull = None;
       mana_on_hit = None;
-      kind = None
+      kind = None;
+      trigger_share = None
     }
   ;;
 
