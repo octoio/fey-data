@@ -2194,11 +2194,11 @@ module TriggerValidationTests = struct
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount
-    ?status ?min_stacks ?max_chain ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
     { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
-      terminal = None; effects }
+      max_range; terminal = None; effects }
   ;;
 
   let test_validate_trigger_effect () =
@@ -2224,6 +2224,9 @@ module TriggerValidationTests = struct
     check bool "negative min amount" false (validate_trigger (trigger ~min_amount:(-1.) `Hit));
     check bool "negative max chain" false (validate_trigger (trigger ~max_chain:(-1) `Hit));
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
+    check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
+    check bool "a reach of zero" true (validate_trigger (trigger ~max_range:0. `Dodge));
+    check bool "a negative reach" false (validate_trigger (trigger ~max_range:(-1.) `Dodge));
     check bool "key too short" false (validate_trigger (trigger ~key:"ab" `Hit));
     check bool "key with a space" false (validate_trigger (trigger ~key:"on hit" `Hit));
     let status = make_entity_reference ~entity_type:`Status () in

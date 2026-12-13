@@ -416,6 +416,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
   && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
+  && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
   && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
