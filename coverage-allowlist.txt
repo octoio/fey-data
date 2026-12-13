@@ -46,3 +46,4 @@ trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relati
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 generator.anchor_slot.PatrolLoop: for #541: the maze patrols bind a spawn point to it in the next step; fey-rs tests bind it in a fixture
+stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)
