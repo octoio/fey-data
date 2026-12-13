@@ -31,7 +31,6 @@ type rarity_sizes = {
 type prefix_family = {
   kind: damage_kind;
   name: string;
-  weapon_lines: stat_affix list;
   weapon_triggers: trigger list;
   armour_lines: stat_affix list;
 }
