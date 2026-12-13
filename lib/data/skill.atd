@@ -15,6 +15,7 @@ type effect_target_mechanic_internal <ocaml from="Effect"> = abstract
 type effect_scaling <ocaml from="Effect"> = abstract
 type effect_target <ocaml from="Effect"> = abstract
 type character_team <ocaml from="Effect"> = abstract
+type damage_kind <ocaml from="Effect"> = abstract
 
 type skill_category = 
   [ Offense
@@ -108,7 +109,7 @@ type skill_action_sound_node = {
 type skill_action_hit_effect_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
-  hit_effect: hit_effect;
+  hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
 }
 
 type skill_action_status_effect_node = {
@@ -252,6 +253,9 @@ type skill = {
   cost: skill_cost;
   cooldown: float;
   target_type: skill_target_type;
+  (* the family of the skill's hits (a hit may name its own, effect.atd); its effects take its colour unless
+     [vfx.element] names another look *)
+  kind: damage_kind;
   execution_root: skill_action_requirement_node;
   cast_distance: cast_distance;
   ?experience: skill_experience option;

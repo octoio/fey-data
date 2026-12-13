@@ -231,10 +231,17 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
+(* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
+   kind is refused *)
+let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
+  v.element <> Some (kind :> Vfx_t.vfx_element)
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
+  Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
+  && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -252,10 +259,16 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.pull = None
     && effect.mana_on_hit = None
   in
+  (* A share already holds the firing hit's crit: the hit that carries it cannot crit again. *)
+  let share_ok =
+    Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 2. && not effect.can_crit) effect.trigger_share
+  in
+  let no_share = effect.trigger_share = None in
   match effect.hit_type with
   | `Revive ->
     effect.school = None
     && damage_only
+    && no_share
     &&
     (match effect.target_mechanic, effect.target, effect.scalers with
      | `Selected _, `Ally, [ { base; _ } ] -> base > 0. && base <= 100.
@@ -266,9 +279,14 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && positive effect.pull
     && positive effect.mana_on_hit
     && (effect.knockback = None || effect.pull = None)
-  | `Heal -> damage_only
-  | `Threat | `Mana -> effect.school = None && damage_only
+    && share_ok
+  | `Heal -> damage_only && share_ok
+  | `Threat | `Mana -> effect.school = None && damage_only && no_share
 ;;
+
+(* A share of the hit that fired a trigger exists only in a trigger's effects: a skill node or a projectile has no
+   such hit *)
+let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
@@ -333,6 +351,17 @@ let validate_keeps_through_death (s : Status_t.status) =
   | _ -> false
 ;;
 
+(* A status: kept through death only as a stat change; a hit over time names the kind of its ticks, and a status
+   with an effect the kind that colours it *)
+let validate_status (s : Status_t.status) =
+  validate_keeps_through_death s
+  && (Option.is_some s.kind
+      ||
+      match s.mechanic, s.vfx with
+      | `HitOverTime _, _ | _, Some _ -> false
+      | _, None -> true)
+;;
+
 (* Per-level growth of a skill's power: never negative (a level never weakens) *)
 let validate_growth (x : float option) = Option.fold ~none:true ~some:(float_min 0.) x
 let validate_cooldown_per_level (x : float option) =
@@ -385,6 +414,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
+  && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
   && trigger.effects <> []
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
@@ -420,6 +450,29 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
   | Some triggers ->
     let keys = List.map (fun (t : Trigger_t.trigger) -> t.key) triggers in
     List.length keys = List.length (List.sort_uniq compare keys)
+;;
+
+let validate_prefix (rules : Balance_t.prefix_rules) =
+  let kinds = List.map (fun (f : Balance_t.prefix_family) -> f.kind) rules.families in
+  let expected = [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ] in
+  let rec rising previous = function
+    | [] -> true
+    | (step : Balance_t.synergy_step) :: rest ->
+      step.pieces > previous && step.bonus >= 0. && rising step.pieces rest
+  in
+  let c = rules.chance in
+  rules.synergy.per_piece >= 0.
+  && rising 1 rules.synergy.steps
+  && List.sort compare kinds = List.sort compare expected
+  && List.for_all (fun x -> x >= 0. && x <= 1.) [ c.common; c.uncommon; c.rare; c.epic; c.legendary ]
+  && List.for_all
+       (fun (f : Balance_t.prefix_family) ->
+         let triggers = f.weapon_triggers @ f.step_triggers in
+         validate_triggers (Some triggers)
+         && String.trim f.weapon_text <> ""
+         && String.trim f.armour_text <> ""
+         && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) triggers)
+       rules.families
 ;;
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)

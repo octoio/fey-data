@@ -1339,6 +1339,7 @@ module ReviveHitValidationTests = struct
     ?knockback
     ?pull
     ?mana_on_hit
+    ?trigger_share
     scalers
     : Data.Effect_t.hit_effect
     =
@@ -1353,7 +1354,9 @@ module ReviveHitValidationTests = struct
       execute;
       knockback;
       pull;
-      mana_on_hit
+      mana_on_hit;
+      kind = None;
+      trigger_share
     }
   ;;
 
@@ -1431,6 +1434,54 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~mana_on_hit:1. [ scaler 5. ]))
   ;;
 
+  let test_trigger_share () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a share on a damage hit" true (validate_hit_effect (damage ~trigger_share:0.1 []));
+    check bool "a share on a heal" true
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~trigger_share:0.5 []));
+    check bool "a share of two" true (validate_hit_effect (damage ~trigger_share:2. []));
+    check bool "no share" false (validate_hit_effect (damage ~trigger_share:0. []));
+    check bool "over two" false (validate_hit_effect (damage ~trigger_share:2.5 []));
+    check bool "a share on mana" false
+      (validate_hit_effect (effect ~hit_type:`Mana ~target:`Ally ~trigger_share:0.1 []));
+    check bool "a share on a revive" false
+      (validate_hit_effect (effect ~trigger_share:0.1 [ scaler 50. ]))
+  ;;
+
+  (* The same hit, with a share, inside a trigger's effect and in a skill's Hit node *)
+  let share_hit =
+    {|{"hit_type": "Damage", "scalers": [], "target_mechanic": {"type": "Selected"}, "target": "Enemy",
+       "hit_sound": {"id": "Octoio:Sound:HitGeneral:1", "owner": "Octoio", "type": "Sound", "key": "HitGeneral",
+                     "version": 1},
+       "can_crit": false, "can_miss": false, "trigger_share": 0.1}|}
+  ;;
+
+  let test_a_share_inside_a_trigger_is_accepted () =
+    let effect = Data.Trigger_j.trigger_effect_of_string ({|{"hit": |} ^ share_hit ^ "}") in
+    check bool "a trigger's hit with a share" true (Data.Trigger_v.validate_trigger_effect [] effect = None)
+  ;;
+
+  let test_a_share_that_can_crit_is_rejected () =
+    let crit = Str.global_replace (Str.regexp_string {|"can_crit": false|}) {|"can_crit": true|} share_hit in
+    let effect = Data.Trigger_j.trigger_effect_of_string ({|{"hit": |} ^ crit ^ "}") in
+    check bool "a trigger's hit with a share that can crit" false
+      (Data.Trigger_v.validate_trigger_effect [] effect = None)
+  ;;
+
+  let test_a_share_outside_a_trigger_is_rejected () =
+    let node =
+      Data.Skill_j.skill_action_hit_effect_node_of_string
+        ({|{"type": "Hit", "name": "Hit", "hit_effect": |} ^ share_hit ^ "}")
+    in
+    check bool "a skill's Hit node with a share" false
+      (Data.Skill_v.validate_skill_action_hit_effect_node [] node = None);
+    let impact =
+      Data.Projectile_j.projectile_impact_hit_of_string ({|{"type": "Hit", "hit_effect": |} ^ share_hit ^ "}")
+    in
+    check bool "a projectile's hit with a share" false
+      (Data.Projectile_v.validate_projectile_impact_hit [] impact = None)
+  ;;
+
   let test_pull () =
     let damage = effect ~hit_type:`Damage ~target:`Enemy in
     check bool "a pull on a damage hit" true
@@ -1498,6 +1549,16 @@ let revive_hit_validation_tests =
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
+    "trigger share", `Quick, ReviveHitValidationTests.test_trigger_share;
+    ( "a_share_inside_a_trigger_is_accepted",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_inside_a_trigger_is_accepted );
+    ( "a_share_that_can_crit_is_rejected",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_that_can_crit_is_rejected );
+    ( "a_share_outside_a_trigger_is_rejected",
+      `Quick,
+      ReviveHitValidationTests.test_a_share_outside_a_trigger_is_rejected );
     "validate_execute_bonus", `Quick, ReviveHitValidationTests.test_validate_execute_bonus;
     "validate_skill", `Quick, ReviveHitValidationTests.test_validate_skill
   ]
@@ -1770,6 +1831,49 @@ let cone_and_burst_validation_tests =
   [ "cone", `Quick, ConeAndBurstValidationTests.test_cone;
     "break_burst", `Quick, ConeAndBurstValidationTests.test_break_burst;
     "keeps_through_death", `Quick, ConeAndBurstValidationTests.test_keeps_through_death
+  ]
+;;
+
+module DamageKindValidationTests = struct
+  let skill_vfx element : Data.Vfx_t.skill_vfx =
+    { element; cast = None; release = None; impact = None; area = None }
+  ;;
+
+  let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
+  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison" }
+
+  let hit_over_time : Data.Status_t.status_effect_mechanic_internal =
+    `HitOverTime { mechanic_type = `HitOverTime; hit = `Damage; tick_rate = 1. }
+  ;;
+
+  let status ?(mechanic = Test_fixtures.minimal_status.mechanic) kind vfx =
+    { Test_fixtures.minimal_status with mechanic; kind; vfx }
+  ;;
+
+  let test_skill_element_differs_from_its_kind () =
+    check bool "no vfx" true (validate_skill (skill `Fire None));
+    check bool "the look of the kind" true (validate_skill (skill `Fire (Some None)));
+    check bool "a Heal look on a Holy skill" true (validate_skill (skill `Holy (Some (Some `Heal))));
+    check bool "the element repeats the kind" false (validate_skill (skill `Fire (Some (Some `Fire))))
+  ;;
+
+  let test_hit_over_time_names_its_kind () =
+    check bool "a hit over time with a kind" true (validate_status (status ~mechanic:hit_over_time (Some `Poison) None));
+    check bool "a hit over time without one" false (validate_status (status ~mechanic:hit_over_time None None));
+    check bool "a stat change without one" true (validate_status (status None None));
+    check bool "a stat change with one" true (validate_status (status (Some `Frost) None))
+  ;;
+
+  let test_a_status_effect_takes_the_colour_of_its_kind () =
+    check bool "an effect and a kind" true (validate_status (status (Some `Poison) (Some status_vfx)));
+    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)))
+  ;;
+end
+
+let damage_kind_validation_tests =
+  [ "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
+    "a hit over time names its kind", `Quick, DamageKindValidationTests.test_hit_over_time_names_its_kind;
+    "a status's effect takes the colour of its kind", `Quick, DamageKindValidationTests.test_a_status_effect_takes_the_colour_of_its_kind
   ]
 ;;
 
@@ -2079,7 +2183,9 @@ module TriggerValidationTests = struct
       execute = None;
       knockback = None;
       pull = None;
-      mana_on_hit = None
+      mana_on_hit = None;
+      kind = None;
+      trigger_share = None
     }
   ;;
 
@@ -2091,7 +2197,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?max_chain ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; on; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
+    { key; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
       terminal = None; effects }
   ;;
 
@@ -2156,6 +2262,51 @@ module TriggerValidationTests = struct
       (validate_trigger (trigger ~effects:[ around_the_corpse ] `Death))
   ;;
 
+  let test_prefix_rules () =
+    let open Data.Balance_t in
+    let p = shipped_balance.prefix in
+    let first = List.hd p.families and rest = List.tl p.families in
+    let with_triggers weapon_triggers =
+      { p with families = { first with weapon_triggers } :: rest }
+    in
+    let step pieces bonus : synergy_step = { pieces; bonus } in
+    let valid per_piece steps = validate_prefix { p with synergy = { per_piece; steps } } in
+    check bool "valid steps" true (valid 0. [step 2 0.; step 5 0.15]);
+    check bool "negative per piece" false (valid (-0.1) []);
+    List.iter (fun steps -> check bool "invalid steps" false (valid 0.03 steps))
+      [[step 1 0.]; [step 2 (-0.1)]; [step 3 0.; step 3 0.]; [step 4 0.; step 2 0.]];
+    let steps step_triggers = validate_prefix { p with families = { first with step_triggers } :: rest } in
+    check bool "step event" false (steps [trigger `Kill]);
+    check bool "duplicate step keys" false (steps [trigger `Hit; trigger `Crit]);
+    List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
+      [`Hit; `Crit; `Kill; `DamageTaken];
+    List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block];
+    check bool "one per kind" true (validate_prefix p);
+    check bool "missing" false (validate_prefix { p with families = rest });
+    check bool "duplicate instead of another kind" false
+      (validate_prefix { p with families = first :: first :: List.tl rest });
+    check bool "below zero" false (validate_prefix { p with chance = { p.chance with rare = -0.1 } });
+    check bool "above one" false (validate_prefix { p with chance = { p.chance with legendary = 1.1 } });
+    check bool "hit and crit" true
+      (validate_prefix (with_triggers [ trigger ~key:"a" `Hit; trigger ~key:"b" `Crit ]));
+    check bool "duplicate key" false
+      (validate_prefix (with_triggers [ trigger ~key:"a" `Hit; trigger ~key:"a" `Crit ]));
+    check bool "kill" false (validate_prefix (with_triggers [ trigger `Kill ]))
+  ;;
+
+  let test_prefix_texts () =
+    let open Data.Balance_t in
+    let p = shipped_balance.prefix in
+    let first = List.hd p.families and rest = List.tl p.families in
+    let with_first f = { p with families = f first :: rest } in
+    check bool "shipped texts" true (validate_prefix p);
+    check bool "empty weapon text" false
+      (validate_prefix (with_first (fun f -> { f with weapon_text = "" })));
+    check bool "blank armour text" false
+      (validate_prefix (with_first (fun f -> { f with armour_text = "  " })))
+  ;;
+
   let test_validate_triggers () =
     check bool "none" true (validate_triggers None);
     check bool "empty" true (validate_triggers (Some []));
@@ -2173,7 +2324,9 @@ module TriggerValidationTests = struct
 end
 
 let trigger_validation_tests =
-  [ ( "validate_trigger_effect",
+  [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+    ("prefix texts", `Quick, TriggerValidationTests.test_prefix_texts);
+    ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
@@ -2319,6 +2472,7 @@ let () =
       ("Enrage Validation", enrage_validation_tests);
       ("Pack Trait Validation", pack_trait_validation_tests);
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
+      ("Damage Kind Validation", damage_kind_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);
       ("Maze Traps Validation", maze_traps_validation_tests);

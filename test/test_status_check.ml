@@ -30,10 +30,8 @@ let status key title ?vfx stat : Data.Entity_t.entity_definition_internal =
         { minimal_status with
           metadata = { minimal_metadata with title };
           mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat };
-          vfx =
-            Option.map
-              (fun effect -> { Data.Vfx_t.element = `Physical; effect })
-              vfx
+          kind = Option.map (fun _ -> `Physical) vfx;
+          vfx = Option.map (fun effect -> { Data.Vfx_t.effect }) vfx
         }
     }
 ;;
@@ -150,7 +148,7 @@ let test_every_carrier_of_an_application_is_found () =
       min_amount = None;
       status = None;
       min_stacks = None;
-      max_chain = None;
+      kind = None; max_chain = None;
       terminal = None;
       effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None } ]
     }

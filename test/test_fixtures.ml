@@ -184,6 +184,7 @@ let minimal_skill =
     cost = { Data.Skill_t.mana = 0 };
     cooldown = 0.0;
     target_type = `Enemy;
+    kind = `Physical;
     execution_root = minimal_execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
     experience = None;
@@ -361,6 +362,22 @@ let minimal_balance =
     monster_damage_growth = 1.0;
     block_taken = 0.5;
     armour = minimal_armour_rules;
+    prefix =
+      { families =
+          List.map
+            (fun kind : Data.Balance_t.prefix_family ->
+              { kind;
+                name = "Test";
+                weapon_triggers = [];
+                step_triggers = [];
+                armour_lines = [];
+                weapon_text = "Test.";
+                armour_text = "Test."
+              })
+            [ `Physical; `Fire; `Frost; `Arcane; `Poison; `Holy; `Nature; `Void ];
+        chance = minimal_rarity_sizes;
+        synergy = { per_piece = 0.; steps = [] };
+        epic_lines = [] };
     progression = minimal_progression;
     delirium = minimal_delirium;
     threat = minimal_threat;
@@ -517,6 +534,7 @@ let minimal_status =
     triggers = None;
     vfx = None;
     keeps_through_death = None;
+    kind = None;
     cannot_be_cleansed = None
   }
 ;;
@@ -885,6 +903,7 @@ let skill_with_projectile =
     cost = { Data.Skill_t.mana = 10 };
     cooldown = 2.0;
     target_type = `Enemy;
+    kind = `Physical;
     execution_root;
     cast_distance = { Data.Skill_t.max = 0.0 };
     experience = None;

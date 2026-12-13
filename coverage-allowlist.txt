@@ -11,6 +11,7 @@ effect.character_team.Enemy: built: built from the faction at run time (render.r
 effect.character_team.Neutral: built: built from the faction at run time (render.rs:1275)
 effect.damage_school.Physical: built: set by the damage scaler at run time (hit.rs:55)
 effect.effect_target.Any: built: by the aim code (aim.rs:590)
+effect.hit_effect.kind: for #549: a hit's own kind, reader tested, hit.rs damage_kind
 effect.status_duration_type.Dungeon: built: status lifecycle ends Dungeon-scoped statuses on dungeon exit
 effect.status_duration_type.Room: built: by the room code (procs.rs:277)
 equipment.equipment_category.Earings: for #484: retained equipment category awaiting the issue implementation
@@ -44,3 +45,10 @@ trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relati
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)
+vfx.vfx_element.Arcane: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Fire: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Frost: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Holy: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Physical: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
