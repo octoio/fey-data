@@ -87,6 +87,16 @@ let test_balance_survival_refuses_a_fraction_outside_zero_one () =
   check bool "a revive cost of 1" true (balance_ok (revive (fun r -> { r with cost_fraction = 1.0 })))
 ;;
 
+(* #541: the delirium chances are shares *)
+let test_balance_delirium_refuses_a_chance_outside_zero_one () =
+  let delirium f = balance_ok { shipped_balance with delirium = f shipped_balance.delirium } in
+  check bool "a chance per point above 1" false (delirium (fun d -> { d with chance_per_point = 1.5 }));
+  check bool "a negative chance per point" false (delirium (fun d -> { d with chance_per_point = -0.1 }));
+  check bool "a highest chance above 1" false (delirium (fun d -> { d with max_chance = 1.2 }));
+  check bool "a negative highest chance" false (delirium (fun d -> { d with max_chance = -0.5 }));
+  check bool "chances of 0 and 1" true (delirium (fun d -> { d with chance_per_point = 0.0; max_chance = 1.0 }))
+;;
+
 let test_balance_survival_refuses_a_duration_not_above_zero () =
   let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
   check bool "a heal over 0 s" false (balance_ok (flask (fun f -> { f with heal_secs = 0.0 })));
@@ -2283,7 +2293,8 @@ let () =
           ("a combat rate not above 0", `Quick, test_balance_combat_refuses_a_rate_not_above_zero);
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
-          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps)
+          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
+          ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one)
         ] );
     ]
   in

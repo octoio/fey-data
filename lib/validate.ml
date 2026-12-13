@@ -1269,6 +1269,51 @@ let armour_error_messages definitions =
         definitions
 ;;
 
+(* The delirium quest of the Global balance (#541) is what a swapped pick tells the village quest: its portal effect
+   opens onto the quest's own `stage` (required, reference-checked) and its `EnableQuestBoardQuest` starts the quest
+   there. So the swap needs the quest to exist (the reference check's) and its own stage to bind it: entering that
+   stage then starts no other quest, and a party that lands there lands where the quest plays. *)
+let delirium_error_messages definitions =
+  let binding_of_stage =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Stage { id; entity; _ } ->
+          Some
+            ( id,
+              Option.map (fun (q : Data.Common_t.entity_reference) -> q.id) entity.quest
+            )
+        | _ -> None)
+      definitions
+  in
+  let stage_of_quest =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Quest { id; entity; _ } -> Some (id, entity.stage)
+        | _ -> None)
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Balance { entity; _ } ->
+        let quest = entity.Data.Balance_t.delirium.quest in
+        (match List.assoc_opt quest.id stage_of_quest with
+         | None -> None
+         | Some stage when List.assoc_opt stage.id binding_of_stage = Some (Some quest.id)
+           -> None
+         | Some stage ->
+           Some
+             (Printf.sprintf
+                "Balance delirium quest %s is not bound by its own stage %s (that \
+                 stage's quest must name it)"
+                quest.key
+                stage.key))
+      | _ -> None)
+    definitions
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -2010,6 +2055,7 @@ let validate_entity_definitions dataset =
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
+  let delirium_errors = delirium_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -2046,7 +2092,8 @@ let validate_entity_definitions dataset =
        @ kit_wear_errors
        @ free_skill_errors
        @ armour_errors
-       @ cleanse_errors)
+       @ cleanse_errors
+       @ delirium_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

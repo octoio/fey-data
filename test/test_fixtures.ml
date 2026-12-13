@@ -330,6 +330,14 @@ let minimal_combat : Data.Balance_t.combat =
 ;;
 
 (* Minimal valid balance *)
+(* The delirium block names the minimal quest, which a stage must bind for the dataset check *)
+let minimal_delirium : Data.Balance_t.delirium =
+  { quest = { owner = "ownr"; entity_type = `Quest; key = "MinimalQuest"; version = 1; id = "ownr:Quest:MinimalQuest:1" };
+    chance_per_point = 0.15;
+    max_chance = 0.75
+  }
+;;
+
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
     faction_relations = [];
@@ -344,6 +352,7 @@ let minimal_balance =
     block_taken = 0.5;
     armour = minimal_armour_rules;
     progression = minimal_progression;
+    delirium = minimal_delirium;
     threat = minimal_threat;
     loot = minimal_loot;
     survival = minimal_survival;

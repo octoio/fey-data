@@ -467,6 +467,105 @@ let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
        validated.errors)
 ;;
 
+(* #541: the delirium quest must exist (the reference check) and be bound by its own stage *)
+let delirium_errors definitions =
+  let dataset =
+    TestFixtures.create_dataset_with_definitions
+      (List.mapi (fun i d -> (Printf.sprintf "data/json/e%d.json" i, d)) definitions)
+  in
+  List.filter_map
+    (fun ({ error; _ } : Dataset.dataset_error) ->
+      Option.map Atdgen_runtime.Util.Validation.string_of_error error)
+    (Validate.validate_entity_definitions dataset).errors
+;;
+
+let bound_stage =
+  match minimal_stage_entity_definition with
+  | `Stage s ->
+    `Stage
+      { s with
+        entity =
+          { s.entity with
+            quest =
+              Some
+                { minimal_entity_reference with
+                  Data.Common_t.entity_type = `Quest;
+                  key = "MinimalQuest";
+                  id = "ownr:Quest:MinimalQuest:1"
+                }
+          }
+      }
+  | _ -> fail "expected a stage fixture"
+;;
+
+let contains_error text errors =
+  List.exists (fun error -> Base.String.is_substring error ~substring:text) errors
+;;
+
+let test_an_unknown_delirium_quest_is_refused () =
+  let missing =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Quest;
+      key = "Missing";
+      id = "ownr:Quest:Missing:1"
+    }
+  in
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Balance;
+        key = "Global";
+        version = 1;
+        id = "ownr:Balance:Global:1";
+        entity =
+          { minimal_balance with
+            Data.Balance_t.delirium = { minimal_delirium with quest = missing }
+          }
+      }
+  in
+  let errors =
+    delirium_errors [ balance; minimal_quest_entity_definition; bound_stage ]
+  in
+  check
+    bool
+    (String.concat " | " errors)
+    true
+    (contains_error
+       ("Entity reference not found: " ^ Data.Common_j.string_of_entity_reference missing)
+       errors)
+;;
+
+let test_a_delirium_quest_its_own_stage_does_not_bind_is_refused () =
+  let message = "Balance delirium quest MinimalQuest is not bound by its own stage" in
+  let other_stage_binds =
+    match bound_stage with
+    | `Stage s -> `Stage { s with id = "ownr:Stage:OtherStage:1"; key = "OtherStage" }
+    | _ -> fail "expected a stage fixture"
+  in
+  let unbound =
+    delirium_errors
+      [ minimal_balance_entity_definition;
+        minimal_quest_entity_definition;
+        minimal_stage_entity_definition
+      ]
+  in
+  check bool (String.concat " | " unbound) true (contains_error message unbound);
+  let elsewhere =
+    delirium_errors
+      [ minimal_balance_entity_definition;
+        minimal_quest_entity_definition;
+        minimal_stage_entity_definition;
+        other_stage_binds
+      ]
+  in
+  check bool (String.concat " | " elsewhere) true (contains_error message elsewhere);
+  let bound =
+    delirium_errors
+      [ minimal_balance_entity_definition; minimal_quest_entity_definition; bound_stage ]
+  in
+  check bool (String.concat " | " bound) false (contains_error message bound)
+;;
+
 let test_an_effort_sound_naming_no_sound_is_refused () =
   let effort_sound =
     { minimal_entity_reference with
@@ -3067,6 +3166,9 @@ let dataset_tests =
       "An armour trigger outside its purposes' events is refused"
       `Quick
       test_an_armour_trigger_outside_its_purposes_events_is_refused;
+    test_case "An unknown delirium quest is refused" `Quick test_an_unknown_delirium_quest_is_refused;
+    test_case "A delirium quest its own stage does not bind is refused" `Quick
+      test_a_delirium_quest_its_own_stage_does_not_bind_is_refused;
     test_case "Bad armour rules are refused" `Quick test_bad_armour_rules_are_refused;
     test_case "Armour rules missing a slot's job are refused" `Quick test_armour_rules_missing_a_slots_job_are_refused;
     test_case "A stat sized twice in the armour rules is refused" `Quick
