@@ -361,7 +361,25 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
 
 let trigger_key_regex = Re.Perl.compile_pat "^[a-zA-Z0-9_-]{3,64}$"
 
-(* Probability and cooldown in range, a key, at least one effect; the status filter only makes sense for StatusApplied, and min_stacks only with a status filter *)
+(* A Death trigger has no selected target (its effects centre on the corpse): none of its hit or status
+   effects may aim at Selected, which would hit nobody. A skill effect's mechanics sit in the skill, out of
+   sight here. *)
+let death_aims_at_no_selected (trigger : Trigger_t.trigger) =
+  let selected (m : Effect_t.effect_target_mechanic_internal) =
+    match m with
+    | `Selected _ -> true
+    | _ -> false
+  in
+  trigger.on <> `Death
+  || List.for_all
+       (fun (e : Trigger_t.trigger_effect) ->
+         not
+           (Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> selected h.target_mechanic) e.hit
+            || Option.fold ~none:false ~some:(fun (s : Effect_t.status_effect) -> selected s.target_mechanic) e.status))
+       trigger.effects
+;;
+
+(* Probability and cooldown in range, a key, at least one effect; the status filter only makes sense for StatusApplied, and min_stacks only with a status filter; a Death trigger aims at no Selected *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -372,6 +390,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
   && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
   && (Option.is_none trigger.min_stacks || Option.is_some trigger.status)
+  && death_aims_at_no_selected trigger
 ;;
 
 (* A clamp keeps min <= max when both bounds are given *)
@@ -625,6 +644,9 @@ let validate_drop_gate (gate : Drop_t.drop_gate) =
 let validate_rarity_weights (w : Drop_t.rarity_weights) =
   w.common + w.uncommon + w.rare + w.epic + w.legendary > 0
 ;;
+
+(* The two answers of a sacrifice that are not "nothing" are shares of one draw (#541) *)
+let validate_sacrifice_shrine (s : Balance_t.sacrifice_shrine) = s.reward_chance +. s.delirium_chance <= 1.0
 
 (* The merchant rolls the kind of each piece: at least one kind needs a weight *)
 let validate_merchant_kind_weights (w : Anchor_t.merchant_kind_weights) = w.equipment + w.weapon > 0

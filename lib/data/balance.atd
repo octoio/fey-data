@@ -1,4 +1,5 @@
 type metadata <ocaml from="Common"> = abstract
+type entity_reference <ocaml from="Common"> = abstract
 type faction <ocaml from="Character"> = abstract
 type equipment_category <ocaml from="Equipment"> = abstract
 type purpose <ocaml from="Equipment"> = abstract
@@ -102,6 +103,39 @@ type progression = {
   default_xp_chart: xp_chart <ocaml valid="Validation.positive_xp_chart">;
   (* how a skill's level scales it when its table does not say *)
   skill_defaults: skill_defaults;
+}
+
+(* The sacrifice shrine (#541): one player pays a price, then one draw answers: a reward with [reward_chance], else
+   [delirium_points] of delirium for the party with [delirium_chance], else nothing. A reward is the boon status with
+   [boon_chance], else a skill book of Rare or better. A Health price is a stack of the ShrineToll status: its
+   magnitude and the most a body may carry (refused past them) are the status's own [stack]. *)
+type sacrifice_shrine = {
+  (* the gold price: base plus so much per quest won this run *)
+  gold_base: int <ocaml valid="Validation.int_min 0">;
+  gold_per_quest: int <ocaml valid="Validation.int_min 0">;
+  reward_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  delirium_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  delirium_points: int <ocaml valid="Validation.int_min 1">;
+  (* the share of rewards that are a boon stack (the rest are a book) *)
+  boon_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the chance a generated stage that binds the shrine has one, decided from its layout seed *)
+  place_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+} <ocaml valid="Validation.validate_sacrifice_shrine">
+
+(* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
+   swapped for [quest] at the pick. The chance is points * chance_per_point, at most max_chance. The points are shown
+   nowhere; only a grade of unease leaks to the village (calm, faint with any point, strong from [strong_points]). *)
+type delirium = {
+  (* the quest a swap sends the party to; a stage must bind it *)
+  quest: entity_reference <ocaml valid="Validation.entity_reference_of_type `Quest">;
+  (* the swap chance each point adds *)
+  chance_per_point: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the highest swap chance, however many points *)
+  max_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the points from which the unease is strong: the quest card flickers as it is picked *)
+  strong_points: int <ocaml valid="Validation.int_min 1">;
+  (* the sacrifice shrine that gives points *)
+  shrine: sacrifice_shrine;
 }
 
 (* How much threat each kind of hit draws, and how long a fight lasts without activity (#38) *)
@@ -232,6 +266,8 @@ type balance = {
   armour: armour_rules;
   (* kill XP, what a level gives and the default curves (#38) *)
   progression: progression;
+  (* the hidden delirium and the quest it swaps the pick for (#541) *)
+  delirium: delirium;
   (* the threat weights and fight timers (#38) *)
   threat: threat;
   (* the skill book chance, the cards of a pick and the loot range (#38) *)

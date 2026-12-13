@@ -87,6 +87,39 @@ let test_balance_survival_refuses_a_fraction_outside_zero_one () =
   check bool "a revive cost of 1" true (balance_ok (revive (fun r -> { r with cost_fraction = 1.0 })))
 ;;
 
+(* #541: the delirium chances are shares *)
+let test_balance_delirium_refuses_a_chance_outside_zero_one () =
+  let delirium f = balance_ok { shipped_balance with delirium = f shipped_balance.delirium } in
+  check bool "a chance per point above 1" false (delirium (fun d -> { d with chance_per_point = 1.5 }));
+  check bool "a negative chance per point" false (delirium (fun d -> { d with chance_per_point = -0.1 }));
+  check bool "a highest chance above 1" false (delirium (fun d -> { d with max_chance = 1.2 }));
+  check bool "a negative highest chance" false (delirium (fun d -> { d with max_chance = -0.5 }));
+  check bool "chances of 0 and 1" true (delirium (fun d -> { d with chance_per_point = 0.0; max_chance = 1.0 }))
+;;
+
+(* #541: the unease is strong from one point at least *)
+let test_balance_delirium_refuses_a_strong_unease_below_one_point () =
+  let delirium f = balance_ok { shipped_balance with delirium = f shipped_balance.delirium } in
+  check bool "strong from 0 points" false (delirium (fun d -> { d with strong_points = 0 }));
+  check bool "strong from 1 point" true (delirium (fun d -> { d with strong_points = 1 }))
+;;
+
+(* #541: the shrine's reward and delirium chances share one draw, so they sum to 1 at most *)
+let test_balance_sacrifice_shrine_chances_sum_to_one_at_most () =
+  let shrine f =
+    balance_ok
+      { shipped_balance with
+        delirium = { shipped_balance.delirium with shrine = f shipped_balance.delirium.shrine }
+      }
+  in
+  check bool "the shipped shrine" true (shrine Fun.id);
+  check bool "0.7 and 0.4" false (shrine (fun s -> { s with reward_chance = 0.7; delirium_chance = 0.4 }));
+  check bool "0.6 and 0.4" true (shrine (fun s -> { s with reward_chance = 0.6; delirium_chance = 0.4 }));
+  check bool "a boon chance above 1" false (shrine (fun s -> { s with boon_chance = 1.5 }));
+  check bool "a place chance below 0" false (shrine (fun s -> { s with place_chance = -0.1 }));
+  check bool "no delirium point" false (shrine (fun s -> { s with delirium_points = 0 }))
+;;
+
 let test_balance_survival_refuses_a_duration_not_above_zero () =
   let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
   check bool "a heal over 0 s" false (balance_ok (flask (fun f -> { f with heal_secs = 0.0 })));
@@ -1770,6 +1803,27 @@ let wildlife_validation_tests =
   ]
 ;;
 
+(* The glyph traps of a maze (fey-rs #541): a count range with min <= max (one at least), and one effect at least *)
+let maze_traps_validation_tests =
+  let effect : Data.Generator_t.ground_effect =
+    { status = { id = "Octoio:Status:GlyphBurn:1"; owner = "Octoio"; entity_type = `Status; key = "GlyphBurn"; version = 1 };
+      who = `Walkers; period = 1.; durations = [];
+      magnitude = 0.6; path_cost = Some 6. }
+  in
+  let valid ?(effects = [ effect ]) min max =
+    Data.Generator_v.validate_maze_traps [] { count = { min; max }; effects } = None
+  in
+  [ ( "maze traps: count ordered, effects non-empty",
+      `Quick,
+      fun () ->
+        check bool "4 to 6" true (valid 4 6);
+        check bool "one exactly" true (valid 1 1);
+        check bool "min above max" false (valid 6 4);
+        check bool "none at least" false (valid 0 3);
+        check bool "no effect" false (valid ~effects:[] 4 6) )
+  ]
+;;
+
 module BodyRadiusValidationTests = struct
   (* The minimal character is not a valid entity on its own (placeholder references): the radius counts only
      when it changes what the validator says about it. *)
@@ -2086,7 +2140,20 @@ module TriggerValidationTests = struct
     check bool "min stacks on another event" false
       (validate_trigger (trigger ~min_stacks:3 `Hit));
     check bool "min stacks of zero" false
-      (validate_trigger (trigger ~status ~min_stacks:0 `StatusApplied))
+      (validate_trigger (trigger ~status ~min_stacks:0 `StatusApplied));
+    check bool "a Death hit at Selected (the corpse has no selected target)" false
+      (validate_trigger (trigger `Death));
+    let around_the_corpse =
+      { hit_only with
+        hit =
+          Some
+            { hit_effect with
+              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2. }
+            }
+      }
+    in
+    check bool "a Death hit in a circle" true
+      (validate_trigger (trigger ~effects:[ around_the_corpse ] `Death))
   ;;
 
   let test_validate_triggers () =
@@ -2254,6 +2321,7 @@ let () =
       ("Cone And Burst Validation", cone_and_burst_validation_tests);
       ("Nest Validation", nest_validation_tests);
       ("Wildlife Validation", wildlife_validation_tests);
+      ("Maze Traps Validation", maze_traps_validation_tests);
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
@@ -2283,7 +2351,10 @@ let () =
           ("a combat rate not above 0", `Quick, test_balance_combat_refuses_a_rate_not_above_zero);
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
-          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps)
+          ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
+          ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
+          ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
+          ("the sacrifice shrine's chances sum to 1 at most", `Quick, test_balance_sacrifice_shrine_chances_sum_to_one_at_most)
         ] );
     ]
   in

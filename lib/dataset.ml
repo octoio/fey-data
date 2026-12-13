@@ -233,7 +233,8 @@ let extract_entity_reference_from_quest_entity
   difficulty :: stage :: extract_entity_reference_from_quest_node root
 ;;
 
-(* The room prefabs a generator spec uses, in requirements and pins, and what its locked gate wakes *)
+(* The room prefabs a generator spec uses, in requirements and pins, what its locked gate wakes and the statuses of its
+   ground effects (sewer, water, a maze's traps) *)
 let extract_entity_reference_from_generator_spec (spec : Data.Generator_t.generator_spec) =
   List.filter_map (fun (r : Data.Generator_t.room_requirement) -> r.prefab) spec.requirements
   @ List.map
@@ -244,12 +245,13 @@ let extract_entity_reference_from_generator_spec (spec : Data.Generator_t.genera
        List.concat_map extract_entity_reference_from_spawn wake
      | _ -> [])
   @ List.concat_map
-      (fun (rules : Data.Generator_t.water_rules option) ->
-        match rules with
-        | Some { effects } ->
-          List.map (fun (e : Data.Generator_t.ground_effect) -> e.status) effects
-        | None -> [])
-      [ spec.sewer; spec.water ]
+      (List.map (fun (e : Data.Generator_t.ground_effect) -> e.status))
+      (List.filter_map
+         (Option.map (fun (r : Data.Generator_t.water_rules) -> r.effects))
+         [ spec.sewer; spec.water ]
+       @ Option.to_list
+           (Option.bind spec.maze (fun (m : Data.Generator_t.maze_rules) ->
+              Option.map (fun (t : Data.Generator_t.maze_traps) -> t.effects) m.traps)))
 ;;
 
 let rec extract_entity_reference_from_achievement_condition
@@ -332,7 +334,7 @@ let extract_entity_reference_from_entity_definition
     let statuses (effects : Data.Effect_t.status_effect list) = List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects in
     Option.fold ~none:[] ~some:(fun (r : Data.Pack_trait_t.renewed_effects) -> statuses r.effects) entity.renew
     @ Option.fold ~none:[] ~some:(fun (b : Data.Pack_trait_t.low_health_effects) -> statuses b.effects) entity.below_health
-  | `Balance _
+  | `Balance { entity; _ } -> [ entity.delirium.quest ]
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
@@ -365,6 +367,8 @@ let reachability_root_keys : (Data.Common_t.entity_type * string * string) list 
   [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
   ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
   ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
+  ; `Status, "ShrineToll", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::pay_sacrifice"
+  ; `Status, "ShrineBoon", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::answer_sacrifice"
   ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"

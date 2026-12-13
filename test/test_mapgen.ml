@@ -483,7 +483,7 @@ let maze_spec : G.generator_spec =
       [ requirement `Entrance 1 1 `Small; requirement `Boss 1 1 `Small; requirement `Combat 4 5 `Small ];
     gates = None;
     pinned = None;
-    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25 }
+    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25; patrol_circuits = 2; traps = None }
   }
 ;;
 
@@ -625,6 +625,25 @@ let shrine_definition key binding : Data.Entity_t.entity_definition_internal =
             binding;
             model = "Shrine";
             price = 20
+          }
+    }
+;;
+
+let sacrifice_definition key binding : Data.Entity_t.entity_definition_internal =
+  `Anchor
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Anchor;
+      key;
+      version = 1;
+      id = (anchor_ref key).id;
+      entity =
+        `SacrificeShrine
+          { Data.Anchor_t.anchor_type = `SacrificeShrine;
+            body = None;
+            metadata = minimal_metadata;
+            transform = minimal_transform;
+            binding;
+            model = "Obelisk"
           }
     }
 ;;
@@ -803,6 +822,115 @@ let test_every_anchor_of_a_generated_stage_needs_a_binding () =
     (mentions ~substring:"anchor ownr:Anchor:Spawn:1 needs a binding" (errors world))
 ;;
 
+let patrol_point ?(radius = None) ?(team = None) key binding : Data.Entity_t.entity_definition_internal =
+  `Anchor
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Anchor;
+      key;
+      version = 1;
+      id = (anchor_ref key).id;
+      entity =
+        `SpawnPoint
+          { Data.Anchor_t.anchor_type = `SpawnPoint;
+            metadata = minimal_metadata;
+            transform = minimal_transform;
+            binding = Some binding;
+            team;
+            radius
+          }
+    }
+;;
+
+let patrol_world ?(quest = []) spec patrols =
+  let key_of_anchor (d : Data.Entity_t.entity_definition_internal) =
+    match d with
+    | `Anchor { key; _ } -> key
+    | _ -> failwith "an anchor"
+  in
+  prefabs
+  @ [ anchor_definition "Spawn" (Some (binding `PlayerSpawn 0)) ]
+  @ patrols
+  @ [ stage_definition ("Spawn" :: List.map key_of_anchor patrols) (Some spec) ]
+  @ if quest = [] then [] else [ quest_definition (quest_of quest) ]
+;;
+
+(* the spawn of [node], changed by [f] *)
+let with_spawn f (node : Data.Quest_t.quest_node_internal) : Data.Quest_t.quest_node_internal =
+  match node with
+  | `Action ({ action = `Spawn ({ spawn; _ } as a); _ } as n) -> `Action { n with action = `Spawn { a with spawn = f spawn } }
+  | n -> n
+;;
+
+(* a patrol circuit is a loop of a maze's paths (fey-rs #541): a PatrolLoop binding on any other generator is refused *)
+let test_a_patrol_loop_binds_only_on_a_maze () =
+  let world spec = patrol_world spec [ patrol_point "Patrol" (binding `PatrolLoop 0) ] in
+  let refused = "anchor ownr:Anchor:Patrol:1 is bound to the PatrolLoop slot" in
+  check bool "refused on a crypt" true (mentions ~substring:refused (errors (world crypt)));
+  check (list string) "a sound patrol on a maze" [] (errors (world maze_spec))
+;;
+
+(* the bound anchor is a monster spawn point with no radius, and the maze lays at most [patrol_circuits] circuits *)
+let test_a_patrol_loop_binds_a_monster_point_within_the_cap () =
+  let refused world substring = check bool substring true (mentions ~substring (errors world)) in
+  refused
+    (patrol_world maze_spec [ anchor_definition "Patrol" (Some (binding `PatrolLoop 0)) ])
+    "is bound to the PatrolLoop slot, which only a monster SpawnPoint may be";
+  refused
+    (patrol_world maze_spec [ patrol_point ~team:(Some `Ally) "Patrol" (binding `PatrolLoop 0) ])
+    "is bound to the PatrolLoop slot, which only a monster SpawnPoint may be";
+  refused
+    (patrol_world maze_spec [ patrol_point ~radius:(Some 1.) "Patrol" (binding `PatrolLoop 0) ])
+    "patrol anchor ownr:Anchor:Patrol:1 has a radius";
+  let points n = List.init n (fun i -> patrol_point (Printf.sprintf "Patrol%d" i) (binding `PatrolLoop i)) in
+  check (list string) "two circuits" [] (errors (patrol_world maze_spec (points 2)));
+  refused (patrol_world maze_spec (points 3)) "has ordinal 2, the maze lays at most 2 circuits";
+  let every min_count : G.anchor_binding = { slot = `PatrolLoop; ordinal = None; every = Some true; min_count } in
+  check (list string) "every, two at least" [] (errors (patrol_world maze_spec [ patrol_point "Patrol" (every (Some 2)) ]));
+  refused (patrol_world maze_spec [ patrol_point "Patrol" (every (Some 3)) ]) "asks for 3 circuits, the maze lays at most 2"
+;;
+
+(* one monster spawns at a patrol point, once: no count above one, no tier adds or companions, no second spawn, no
+   reinforcements or drains; an ordinary spawn point keeps its packs *)
+let test_a_patrol_spawn_point_takes_one_monster_once () =
+  let patrol = [ patrol_point "Patrol" (binding `PatrolLoop 0) ] in
+  let at = anchor_ref "Patrol" in
+  let quest_errors ?(more = []) quest = errors (patrol_world ~quest maze_spec (patrol @ more)) in
+  check (list string) "one monster" [] (quest_errors [ spawn_node 1 at ]);
+  let refused quest substring = check bool substring true (mentions ~substring (quest_errors quest)) in
+  refused
+    [ with_spawn (fun s -> { s with spawn_count = 2 }) (spawn_node 1 at) ]
+    "spawns 2 at patrol anchor ownr:Anchor:Patrol:1, which takes one monster";
+  refused [ with_spawn (fun s -> { s with tier_adds = Some true }) (spawn_node 1 at) ] "adds tier adds at patrol anchor";
+  let companion : Data.Spawn_t.tier_companion =
+    { tier = reference `QuestDifficulty "Hard"; character; count = 1; health_factor = None }
+  in
+  refused
+    [ with_spawn (fun s -> { s with tier_companions = Some [ companion ] }) (spawn_node 1 at) ]
+    "spawns tier companions at patrol anchor";
+  refused [ spawn_node 1 at; spawn_node 2 at ] "spawns 2 times at patrol anchor";
+  let reinforcements : Data.Quest_t.quest_node_internal =
+    match spawn_node 3 at with
+    | `Action ({ action = `Spawn { spawn; _ }; _ } as n) ->
+      `Action
+        { n with
+          action =
+            `StartReinforcements { action_type = `StartReinforcements; spawn; interval = 30.; cap = 2; rewards = false }
+        }
+    | n -> n
+  in
+  refused [ reinforcements ] "starts reinforcements at patrol anchor";
+  let pack =
+    with_spawn (fun s -> { s with spawn_count = 3; tier_adds = Some true }) (spawn_node 1 (anchor_ref "Pack"))
+  in
+  check
+    bool
+    "a pack elsewhere"
+    false
+    (mentions
+       ~substring:"patrol anchor"
+       (quest_errors ~more:[ anchor_definition "Pack" (Some (binding `PackSpawn 0)) ] [ pack ]))
+;;
+
 let test_ordinals_must_be_contiguous () =
   let world =
     prefabs
@@ -845,11 +973,16 @@ let test_every_binds_a_template_lamp_post_or_spawn_point_only () =
     []
     (errors (stage (shrine_definition "Lamp" (Some (every_binding `Healing None)))));
   check
+    (list string)
+    "a sacrifice shrine may repeat (#541)"
+    []
+    (errors (stage (sacrifice_definition "Lamp" (Some (every_binding `Sacrifice None)))));
+  check
     bool
     "a portal may not"
     true
     (mentions
-       ~substring:"bound with every, which only a LampPost, a HealingShrine, a SpawnPoint or a Lever may be"
+       ~substring:"bound with every, which only a LampPost, a HealingShrine, a SacrificeShrine, a SpawnPoint or a Lever may be"
        (errors (stage (anchor_definition "Lamp" (Some (every_binding `Marker None))))));
   check
     bool
@@ -1138,6 +1271,10 @@ let () =
           test_case "The corridor class skips structures" `Quick test_stage_class_validation_skips_structures;
           test_case "A static stage is not checked" `Quick test_a_static_stage_is_not_checked;
           test_case "Every anchor needs a binding" `Quick test_every_anchor_of_a_generated_stage_needs_a_binding;
+          test_case "A patrol loop binds only on a maze" `Quick test_a_patrol_loop_binds_only_on_a_maze;
+          test_case "A patrol loop binds a monster point within the cap" `Quick
+            test_a_patrol_loop_binds_a_monster_point_within_the_cap;
+          test_case "A patrol spawn point takes one monster once" `Quick test_a_patrol_spawn_point_takes_one_monster_once;
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;
           test_case "Every binds a template lamp post only" `Quick test_every_binds_a_template_lamp_post_or_spawn_point_only;
           test_case "A gated stage needs its levers and gate pack" `Quick test_a_gated_stage_needs_its_levers_and_its_gate_pack;

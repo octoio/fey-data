@@ -39,9 +39,8 @@ stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.
 trigger.trigger_on.AllyDeath: built: lifecycle emits this event for teammate deaths; removing it changes trigger rules
 trigger.trigger_on.CastFinish: for #135: reader tested, procs.rs:172
 trigger.trigger_on.CastStart: for #135: reader tested, procs.rs:172
-trigger.trigger_on.Death: built: lifecycle emits this event for owner deaths; removing it changes trigger rules
 trigger.trigger_on.Overheal: built: fey_core emits and routes Overheal events
-trigger.trigger_relation.Any: built: fey_core trigger rules match Any relation
 trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relation
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
+stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)
