@@ -1269,15 +1269,28 @@ let armour_error_messages definitions =
         definitions
 ;;
 
-(* The delirium quest of the Global balance (#541) is where a swapped pick sends the party: the village's portal opens
-   onto the quest's stage, and that stage starts it, so a stage must bind it. That the quest exists is the reference
-   check's. *)
+(* The delirium quest of the Global balance (#541) is what a swapped pick tells the village quest: its portal effect
+   opens onto the quest's own `stage` (required, reference-checked) and its `EnableQuestBoardQuest` starts the quest
+   there. So the swap needs the quest to exist (the reference check's) and its own stage to bind it: entering that
+   stage then starts no other quest, and a party that lands there lands where the quest plays. *)
 let delirium_error_messages definitions =
-  let bound_quests =
+  let binding_of_stage =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
         match definition with
-        | `Stage { entity = { quest = Some quest; _ }; _ } -> Some quest.id
+        | `Stage { id; entity; _ } ->
+          Some
+            ( id,
+              Option.map (fun (q : Data.Common_t.entity_reference) -> q.id) entity.quest
+            )
+        | _ -> None)
+      definitions
+  in
+  let stage_of_quest =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Quest { id; entity; _ } -> Some (id, entity.stage)
         | _ -> None)
       definitions
   in
@@ -1286,9 +1299,17 @@ let delirium_error_messages definitions =
       match definition with
       | `Balance { entity; _ } ->
         let quest = entity.Data.Balance_t.delirium.quest in
-        if List.mem quest.id bound_quests
-        then None
-        else Some (Printf.sprintf "Balance delirium quest %s is bound by no stage (a stage's quest must name it)" quest.key)
+        (match List.assoc_opt quest.id stage_of_quest with
+         | None -> None
+         | Some stage when List.assoc_opt stage.id binding_of_stage = Some (Some quest.id)
+           -> None
+         | Some stage ->
+           Some
+             (Printf.sprintf
+                "Balance delirium quest %s is not bound by its own stage %s (that \
+                 stage's quest must name it)"
+                quest.key
+                stage.key))
       | _ -> None)
     definitions
 ;;
