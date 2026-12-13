@@ -627,6 +627,9 @@ let validate_rarity_weights (w : Drop_t.rarity_weights) =
 ;;
 
 (* The merchant rolls the kind of each piece: at least one kind needs a weight *)
+(* The two answers of a sacrifice that are not "nothing" are shares of one draw (#541) *)
+let validate_sacrifice_shrine (s : Balance_t.sacrifice_shrine) = s.reward_chance +. s.delirium_chance <= 1.0
+
 let validate_merchant_kind_weights (w : Anchor_t.merchant_kind_weights) = w.equipment + w.weapon > 0
 
 (* A guarantee is about items *)

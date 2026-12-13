@@ -18,6 +18,7 @@ type anchor_type =
   | QuestBoard
   | LampPost
   | HealingShrine
+  | SacrificeShrine
   | Lever
   | Merchant
   | Chest
@@ -87,6 +88,18 @@ type anchor_healing_shrine = {
   model: string <ocaml valid="Validation.string_min_length 1">;
   ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   price: int <ocaml valid="Validation.int_min 1">;
+}
+
+(* A shrine where one player gives up a price (its Health, its gold or a piece of its bag) for an answer it cannot
+   see coming: a reward, the party's hidden delirium, or nothing (#541). Once per player per stage visit. [model] is
+   the key of the pack prop that stands there. Its numbers are the Global balance's [delirium.shrine] *)
+type anchor_sacrifice_shrine = {
+  anchor_type <json name="type">: anchor_type;
+  metadata: metadata;
+  transform: transform;
+  ?binding: anchor_binding option;
+  model: string <ocaml valid="Validation.string_min_length 1">;
+  ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
 }
 
 (* A lever the party pulls with the interact key (instant, once): it opens the gates of the stage that name it (stage
@@ -173,6 +186,7 @@ type anchor_internal =
   | QuestBoard of anchor_quest_board
   | LampPost of anchor_lamp_post
   | HealingShrine of anchor_healing_shrine
+  | SacrificeShrine of anchor_sacrifice_shrine
   | Lever of anchor_lever
   | Merchant of anchor_merchant
   | Chest of anchor_chest

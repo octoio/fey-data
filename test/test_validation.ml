@@ -97,6 +97,23 @@ let test_balance_delirium_refuses_a_chance_outside_zero_one () =
   check bool "chances of 0 and 1" true (delirium (fun d -> { d with chance_per_point = 0.0; max_chance = 1.0 }))
 ;;
 
+(* #541: the shrine's reward and delirium chances share one draw, so they sum to 1 at most *)
+let test_balance_sacrifice_shrine_chances_sum_to_one_at_most () =
+  let shrine f =
+    balance_ok
+      { shipped_balance with
+        delirium = { shipped_balance.delirium with shrine = f shipped_balance.delirium.shrine }
+      }
+  in
+  check bool "the shipped shrine" true (shrine Fun.id);
+  check bool "0.7 and 0.4" false (shrine (fun s -> { s with reward_chance = 0.7; delirium_chance = 0.4 }));
+  check bool "0.6 and 0.4" true (shrine (fun s -> { s with reward_chance = 0.6; delirium_chance = 0.4 }));
+  check bool "a boon chance above 1" false (shrine (fun s -> { s with boon_chance = 1.5 }));
+  check bool "a place chance below 0" false (shrine (fun s -> { s with place_chance = -0.1 }));
+  check bool "no toll use" false (shrine (fun s -> { s with health_uses = 0 }));
+  check bool "no delirium point" false (shrine (fun s -> { s with delirium_points = 0 }))
+;;
+
 let test_balance_survival_refuses_a_duration_not_above_zero () =
   let flask f = survival_with (fun s -> { s with flask = f s.flask }) in
   check bool "a heal over 0 s" false (balance_ok (flask (fun f -> { f with heal_secs = 0.0 })));
@@ -2294,7 +2311,8 @@ let () =
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
-          ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one)
+          ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
+          ("the sacrifice shrine's chances sum to 1 at most", `Quick, test_balance_sacrifice_shrine_chances_sum_to_one_at_most)
         ] );
     ]
   in
