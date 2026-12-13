@@ -51,5 +51,4 @@ vfx.vfx_element.Frost: built: the colour of a skill's kind when its vfx names no
 vfx.vfx_element.Holy: built: the colour of a skill's kind when its vfx names no element (skillfx.rs element_of)
 vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs element_of)
 vfx.vfx_element.Physical: built: the colour of a skill's kind when its vfx names no element (skillfx.rs element_of)
-vfx.vfx_element.Poison: built: the colour of a skill's kind when its vfx names no element (skillfx.rs element_of)
 vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs element_of)
