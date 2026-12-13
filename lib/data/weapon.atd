@@ -58,6 +58,6 @@ type weapon = {
     ?min_level: int option <ocaml valid="Validation.int_min_if_some 2">;
     (* the look layer shown for it, see visual.atd *)
     ?visual: visual_layer option;
-    (* effects that fire while it is the main-hand weapon, only on the hits of its own basic_attack (a hit of a spell or any other skill never raises them; see trigger.atd) *)
+    (* effects that fire while it is held: on what the wielder causes by a hit (Hit, Crit, Kill, Heal, Overheal, StatusApplied) only as the main-hand weapon and only on the direct hits of its own basic_attack; on what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Death, AllyDeath) in either hand (fey-rs docs/systems/triggers.md, #551) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
 } <ocaml valid="Validation.validate_weapon_off_hands">
