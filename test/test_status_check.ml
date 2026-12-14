@@ -145,7 +145,7 @@ let test_every_carrier_of_an_application_is_found () =
       relation = None;
       chance = 1.;
       cooldown = 0.;
-      min_amount = None;
+      min_amount = None; min_amount_share = None;
       status = None;
       min_stacks = None; max_range = None;
       kind = None; max_chain = None;
