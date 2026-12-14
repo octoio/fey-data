@@ -241,6 +241,23 @@ let test_a_doubled_duration_is_rejected () =
     (List.length (owned [ plain; lasting 8. ]))
 ;;
 
+(* #559: a control status lives by its application's durations, so it cannot own one *)
+let test_a_control_status_owns_no_duration () =
+  let owning mechanic : Data.Entity_t.entity_definition_internal =
+    match status "Stun" "Stun" `MovementSpeed with
+    | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with mechanic; duration = Some 2. } }
+    | other -> other
+  in
+  let errors definitions = Gamedata.Status_check.control_duration_error_messages definitions in
+  (match errors [ owning (`CrowdControl { mechanic_type = `CrowdControl; effect = `Stun }) ] with
+   | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
+   | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
+  check int "a Control status too" 1
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle }) ]));
+  check int "a StatChange status may own one" 0
+    (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
+;;
+
 let () =
   run
     "status_check"
@@ -251,7 +268,8 @@ let () =
           test_case "The picture agrees with the direction" `Quick test_the_picture_agrees_with_the_direction;
           test_case "Every carrier of an application is found" `Quick test_every_carrier_of_an_application_is_found;
           test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails;
-          test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected
+          test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
+          test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
         ] )
     ]
 ;;

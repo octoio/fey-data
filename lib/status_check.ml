@@ -236,6 +236,22 @@ let owned_duration_error_messages (files : (string * entity_definition_internal)
     files
 ;;
 
+(* A control status (Control, CrowdControl) lives by the application's durations: the sim's control ticks and
+   diminishing returns read them, so such a status owns no duration (#559). *)
+let control_duration_error_messages definitions =
+  List.filter_map
+    (fun (_, key, (status : Data.Status_t.status)) ->
+      match status.mechanic, status.duration with
+      | (`Control _ | `CrowdControl _), Some seconds ->
+        Some
+          (Printf.sprintf
+             "Status %s is a control status and owns a duration (%g s): a control status lasts what its application gives it, remove its duration"
+             key
+             seconds)
+      | _ -> None)
+    (statuses definitions)
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -243,4 +259,5 @@ let error_messages files =
   @ blind_walk_error_messages definitions applied
   @ direction_error_messages definitions applied
   @ owned_duration_error_messages files
+  @ control_duration_error_messages definitions
 ;;
