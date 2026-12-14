@@ -80,7 +80,16 @@ let applying skill_key status_key base =
 
 let damage_taken = stat "DamageTakenModifier" `DamageTakenModifier "Damage Taken Modifier" ~lower_is_better:true
 let movement = stat "MovementSpeed" `MovementSpeed "Movement Speed" ~lower_is_better:false
-let count definitions = List.length (Gamedata.Status_check.error_messages definitions)
+let files definitions =
+  List.map
+    (fun definition ->
+      ( Data.Common_j.string_of_entity_reference
+          (Gamedata.Dataset.entity_reference_of_entity_definition definition),
+        definition ))
+    definitions
+;;
+
+let count definitions = List.length (Gamedata.Status_check.error_messages (files definitions))
 let titles definitions = List.length (Gamedata.Status_check.title_error_messages definitions)
 
 let test_a_status_is_not_titled_after_a_stat () =
@@ -192,6 +201,47 @@ let test_a_walk_that_finds_nothing_fails () =
     (count [ movement; status "Swift" "Swift" `MovementSpeed; applying "A" "Swift" 0.5 ])
 ;;
 
+let contains part text =
+  let n = String.length part in
+  let rec at i = i + n <= String.length text && (String.sub text i n = part || at (i + 1)) in
+  at 0
+;;
+
+(* #559: a status that owns its duration rejects an application carrying a Chrono duration as well *)
+let test_a_doubled_duration_is_rejected () =
+  let bleed : Data.Entity_t.entity_definition_internal =
+    match status "Bleed" "Bleed" `MovementSpeed with
+    | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with duration = Some 7.5 } }
+    | other -> other
+  in
+  let lasting seconds : Data.Entity_t.entity_definition_internal =
+    match applying "Rend" "Bleed" 0.5 with
+    | `Skill ({ entity; _ } as d) ->
+      let child =
+        match entity.execution_root.child with
+        | `Status node ->
+          `Status
+            { node with
+              status_effect =
+                { node.status_effect with durations = [ { duration = `Chrono; value = seconds } ] }
+            }
+        | other -> other
+      in
+      `Skill { d with entity = { entity with execution_root = { entity.execution_root with child } } }
+    | other -> other
+  in
+  let owned definitions = Gamedata.Status_check.owned_duration_error_messages (files definitions) in
+  check int "the status's duration only" 0 (List.length (owned [ bleed; applying "Rend" "Bleed" 0.5 ]));
+  (match owned [ bleed; lasting 8. ] with
+   | [ message ] ->
+     check bool "names the file" true (contains "Rend" message);
+     check bool "names the status" true (contains "status Bleed" message)
+   | other -> fail (Printf.sprintf "%d errors for a doubled duration" (List.length other)));
+  let plain = status "Bleed" "Bleed" `MovementSpeed in
+  check int "a status without its own duration keeps the application's" 0
+    (List.length (owned [ plain; lasting 8. ]))
+;;
+
 let () =
   run
     "status_check"
@@ -201,7 +251,8 @@ let () =
           test_case "Gain and loss are two meanings" `Quick test_a_status_applied_as_gain_and_loss_is_two_meanings;
           test_case "The picture agrees with the direction" `Quick test_the_picture_agrees_with_the_direction;
           test_case "Every carrier of an application is found" `Quick test_every_carrier_of_an_application_is_found;
-          test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails
+          test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails;
+          test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected
         ] )
     ]
 ;;

@@ -184,9 +184,63 @@ let blind_walk_error_messages definitions applied =
   else []
 ;;
 
-let error_messages definitions =
+(* Every status id in [json] applied with a Chrono duration of its own: a JSON object with a status reference and
+   durations (a skill's or a trigger's status effect, a ground zone's effect, a flanker's arrival). *)
+let rec chrono_applications (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+    let here =
+      match List.assoc_opt "durations" fields, List.assoc_opt "status" fields with
+      | Some (`List durations), Some (`Assoc reference) ->
+        let chrono =
+          List.exists
+            (function
+              | `Assoc d -> List.assoc_opt "type" d = Some (`String "Chrono")
+              | _ -> false)
+            durations
+        in
+        (match List.assoc_opt "id" reference with
+         | Some (`String id) when chrono -> [ id ]
+         | _ -> [])
+      | _ -> []
+    in
+    here @ List.concat_map (fun (_, value) -> chrono_applications value) fields
+  | `List items -> List.concat_map chrono_applications items
+  | _ -> []
+;;
+
+(* A status that owns its duration (#559) lasts the same whatever applies it: no application of it, in any file,
+   carries a Chrono duration of its own. *)
+let owned_duration_error_messages (files : (string * entity_definition_internal) list) =
+  let owned =
+    List.filter_map
+      (fun (id, key, (status : Data.Status_t.status)) ->
+        Option.map (fun seconds -> id, (key, seconds)) status.duration)
+      (statuses (List.map snd files))
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      chrono_applications
+        (Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition))
+      |> List.sort_uniq compare
+      |> List.filter_map (fun id ->
+        Option.map
+          (fun (key, seconds) ->
+            Printf.sprintf
+              "%s applies status %s with a Chrono duration of its own: %s lasts %g s whatever applies it, remove the application's Chrono duration"
+              file
+              key
+              key
+              seconds)
+          (List.assoc_opt id owned)))
+    files
+;;
+
+let error_messages files =
+  let definitions = List.map snd files in
   let applied = all_applications definitions in
   title_error_messages definitions
   @ blind_walk_error_messages definitions applied
   @ direction_error_messages definitions applied
+  @ owned_duration_error_messages files
 ;;
