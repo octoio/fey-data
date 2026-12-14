@@ -124,4 +124,9 @@ type status = {
   ?keeps_through_death: bool option;
   (* True: player cleanses and dispels cannot remove this status. *)
   ?cannot_be_cleansed: bool option;
+  (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,
+     owner rule #559): an application of a status that has it carries no Chrono duration of its own (Status_check
+     rejects one) and only sets its strength. Absent: each application carries its own Chrono duration (a control
+     effect's length is the source's). *)
+  ?duration: float option <ocaml valid="Validation.float_min_if_some 0.1">;
 } <ocaml valid="Validation.validate_status">

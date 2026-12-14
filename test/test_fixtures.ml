@@ -535,7 +535,8 @@ let minimal_status =
     vfx = None;
     keeps_through_death = None;
     kind = None;
-    cannot_be_cleansed = None
+    cannot_be_cleansed = None;
+    duration = None
   }
 ;;
 
