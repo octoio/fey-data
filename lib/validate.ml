@@ -900,6 +900,15 @@ let drop_table_error_messages definitions =
         let monster_errors =
           List.concat_map
             (fun (_, r, (gate : Data.Drop_t.drop_gate option)) ->
+              match Option.bind gate (fun (g : Data.Drop_t.drop_gate) -> g.monsters) with
+              | Some [] ->
+                [ Printf.sprintf
+                    "Drop table %s lets an empty list of monsters drop %s, so nothing ever drops it: name \
+                     the monsters or remove the list"
+                    name
+                    (Data.Common_j.string_of_entity_reference r)
+                ]
+              | _ ->
               List.filter_map
                 (fun m ->
                   if is_monster m

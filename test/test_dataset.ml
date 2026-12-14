@@ -1685,7 +1685,28 @@ let test_drop_guarantee_needs_a_matching_entry () =
           (drop_table_dataset
              ~equipment:rare
              ~guarantees:[ guarantee () ]
-             [ equipment_entry ~gate:elite_gate () ])))
+             [ equipment_entry ~gate:elite_gate () ])));
+  let bear : Data.Common_t.entity_reference =
+    { owner = "ownr"; entity_type = `Character; key = "Bear"; version = 1; id = "ownr:Character:Bear:1" }
+  in
+  check
+    int
+    "an entry only some monsters drop cannot meet a guarantee"
+    1
+    (List.length
+       (List.filter
+          (fun ({ error; _ } : Dataset.dataset_error) ->
+            match error with
+            | Some e ->
+              Base.String.is_substring
+                (Atdgen_runtime.Util.Validation.string_of_error e)
+                ~substring:"no entry can satisfy it"
+            | None -> false)
+          (drop_errors
+             (drop_table_dataset
+                ~equipment:rare
+                ~guarantees:[ guarantee () ]
+                [ equipment_entry ~gate:{ elite_gate with monsters = Some [ bear ] } () ]))))
 ;;
 
 (* A gate's monsters must be monsters: an unknown reference or a character on the party's side is refused *)
@@ -1718,7 +1739,13 @@ let test_drop_gate_monsters_must_be_monsters () =
   in
   check int "a monster" 0 (List.length (errors (ref_of "Bear")));
   check int "an unknown monster" 1 (List.length (errors (ref_of "Ghost")));
-  check int "a character on the party's side" 1 (List.length (errors (ref_of "Guard")))
+  check int "a character on the party's side" 1 (List.length (errors (ref_of "Guard")));
+  let empty : Data.Drop_t.drop_gate = { (gate (ref_of "Bear")) with monsters = Some [] } in
+  check
+    int
+    "an empty list of monsters"
+    1
+    (List.length (drop_errors (drop_table_dataset [ equipment_entry ~gate:empty () ])))
 ;;
 
 let test_drop_item_entries_need_item_chances () =
