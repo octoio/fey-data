@@ -14,13 +14,15 @@ type drop_type =
    killed monster (its character level, default 1; its rank, default Normal). A monster below [min_rank]
    (but not below [min_level]) can still drop the entry at weight [lower_rank_weight] instead of its
    own: the low odds a unique has from level-appropriate trash. Without [lower_rank_weight] the rank is
-   a hard gate. *)
+   a hard gate. [monsters] names the only monsters that can drop the entry (a Legendary from its own boss); absent =
+   every monster. *)
 type drop_gate =
   { ?min_level: int option;
     (* the quest tier (QuestTier order) the quest must be played at: a unique of the hardest tier *)
     ?min_tier: int option;
     ?min_rank: monster_rank option;
     ?lower_rank_weight: int option;
+    ?monsters: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Character">;
   } <ocaml valid="Validation.validate_drop_gate">
 
 type equipment_drop =

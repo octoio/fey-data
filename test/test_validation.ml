@@ -2011,7 +2011,7 @@ let chest_tests =
 module DropValidationTests = struct
   let test_gate () =
     let gate ?min_level ?min_tier ?min_rank ?lower_rank_weight () : Data.Drop_t.drop_gate =
-      { min_level; min_tier; min_rank; lower_rank_weight }
+      { min_level; min_tier; min_rank; lower_rank_weight; monsters = None }
     in
     check bool "empty gate" true (validate_drop_gate (gate ()));
     check bool "level 1" true (validate_drop_gate (gate ~min_level:1 ()));
