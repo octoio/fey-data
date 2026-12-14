@@ -47,8 +47,7 @@ let effect status_key base : Data.Effect_t.status_effect =
         key = status_key;
         id = "ownr:Status:" ^ status_key ^ ":1"
       };
-    dispel = None;
-    max_stacks = None
+    dispel = None
   }
 ;;
 

@@ -884,8 +884,7 @@ module InterruptNodeValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel;
-      max_stacks = None
+      dispel
     }
   ;;
 
@@ -1197,8 +1196,7 @@ module ProjectileKindValidationTests = struct
               durations = [];
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
-              dispel = Some true;
-              max_stacks = None
+              dispel = Some true
             }
         }
     in
@@ -1260,14 +1258,13 @@ let channel_validation_tests =
 ;;
 
 module StatusDispelValidationTests = struct
-  let effect ?dispel ?max_stacks ~durations ~scalers () : Data.Effect_t.status_effect =
+  let effect ?dispel ~durations ~scalers () : Data.Effect_t.status_effect =
     { target_mechanic = `Self { mechanic_type = `Self };
       target = `Any;
       durations;
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
-      dispel;
-      max_stacks
+      dispel
     }
   ;;
 
@@ -1295,22 +1292,7 @@ module StatusDispelValidationTests = struct
       bool
       "dispel with a scaler is invalid"
       false
-      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()));
-    check
-      bool
-      "a stack cap of one"
-      true
-      (validate_status_effect (effect ~max_stacks:1 ~durations:[ timed ] ~scalers:[ scaler ] ()));
-    check
-      bool
-      "a stack cap of zero is invalid"
-      false
-      (validate_status_effect (effect ~max_stacks:0 ~durations:[ timed ] ~scalers:[ scaler ] ()));
-    check
-      bool
-      "a dispel with a stack cap is invalid"
-      false
-      (validate_status_effect (effect ~dispel:true ~max_stacks:3 ~durations:[] ~scalers:[] ()))
+      (validate_status_effect (effect ~dispel:true ~durations:[] ~scalers:[ scaler ] ()))
   ;;
 end
 
@@ -1575,8 +1557,7 @@ module EnrageValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel;
-      max_stacks = None
+      dispel
     }
   ;;
 

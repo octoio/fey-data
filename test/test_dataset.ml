@@ -406,8 +406,7 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               durations = [];
               scalers = [];
               status = status_ref;
-              dispel = None;
-              max_stacks = None
+              dispel = None
             };
         blocked_by = None
       }
