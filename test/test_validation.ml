@@ -2011,7 +2011,7 @@ let chest_tests =
 module DropValidationTests = struct
   let test_gate () =
     let gate ?min_level ?min_tier ?min_rank ?lower_rank_weight () : Data.Drop_t.drop_gate =
-      { min_level; min_tier; min_rank; lower_rank_weight }
+      { min_level; min_tier; min_rank; lower_rank_weight; monsters = None }
     in
     check bool "empty gate" true (validate_drop_gate (gate ()));
     check bool "level 1" true (validate_drop_gate (gate ~min_level:1 ()));
@@ -2178,7 +2178,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?max_chain ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain;
       max_range; terminal = None; effects }
   ;;
 

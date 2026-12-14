@@ -1108,7 +1108,7 @@ let trigger_cast_errors ~basic ~owner_mana =
         entity }
   in
   let trigger : Data.Trigger_t.trigger =
-    { key = "Cut"; text = None; on = `Hit; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
+    { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
       min_stacks = None; max_range = None; kind = None; max_chain = None; terminal = None;
       effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
   in
@@ -1171,7 +1171,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 ;;
 
 let armour_trigger on : Data.Trigger_t.trigger =
-  { key = "Thorns"; text = None; on; relation = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
+  { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
     min_stacks = None; max_range = None; kind = None; max_chain = None; terminal = None; effects = [] }
 ;;
 
@@ -1663,7 +1663,7 @@ let test_drop_guarantee_needs_a_matching_entry () =
              ~guarantees:[ guarantee () ]
              [ equipment_entry () ])));
   let elite_gate : Data.Drop_t.drop_gate =
-    { min_level = None; min_tier = None; min_rank = Some `Boss; lower_rank_weight = None }
+    { min_level = None; min_tier = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
   in
   let elite_guarantee = { (guarantee ()) with min_rank = `Elite } in
   check
@@ -1685,7 +1685,67 @@ let test_drop_guarantee_needs_a_matching_entry () =
           (drop_table_dataset
              ~equipment:rare
              ~guarantees:[ guarantee () ]
-             [ equipment_entry ~gate:elite_gate () ])))
+             [ equipment_entry ~gate:elite_gate () ])));
+  let bear : Data.Common_t.entity_reference =
+    { owner = "ownr"; entity_type = `Character; key = "Bear"; version = 1; id = "ownr:Character:Bear:1" }
+  in
+  check
+    int
+    "an entry only some monsters drop cannot meet a guarantee"
+    1
+    (List.length
+       (List.filter
+          (fun ({ error; _ } : Dataset.dataset_error) ->
+            match error with
+            | Some e ->
+              Base.String.is_substring
+                (Atdgen_runtime.Util.Validation.string_of_error e)
+                ~substring:"no entry can satisfy it"
+            | None -> false)
+          (drop_errors
+             (drop_table_dataset
+                ~equipment:rare
+                ~guarantees:[ guarantee () ]
+                [ equipment_entry ~gate:{ elite_gate with monsters = Some [ bear ] } () ]))))
+;;
+
+(* A gate's monsters must be monsters: an unknown reference or a character on the party's side is refused *)
+let test_drop_gate_monsters_must_be_monsters () =
+  let gate m : Data.Drop_t.drop_gate =
+    { min_level = None; min_tier = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = Some [ m ] }
+  in
+  let character key faction : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Character;
+        key;
+        version = 1;
+        id = "ownr:Character:" ^ key ^ ":1";
+        entity = { minimal_character with faction = Some faction }
+      }
+  in
+  let ref_of key : Data.Common_t.entity_reference =
+    { owner = "ownr"; entity_type = `Character; key; version = 1; id = "ownr:Character:" ^ key ^ ":1" }
+  in
+  let errors m =
+    let dataset = drop_table_dataset [ equipment_entry ~gate:(gate m) () ] in
+    drop_errors
+      (TestFixtures.create_dataset_with_definitions
+         (dataset.definitions
+          @ [ "data/json/b.json", party_balance_entity_definition;
+              "data/json/bear.json", character "Bear" `Wilds;
+              "data/json/guard.json", character "Guard" `Folk
+            ]))
+  in
+  check int "a monster" 0 (List.length (errors (ref_of "Bear")));
+  check int "an unknown monster" 1 (List.length (errors (ref_of "Ghost")));
+  check int "a character on the party's side" 1 (List.length (errors (ref_of "Guard")));
+  let empty : Data.Drop_t.drop_gate = { (gate (ref_of "Bear")) with monsters = Some [] } in
+  check
+    int
+    "an empty list of monsters"
+    1
+    (List.length (drop_errors (drop_table_dataset [ equipment_entry ~gate:empty () ])))
 ;;
 
 let test_drop_item_entries_need_item_chances () =
@@ -1789,7 +1849,7 @@ let test_quest_tiers () =
             hard (plain_tier 1)
           ]));
   let gated : Data.Drop_t.drop_gate =
-    { min_level = None; min_tier = Some 2; min_rank = Some `Boss; lower_rank_weight = None }
+    { min_level = None; min_tier = Some 2; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
   in
   let table : Data.Entity_t.entity_definition_internal =
     `DropTable
@@ -3218,6 +3278,7 @@ let dataset_tests =
       "Drop item entries need item_chances"
       `Quick
       test_drop_item_entries_need_item_chances;
+    test_case "Drop gate monsters must be monsters" `Quick test_drop_gate_monsters_must_be_monsters;
     test_case "Quest tiers" `Quick test_quest_tiers;
     test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
     test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;

@@ -798,9 +798,11 @@ let monster_rank_order (r : Data.Character_t.monster_rank) =
   | `Boss -> 2
 ;;
 
-(* Drop tables: every item entry of a table with a rarity curve has a rarity (not quality None), and
-   every guarantee can be met by some entry that a monster of that rank may drop *)
+(* Drop tables: every item entry of a table with a rarity curve has a rarity (not quality None), every
+   guarantee can be met by some entry that a monster of that rank may drop, and every monster an entry's
+   gate names is a character hostile to the party *)
 let drop_table_error_messages definitions =
+  let is_monster = hostile_to_party definitions in
   let qualities =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -863,6 +865,7 @@ let drop_table_error_messages definitions =
                     | None -> true
                     | Some gate ->
                       Option.is_none gate.min_tier
+                      && Option.is_none gate.monsters
                       &&
                       (match gate.min_rank with
                        | None -> true
@@ -894,7 +897,34 @@ let drop_table_error_messages definitions =
             ]
           else []
         in
-        curve_errors @ guarantee_errors @ chances_errors
+        let monster_errors =
+          List.concat_map
+            (fun (_, r, (gate : Data.Drop_t.drop_gate option)) ->
+              match Option.bind gate (fun (g : Data.Drop_t.drop_gate) -> g.monsters) with
+              | Some [] ->
+                [ Printf.sprintf
+                    "Drop table %s lets an empty list of monsters drop %s, so nothing ever drops it: name \
+                     the monsters or remove the list"
+                    name
+                    (Data.Common_j.string_of_entity_reference r)
+                ]
+              | _ ->
+              List.filter_map
+                (fun m ->
+                  if is_monster m
+                  then None
+                  else
+                    Some
+                      (Printf.sprintf
+                         "Drop table %s lets only %s drop %s, but that is not a monster"
+                         name
+                         (Data.Common_j.string_of_entity_reference m)
+                         (Data.Common_j.string_of_entity_reference r)))
+                (Option.bind gate (fun (g : Data.Drop_t.drop_gate) -> g.monsters)
+                 |> Option.value ~default:[]))
+            (entries entity)
+        in
+        curve_errors @ guarantee_errors @ chances_errors @ monster_errors
       | _ -> [])
     definitions
 ;;

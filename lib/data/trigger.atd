@@ -33,6 +33,13 @@ type trigger_relation =
   | Owner  (* the owner itself *)
   ]
 
+(* Whom a firing trigger's effects select, so where an area is centred (a Circle) or which way it starts (a Cone,
+   a Rectangle); Death keeps its own rule (the corpse) *)
+type trigger_centre =
+  [ Other  (* the other party of the event: the default when the field is absent *)
+  | Owner  (* the one who holds the trigger: an area "around you" *)
+  ]
+
 (* One effect of a firing trigger: exactly one of hit, status, skill. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
@@ -59,6 +66,8 @@ type trigger = {
   (* Only events raised by a hit or tick of this kind. *)
   ?kind: damage_kind option;
   ?relation: trigger_relation option;
+  (* whom the effects select (see trigger_centre); absent = Other *)
+  ?centre: trigger_centre option;
   (* probability in [0, 1] that a trigger that passed every check fires; drawn from the Trigger stream *)
   chance: float;
   (* internal cooldown in seconds, per owner and trigger, starting when it fires *)

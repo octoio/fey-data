@@ -150,7 +150,7 @@ let test_every_carrier_of_an_application_is_found () =
   let trigger =
     { Data.Trigger_t.key = "t"; text = None;
       on = `Hit;
-      relation = None;
+      relation = None; centre = None;
       chance = 1.;
       cooldown = 0.;
       min_amount = None; min_amount_share = None;
