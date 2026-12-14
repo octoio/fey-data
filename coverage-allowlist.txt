@@ -36,6 +36,7 @@ skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
+trigger.trigger_centre.Other: default: an absent centre is Other, the other party of the event (fey_core sim/triggers.rs run_trigger_effects)
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)

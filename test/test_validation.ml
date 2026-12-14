@@ -2178,7 +2178,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?max_chain ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain;
       max_range; terminal = None; effects }
   ;;
 
