@@ -414,6 +414,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
+  && Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 1.) trigger.min_amount_share
   && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range

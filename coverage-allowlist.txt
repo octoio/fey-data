@@ -36,10 +36,6 @@ skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
-trigger.trigger_on.AllyDeath: built: lifecycle emits this event for teammate deaths; removing it changes trigger rules
-trigger.trigger_on.CastFinish: for #135: reader tested, procs.rs:172
-trigger.trigger_on.Overheal: built: fey_core emits and routes Overheal events
-trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relation
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)

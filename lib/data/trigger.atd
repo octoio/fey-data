@@ -65,6 +65,9 @@ type trigger = {
   cooldown: float;
   (* the event amount (effective damage or healing) must be at least this *)
   ?min_amount: float option;
+  (* the event amount must be at least this share of the owner's maximum Health, in (0, 1]: a "heavy blow" that stays
+     heavy at every level *)
+  ?min_amount_share: float option;
   (* only for StatusApplied: the status that was applied *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* only with [status]: fire only when the status now has at least this many stacks on the afflicted (at least 1) *)

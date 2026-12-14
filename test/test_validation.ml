@@ -2193,11 +2193,11 @@ module TriggerValidationTests = struct
     { hit = Some hit_effect; status = None; skill = None; exclude_other = None }
   ;;
 
-  let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount
+  let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
     ?status ?min_stacks ?max_chain ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
+    { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain;
       max_range; terminal = None; effects }
   ;;
 
@@ -2222,6 +2222,10 @@ module TriggerValidationTests = struct
     check bool "negative chance" false (validate_trigger (trigger ~chance:(-0.1) `Crit));
     check bool "negative cooldown" false (validate_trigger (trigger ~cooldown:(-1.) `Hit));
     check bool "negative min amount" false (validate_trigger (trigger ~min_amount:(-1.) `Hit));
+    check bool "a share of the health" true (validate_trigger (trigger ~min_amount_share:0.1 `DamageTaken));
+    check bool "the whole health" true (validate_trigger (trigger ~min_amount_share:1. `DamageTaken));
+    check bool "a share of zero" false (validate_trigger (trigger ~min_amount_share:0. `DamageTaken));
+    check bool "a share above one" false (validate_trigger (trigger ~min_amount_share:1.5 `DamageTaken));
     check bool "negative max chain" false (validate_trigger (trigger ~max_chain:(-1) `Hit));
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
     check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
