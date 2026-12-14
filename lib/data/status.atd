@@ -112,7 +112,7 @@ type status = {
        damage since the application (a grab that the others break with a burst of damage) *)
     ?break_burst: float option <ocaml valid="Validation.validate_break_burst">;
     (* effects that fire on something happening to the afflicted character while it has the status (see trigger.atd) *)
-    ?triggers: trigger list option <ocaml valid="Validation.validate_triggers">;
+    ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
   (* the family of the status: the kind of its ticks and the colour of its effect (required on a HitOverTime status
      and on a status with a vfx, effect.atd) *)
   ?kind: damage_kind option;

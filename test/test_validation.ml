@@ -2194,11 +2194,11 @@ module TriggerValidationTests = struct
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount
-    ?status ?min_stacks ?max_chain ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
-      terminal = None; effects }
+    { key; text = None; on; kind = None; relation = None; chance; cooldown; min_amount; status; min_stacks; max_chain;
+      max_range; terminal = None; effects }
   ;;
 
   let test_validate_trigger_effect () =
@@ -2224,6 +2224,9 @@ module TriggerValidationTests = struct
     check bool "negative min amount" false (validate_trigger (trigger ~min_amount:(-1.) `Hit));
     check bool "negative max chain" false (validate_trigger (trigger ~max_chain:(-1) `Hit));
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
+    check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
+    check bool "a reach of zero" true (validate_trigger (trigger ~max_range:0. `Dodge));
+    check bool "a negative reach" false (validate_trigger (trigger ~max_range:(-1.) `Dodge));
     check bool "key too short" false (validate_trigger (trigger ~key:"ab" `Hit));
     check bool "key with a space" false (validate_trigger (trigger ~key:"on hit" `Hit));
     let status = make_entity_reference ~entity_type:`Status () in
@@ -2307,6 +2310,24 @@ module TriggerValidationTests = struct
       (validate_prefix (with_first (fun f -> { f with armour_text = "  " })))
   ;;
 
+  (* #551: an item's triggers each carry their card sentence; a status's, a skill's or a prefix's carry none *)
+  let test_trigger_texts () =
+    let said t = { t with Data.Trigger_t.text = Some "Blocking a blow roots the attacker in place." } in
+    check bool "an item trigger with its sentence" true (validate_item_triggers (Some [ said (trigger `Block) ]));
+    check bool "an item trigger without one" false (validate_item_triggers (Some [ trigger `Block ]));
+    check bool "an item trigger with a blank one" false
+      (validate_item_triggers (Some [ { (trigger `Block) with text = Some "  " } ]));
+    check bool "an item without triggers" true (validate_item_triggers None);
+    check bool "a status or skill trigger without one" true (validate_textless_triggers (Some [ trigger `Hit ]));
+    check bool "a status or skill trigger with one" false
+      (validate_textless_triggers (Some [ said (trigger `Hit) ]));
+    let p = shipped_balance.prefix in
+    let first = List.hd p.families and rest = List.tl p.families in
+    check bool "a prefix trigger with one" false
+      (validate_prefix
+         { p with families = { first with weapon_triggers = [ said (trigger `Hit) ] } :: rest })
+  ;;
+
   let test_validate_triggers () =
     check bool "none" true (validate_triggers None);
     check bool "empty" true (validate_triggers (Some []));
@@ -2330,6 +2351,7 @@ let trigger_validation_tests =
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
+    ("trigger texts", `Quick, TriggerValidationTests.test_trigger_texts);
     ("validate_triggers", `Quick, TriggerValidationTests.test_validate_triggers)
   ]
 ;;

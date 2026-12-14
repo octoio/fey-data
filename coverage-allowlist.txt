@@ -11,7 +11,6 @@ effect.character_team.Enemy: built: built from the faction at run time (render.r
 effect.character_team.Neutral: built: built from the faction at run time (render.rs:1275)
 effect.damage_school.Physical: built: set by the damage scaler at run time (hit.rs:55)
 effect.effect_target.Any: built: by the aim code (aim.rs:590)
-effect.hit_effect.kind: for #549: a hit's own kind, reader tested, hit.rs damage_kind
 effect.status_duration_type.Dungeon: built: status lifecycle ends Dungeon-scoped statuses on dungeon exit
 effect.status_duration_type.Room: built: by the room code (procs.rs:277)
 equipment.equipment_category.Earings: for #484: retained equipment category awaiting the issue implementation
@@ -39,7 +38,6 @@ stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:12
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
 trigger.trigger_on.AllyDeath: built: lifecycle emits this event for teammate deaths; removing it changes trigger rules
 trigger.trigger_on.CastFinish: for #135: reader tested, procs.rs:172
-trigger.trigger_on.CastStart: for #135: reader tested, procs.rs:172
 trigger.trigger_on.Overheal: built: fey_core emits and routes Overheal events
 trigger.trigger_relation.Owner: built: fey_core trigger rules match Owner relation
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
