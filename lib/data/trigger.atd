@@ -86,6 +86,10 @@ type trigger = {
   ?max_range: float option;
   (* only events raised by effects of chain depth up to this one (0: direct effects only) *)
   ?max_chain: int option;
+  (* how many more times this trigger may fire inside the whole chain one root event starts, every branch counted
+     (0: once over the whole chain; absent: the loop rule, once per ancestry path); at least 0, and not above 0
+     on a terminal trigger *)
+  ?repeats: int option;
   (* true: the effects raise no further triggers *)
   ?terminal: bool option;
   effects: trigger_effect list;
