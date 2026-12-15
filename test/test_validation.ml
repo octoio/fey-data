@@ -2211,6 +2211,21 @@ module TriggerValidationTests = struct
     check bool "repeats" true (validate_trigger (trigger ~repeats:2 `Kill));
     check bool "no repeat" true (validate_trigger (trigger ~repeats:0 `Kill));
     check bool "negative repeats" false (validate_trigger (trigger ~repeats:(-1) `Kill));
+    check
+      bool
+      "repeats on a terminal trigger: it can never fire again"
+      false
+      (validate_trigger { (trigger ~repeats:2 `Kill) with terminal = Some true });
+    check
+      bool
+      "no repeat on a terminal trigger"
+      true
+      (validate_trigger { (trigger ~repeats:0 `Kill) with terminal = Some true });
+    check
+      bool
+      "repeats with max chain 0"
+      true
+      (validate_trigger (trigger ~repeats:2 ~max_chain:0 `Kill));
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
     check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
     check bool "a reach of zero" true (validate_trigger (trigger ~max_range:0. `Dodge));

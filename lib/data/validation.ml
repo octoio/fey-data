@@ -407,7 +407,15 @@ let death_aims_at_no_selected (trigger : Trigger_t.trigger) =
        trigger.effects
 ;;
 
-(* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0; the status filter only makes sense for StatusApplied, and min_stacks only with a status filter; a Death trigger aims at no Selected *)
+(* Repeats above 0 on a terminal trigger is a dead combination: its effects raise no further triggers, so it can
+   never fire again in the chain it fired in (repeats 0 stays allowed: once over the whole chain) *)
+let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
+  not (Option.value ~default:0 trigger.repeats > 0 && trigger.terminal = Some true)
+;;
+
+(* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
+   on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
+   filter; a Death trigger aims at no Selected *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -423,6 +431,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
   && (Option.is_none trigger.min_stacks || Option.is_some trigger.status)
   && death_aims_at_no_selected trigger
+  && repeats_need_a_running_chain trigger
 ;;
 
 (* A clamp keeps min <= max when both bounds are given *)
