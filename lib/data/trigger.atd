@@ -86,6 +86,9 @@ type trigger = {
   ?max_range: float option;
   (* only events raised by effects of chain depth up to this one (0: direct effects only) *)
   ?max_chain: int option;
+  (* how many more times this trigger may fire inside a chain it already fired in (absent or 0: never again, the
+     loop rule); at least 0 *)
+  ?repeats: int option;
   (* true: the effects raise no further triggers *)
   ?terminal: bool option;
   effects: trigger_effect list;

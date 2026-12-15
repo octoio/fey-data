@@ -407,7 +407,7 @@ let death_aims_at_no_selected (trigger : Trigger_t.trigger) =
        trigger.effects
 ;;
 
-(* Probability and cooldown in range, a key, at least one effect; the status filter only makes sense for StatusApplied, and min_stacks only with a status filter; a Death trigger aims at no Selected *)
+(* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0; the status filter only makes sense for StatusApplied, and min_stacks only with a status filter; a Death trigger aims at no Selected *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -416,6 +416,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 1.) trigger.min_amount_share
   && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
+  && Option.fold ~none:true ~some:(int_min 0) trigger.repeats
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)

@@ -1109,7 +1109,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; max_range = None; kind = None; max_chain = None; terminal = None;
+      min_stacks = None; max_range = None; kind = None; max_chain = None; repeats = None; terminal = None;
       effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
   in
   let owner =
@@ -1172,7 +1172,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; max_range = None; kind = None; max_chain = None; terminal = None; effects = [] }
+    min_stacks = None; max_range = None; kind = None; max_chain = None; repeats = None; terminal = None; effects = [] }
 ;;
 
 let test_an_armour_piece_without_a_purpose_is_refused () =
