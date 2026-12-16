@@ -6,16 +6,13 @@ type character_type <ocaml from="Character"> = abstract
 type achievement_type <ocaml from="Achievement"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
-type quality_type <ocaml from="Quality"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
 type status_duration <ocaml from="Effect"> = abstract
 
-(* Normal, Hard and Nightmare are the run tiers the lobby offers. Custom is the lobby's own: its [tier] record is
-   where the knobs start, and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
+(* Normal is the base run the lobby offers. Custom is the lobby's own: its [tier] record is where the knobs start,
+   and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
 type quest_difficulty_type =
   [ Normal
-  | Hard
-  | Nightmare
   | Custom
   ]
 
@@ -29,14 +26,6 @@ type tier_affix = {
   ?min_rank: monster_rank option;
 }
 
-(* On this tier, a monster pack carries one of [traits] (PackTrait references, none twice) with the chance [share]
-   (0 < share <= 1). A pack is the bodies one quest step spawns at one anchor, or one director wave; nests,
-   structures and bosses never carry a trait (fey-rs docs/systems/tiers.md). *)
-type pack_traits = {
-  share: float;
-  traits: entity_reference list;
-} <ocaml valid="Validation.validate_pack_traits">
-
 (* What a difficulty entity changes when the party picks it as the tier of a run (the lobby offers every
    difficulty that has a tier, in [order]). The tier with the lowest order is the base: it must change nothing
    (rate 1, no affix, extra adds, tilt or multiplier). Semantics: fey-rs docs/systems/tiers.md. *)
@@ -44,7 +33,7 @@ type quest_tier = {
   (* position in the lobby, unique among tiers *)
   order: int <ocaml valid="Validation.int_min 0">;
   (* how fast the run's clock raises the monsters' levels and the director's credits (default 1, the base tier's):
-     it multiplies the director's time factor, so Hard 1.5 levels monsters one and a half times as fast *)
+     it multiplies the director's time factor, so 1.5 levels monsters one and a half times as fast *)
   ?rate: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   (* extra Normal-rank adds: scripted spawns of normal monsters count (1 + extra_adds) times, rounded
      to the nearest whole number (default 0) *)
@@ -52,12 +41,8 @@ type quest_tier = {
   ?affixes: tier_affix list option;
   (* added to the rarity tilt of every drop roll (default 0) *)
   ?rarity_tilt: float option <ocaml valid="Validation.float_min_if_some 0.">;
-  (* raises the rarity every drop guarantee demands to at least this *)
-  ?guarantee_min_quality: quality_type option <ocaml valid="Validation.validate_guarantee_quality_if_some">;
   (* multiplies the gold of every drop (default 1) *)
   ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
-  (* the traits monster packs may carry on this tier (default none) *)
-  ?pack_traits: pack_traits option;
 }
 
 type quest_difficulty = {

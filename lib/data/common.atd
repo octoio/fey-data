@@ -70,6 +70,7 @@ type entity_type =
   | Balance
   | PersonalQuest
   | PackTrait
+  | Curse
   ]
 
 type entity_reference =

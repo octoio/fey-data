@@ -146,6 +146,27 @@
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
 
 (rule
+ (targets curse_j.ml curse_j.mli)
+ (deps curse.atd)
+ (mode fallback)
+ (action
+  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets curse_t.ml curse_t.mli)
+ (deps curse.atd)
+ (mode fallback)
+ (action
+  (run atdgen -t %{deps} -deriving-conv "eq,show")))
+
+(rule
+ (targets curse_v.ml curse_v.mli)
+ (deps curse.atd)
+ (mode fallback)
+ (action
+  (run atdgen -v %{deps} -deriving-conv "eq,show")))
+
+(rule
  (targets drop_j.ml drop_j.mli)
  (deps drop.atd)
  (mode fallback)
@@ -716,6 +737,9 @@
   common_j
   common_t
   common_v
+  curse_j
+  curse_t
+  curse_v
   drop_j
   drop_t
   drop_v

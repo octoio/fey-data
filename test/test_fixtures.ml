@@ -473,6 +473,25 @@ let minimal_pack_trait_entity_definition : Data.Entity_t.entity_definition_inter
     }
 ;;
 
+(* Minimal valid curse: one rank that raises the run's rate *)
+let minimal_curse =
+  { Data.Curse_t.metadata = minimal_metadata;
+    order = 0;
+    ranks = [ { rate = Some 1.25; extra_adds = None; affixes = None; gold_multiplier = None; pack_traits = None } ]
+  }
+;;
+
+let minimal_curse_entity_definition : Data.Entity_t.entity_definition_internal =
+  `Curse
+    { Data.Entity_t.owner = "ownr";
+      entity_type = `Curse;
+      key = "Restless";
+      version = 1;
+      id = "ownr:Curse:Restless:1";
+      entity = minimal_curse
+    }
+;;
+
 (* Minimal valid room prefab *)
 let minimal_room_prefab =
   { Data.Room_prefab_t.metadata = minimal_metadata;
@@ -1031,7 +1050,6 @@ let minimal_spawn =
     anchor = minimal_spawn_anchor_reference;
     target_adventurer_on_spawn = true;
     tier_adds = None;
-    tier_companions = None;
     assault = None
   }
 ;;

@@ -27,6 +27,7 @@ let test_entity_parity (entity_definition : Data.Entity_t.entity_definition_inte
   | `Balance _ -> `Balance
   | `PersonalQuest _ -> `PersonalQuest
   | `PackTrait _ -> `PackTrait
+  | `Curse _ -> `Curse
 ;;
 
 let test_stat_sheet_parity

@@ -320,8 +320,8 @@ let validate_pack_trait (t : Pack_trait_t.pack_trait) =
   || t.hunts_healers = Some true
 ;;
 
-(* A tier's pack traits: a share in (0, 1] and a non-empty list of PackTrait references, none twice *)
-let validate_pack_traits (p : Quest_t.pack_traits) =
+(* A curse's pack traits: a share in (0, 1] and a non-empty list of PackTrait references, none twice *)
+let validate_pack_traits (p : Curse_t.pack_traits) =
   Float.is_finite p.share
   && p.share > 0.
   && p.share <= 1.
@@ -329,6 +329,21 @@ let validate_pack_traits (p : Quest_t.pack_traits) =
   && List.for_all (fun (r : entity_reference) -> r.entity_type = `PackTrait) p.traits
   && List.length (List.sort_uniq compare (List.map (fun (r : entity_reference) -> r.id) p.traits))
      = List.length p.traits
+;;
+
+(* A curse rank changes at least one knob: a rate or gold multiplier off 1, extra adds off 0, an affix whose multiplier is off 1, or pack traits *)
+let curse_effect_changes (e : Curse_t.curse_effect) =
+  Option.value e.rate ~default:1. <> 1.
+  || Option.value e.extra_adds ~default:0. <> 0.
+  || List.exists (fun (a : Quest_t.tier_affix) -> a.multiplier <> 1.) (Option.value e.affixes ~default:[])
+  || Option.value e.gold_multiplier ~default:1. <> 1.
+  || Option.is_some e.pack_traits
+;;
+
+(* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
+let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
+  let n = List.length ranks in
+  n >= 1 && n <= 4 && List.for_all curse_effect_changes ranks
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
@@ -621,7 +636,8 @@ let validate_entity_definition_internal
   | `Achievement { owner; id; entity_type; key; version; _ }
   | `Balance { owner; id; entity_type; key; version; _ }
   | `PersonalQuest { owner; id; entity_type; key; version; _ }
-  | `PackTrait { owner; id; entity_type; key; version; _ } ->
+  | `PackTrait { owner; id; entity_type; key; version; _ }
+  | `Curse { owner; id; entity_type; key; version; _ } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
@@ -702,14 +718,13 @@ let int_min_if_some min (x : int option) =
   | Some x -> int_min min x
 ;;
 
-(* A drop gate asks for something: a level from 1, a tier from 1 (tier 0 is every quest), and a rank of
+(* A drop gate asks for something: a level from 1 and a rank of
    Elite or above (Normal is the default and would be a no-op); the lower-rank weight needs a rank to be
    below and is at least 1 *)
 let validate_drop_gate (gate : Drop_t.drop_gate) =
   (match gate.min_level with
    | None -> true
    | Some l -> int_min 1 l)
-  && int_min_if_some 1 gate.min_tier
   && (match gate.min_rank with
       | None | Some `Elite | Some `Boss -> true
       | Some `Normal -> false)
@@ -748,12 +763,6 @@ let validate_guarantee_quality (quality : Quality_t.quality_type) =
   match quality with
   | `None -> false
   | `Common | `Uncommon | `Rare | `Epic | `Legendary -> true
-;;
-
-let validate_guarantee_quality_if_some (quality : Quality_t.quality_type option) =
-  match quality with
-  | None -> true
-  | Some q -> validate_guarantee_quality q
 ;;
 
 (* A circle needs a radius; a box needs both half extents. Coordinates must be finite. *)

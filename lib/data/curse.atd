@@ -1,0 +1,32 @@
+type metadata <ocaml from="Common"> = abstract
+type tier_affix <ocaml from="Quest"> = abstract
+type entity_reference <ocaml from="Common"> = abstract
+
+(* With this curse, a monster pack carries one of [traits] (PackTrait references, none twice) with the chance [share]
+   (0 < share <= 1). A pack is the bodies one quest step spawns at one anchor, or one director wave; nests,
+   structures and bosses never carry a trait (fey-rs docs/systems/tiers.md). *)
+type pack_traits = {
+  share: float;
+  traits: entity_reference list;
+} <ocaml valid="Validation.validate_pack_traits">
+
+(* What one rank of a curse adds to a run: the knobs of a tier a curse may turn. Absent = unchanged.
+   The party's curses compose: rates and gold multipliers multiply, extra adds add, affix lists are
+   joined (affixes on the same stat add their deltas, as in a tier), pack trait shares add (at most 1)
+   and their traits are joined (fey-rs docs/systems/curses.md). *)
+type curse_effect = {
+  ?rate: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  ?extra_adds: float option <ocaml valid="Validation.float_min_if_some 0.">;
+  ?affixes: tier_affix list option;
+  ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  ?pack_traits: pack_traits option;
+}
+
+(* A modifier the party adds to a run in the lobby (owner, fey-rs#591). [ranks] holds the WHOLE effect
+   of each rank, rank 1 first (rank 2 is not added to rank 1); 1 to 4 ranks. [order] is its row in the
+   lobby, unique among curses. *)
+type curse = {
+  metadata: metadata;
+  order: int <ocaml valid="Validation.int_min 0">;
+  ranks: curse_effect list <ocaml valid="Validation.validate_curse_ranks">;
+}
