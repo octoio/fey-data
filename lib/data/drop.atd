@@ -18,8 +18,6 @@ type drop_type =
    every monster. *)
 type drop_gate =
   { ?min_level: int option;
-    (* the quest tier (QuestTier order) the quest must be played at: a unique of the hardest tier *)
-    ?min_tier: int option;
     ?min_rank: monster_rank option;
     ?lower_rank_weight: int option;
     ?monsters: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Character">;

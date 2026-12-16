@@ -1050,7 +1050,6 @@ let minimal_spawn =
     anchor = minimal_spawn_anchor_reference;
     target_adventurer_on_spawn = true;
     tier_adds = None;
-    tier_companions = None;
     assault = None
   }
 ;;

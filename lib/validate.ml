@@ -398,43 +398,6 @@ let aggro_spawn_error_messages definitions =
     definitions
 ;;
 
-(* Tier companions are authored on a quest spawn, so all cross-entity and range errors name
-   that quest. A missing health factor means the authored default of 1.0. *)
-let tier_companion_error_messages definitions =
-  let exists reference predicate =
-    List.exists
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        predicate definition && Dataset.entity_reference_of_entity_definition definition = reference)
-      definitions
-  in
-  let hostile = hostile_to_party definitions in
-  List.concat_map
-    (fun (definition : Data.Entity_t.entity_definition_internal) ->
-      match definition with
-      | `Quest { entity; _ } ->
-        let quest = Data.Common_j.string_of_entity_reference (Dataset.entity_reference_of_entity_definition definition) in
-        List.concat_map
-          (fun (spawn : Data.Spawn_t.spawn) ->
-            Option.value spawn.tier_companions ~default:[]
-            |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) ->
-              let errors = ref [] in
-              let add message = errors := message :: !errors in
-              if not (exists companion.tier (function `QuestDifficulty { entity = { tier = Some _; _ }; _ } -> true | _ -> false)) then
-                add (Printf.sprintf "Quest %s tier companion references missing tier %s" quest (Data.Common_j.string_of_entity_reference companion.tier));
-              if not (exists companion.character (function `Character _ -> true | _ -> false)) then
-                add (Printf.sprintf "Quest %s tier companion references missing character %s" quest (Data.Common_j.string_of_entity_reference companion.character));
-              if companion.count < 1 then add (Printf.sprintf "Quest %s tier companion count must be at least 1" quest);
-              let factor = Option.value companion.health_factor ~default:1.0 in
-              if classify_float factor = FP_nan || classify_float factor = FP_infinite || factor <= 0. || factor > 1. then
-                add (Printf.sprintf "Quest %s tier companion health_factor must be greater than 0 and at most 1" quest);
-              if exists companion.character (function `Character _ -> true | _ -> false) && not (hostile companion.character) then
-                add (Printf.sprintf "Quest %s tier companion character %s is not hostile to the party" quest (Data.Common_j.string_of_entity_reference companion.character));
-              List.rev !errors))
-          (tier_quest_spawns entity.root)
-      | _ -> [])
-    definitions
-;;
-
 let is_ambient_character definitions reference =
   List.exists
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -864,8 +827,7 @@ let drop_table_error_messages definitions =
                     match gate with
                     | None -> true
                     | Some gate ->
-                      Option.is_none gate.min_tier
-                      && Option.is_none gate.monsters
+                      Option.is_none gate.monsters
                       &&
                       (match gate.min_rank with
                        | None -> true
@@ -929,8 +891,8 @@ let drop_table_error_messages definitions =
     definitions
 ;;
 
-(* Quest tiers: orders are unique, the base tier (lowest order) changes nothing, the Custom difficulty has a tier
-   record, and a drop gate never asks for a tier that does not exist *)
+(* Quest tiers: orders are unique, the base tier (lowest order) changes nothing, and the Custom difficulty has a tier
+   record *)
 let tier_error_messages definitions =
   let tiers =
     List.filter_map
@@ -960,9 +922,7 @@ let tier_error_messages definitions =
     && Option.value t.extra_adds ~default:0. = 0.
     && Option.value t.affixes ~default:[] = []
     && Option.value t.rarity_tilt ~default:0. = 0.
-    && Option.is_none t.guarantee_min_quality
     && Option.value t.gold_multiplier ~default:1. = 1.
-    && Option.is_none t.pack_traits
   in
   let base_errors =
     match List.sort (fun a b -> compare (order_of a) (order_of b)) tiers with
@@ -985,34 +945,7 @@ let tier_error_messages definitions =
         | _ -> None)
       definitions
   in
-  let highest = List.fold_left (fun acc tier -> max acc (order_of tier)) 0 tiers in
-  let gate_errors =
-    List.concat_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `DropTable { entity; id; _ } ->
-          List.filter_map
-            (fun (d : Data.Drop_t.drop_internal) ->
-              let gate =
-                match d with
-                | `Equipment e -> e.gate
-                | `Weapon w -> w.gate
-                | `SkillBook s -> s.gate
-              in
-              match gate with
-              | Some { min_tier = Some m; _ } when m > highest ->
-                Some
-                  (Printf.sprintf
-                     "Quest tiers: drop table %s gates an entry on tier %d, but the highest tier is %d"
-                     id
-                     m
-                     highest)
-              | _ -> None)
-            (entity.equipment_drops @ entity.weapon_drops @ entity.skill_book_drops)
-        | _ -> [])
-      definitions
-  in
-  duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions @ tier_companion_error_messages definitions
+  duplicate_errors @ base_errors @ custom_errors @ tiered_quest_spawn_error_messages definitions
 ;;
 
 (* Curses (fey-rs #591): orders are unique among curses *)
@@ -1797,12 +1730,6 @@ let generator_error_messages definitions =
            c.variant
   in
   let rec spawned_by_node (node : Data.Quest_t.quest_node_internal) =
-    let spawn_characters (s : Data.Spawn_t.spawn) =
-      s.character.id
-      :: List.map
-           (fun (c : Data.Spawn_t.tier_companion) -> c.character.id)
-           (Option.value s.tier_companions ~default:[])
-    in
     match node with
     | `Sequence n -> List.concat_map spawned_by_node n.children
     | `Parallel n -> List.concat_map spawned_by_node n.children
@@ -1810,11 +1737,11 @@ let generator_error_messages definitions =
     | `Wait _ -> []
     | `Objective n ->
       (match n.condition with
-       | `Channel c -> List.concat_map spawn_characters c.spawns
+       | `Channel c -> List.map (fun (s : Data.Spawn_t.spawn) -> s.character.id) c.spawns
        | _ -> [])
     | `Action n ->
       (match n.action with
-       | `Spawn a -> spawn_characters a.spawn
+       | `Spawn a -> [ a.spawn.character.id ]
        | `StartEscalation a -> [ a.spawn.id ]
        | `StartDrains a -> [ a.spawn.id ]
        | `SpawnAtRemains a -> [ a.character.id; a.remains_of.id ]
@@ -2057,13 +1984,10 @@ let generator_error_messages definitions =
                                  then
                                    [ fail "quest %s spawns %d at patrol anchor %s, which takes one monster" quest_name s.spawn_count id ]
                                  else [])
-                                @ (if s.tier_adds = Some true
-                                   then [ fail "quest %s adds tier adds at patrol anchor %s" quest_name id ]
-                                   else [])
                                 @
-                                match s.tier_companions with
-                                | Some (_ :: _) -> [ fail "quest %s spawns tier companions at patrol anchor %s" quest_name id ]
-                                | _ -> [])
+                                if s.tier_adds = Some true
+                                then [ fail "quest %s adds tier adds at patrol anchor %s" quest_name id ]
+                                else [])
                               here
                           @ List.filter_map
                               (fun (kind, (a : Data.Common_t.entity_reference)) ->

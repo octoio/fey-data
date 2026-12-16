@@ -28,7 +28,7 @@ type low_health_effects = {
   effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
 }
 
-(* A trait a monster pack carries on a run tier (the tier's [pack_traits], quest.atd; fey-rs #53): every member of the
+(* A trait a monster pack carries in a cursed run (a curse rank's [pack_traits], curse.atd; fey-rs #53, #591): every member of the
    pack gets it, and its plate shows the glyph and the metadata title. [hunts_healers]: the body goes for a healer
    first, like a definition with that flag. A trait does at least one thing. *)
 type pack_trait = {

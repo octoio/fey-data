@@ -1,6 +1,14 @@
 type metadata <ocaml from="Common"> = abstract
 type tier_affix <ocaml from="Quest"> = abstract
-type pack_traits <ocaml from="Quest"> = abstract
+type entity_reference <ocaml from="Common"> = abstract
+
+(* With this curse, a monster pack carries one of [traits] (PackTrait references, none twice) with the chance [share]
+   (0 < share <= 1). A pack is the bodies one quest step spawns at one anchor, or one director wave; nests,
+   structures and bosses never carry a trait (fey-rs docs/systems/tiers.md). *)
+type pack_traits = {
+  share: float;
+  traits: entity_reference list;
+} <ocaml valid="Validation.validate_pack_traits">
 
 (* What one rank of a curse adds to a run: the knobs of a tier a curse may turn. Absent = unchanged.
    The party's curses compose: rates and gold multipliers multiply, extra adds add, affix lists are

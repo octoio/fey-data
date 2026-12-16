@@ -618,7 +618,6 @@ let test_a_spawn_cannot_assault_and_target_the_adventurers () =
       anchor = make_entity_reference ~entity_type:`Anchor ();
       target_adventurer_on_spawn = adventurer;
       tier_adds = None;
-      tier_companions = None;
       assault
     }
   in
@@ -1686,7 +1685,7 @@ module PackTraitValidationTests = struct
 
   let trait_ref key = make_entity_reference ~entity_type:`PackTrait ~key ()
 
-  let test_tier_pack_traits () =
+  let test_pack_traits () =
     let ok share traits = validate_pack_traits { share; traits } in
     check bool "a quarter of packs" true (ok 0.25 [ trait_ref "Swift"; trait_ref "Shielded" ]);
     check bool "every pack" true (ok 1. [ trait_ref "Swift" ]);
@@ -1697,78 +1696,14 @@ module PackTraitValidationTests = struct
     check bool "a reference to another type" false
       (ok 0.25 [ make_entity_reference ~entity_type:`Status ~key:"Swift" () ])
   ;;
-
-  (* A tier that names a PackTrait no entity defines fails the dataset's reference check. *)
-  let test_tier_names_a_missing_pack_trait () =
-    let reference = trait_ref "Swift" in
-    let difficulty : Data.Entity_t.entity_definition_internal =
-      `QuestDifficulty
-        { Data.Entity_t.owner = "ownr";
-          entity_type = `QuestDifficulty;
-          key = "Hard";
-          version = 1;
-          id = "ownr:QuestDifficulty:Hard:1";
-          entity =
-            { Test_fixtures.minimal_quest_difficulty with
-              Data.Quest_t.difficulty_type = `Hard;
-              tier =
-                Some
-                  { order = 1;
-                    rate = None;
-                    extra_adds = None;
-                    affixes = None;
-                    rarity_tilt = None;
-                    guarantee_min_quality = None;
-                    gold_multiplier = None;
-                    pack_traits = Some { share = 0.25; traits = [ reference ] }
-                  }
-            }
-        }
-    in
-    let swift : Data.Entity_t.entity_definition_internal =
-      `PackTrait
-        { Data.Entity_t.owner = reference.owner;
-          entity_type = `PackTrait;
-          key = reference.key;
-          version = reference.version;
-          id = reference.id;
-          entity = trait ~hunts_healers:true ()
-        }
-    in
-    let missing definitions =
-      let dataset =
-        List.fold_left
-          (fun acc d -> Gamedata.Dataset.add_definition d acc)
-          Gamedata.Dataset.{ entity_index_container = { indices = [] }; definitions = []; errors = [] }
-          definitions
-      in
-      List.exists
-        (fun ({ error; _ } : Gamedata.Dataset.dataset_error) ->
-          Option.fold ~none:false
-            ~some:(fun e ->
-              let message = Atdgen_runtime.Util.Validation.string_of_error e in
-              Base.String.is_substring message ~substring:"Entity reference not found"
-              && Base.String.is_substring message ~substring:reference.id)
-            error)
-        (Gamedata.Validate.validate_entity_definitions dataset).errors
-    in
-    check bool "a missing PackTrait is refused" true
-      (missing [ ("data/json/hard.questdifficulty.json", difficulty) ]);
-    check bool "a defined PackTrait is found" false
-      (missing
-         [ ("data/json/hard.questdifficulty.json", difficulty);
-           ("data/json/swift.packtrait.json", swift)
-         ])
-  ;;
 end
 
 let pack_trait_validation_tests =
   [ ("parse", `Quick, PackTraitValidationTests.test_parse);
-    ("a tier naming a missing PackTrait", `Quick, PackTraitValidationTests.test_tier_names_a_missing_pack_trait);
     ("an effect not on Self", `Quick, PackTraitValidationTests.test_effect_not_on_self);
     ("a trait that does nothing", `Quick, PackTraitValidationTests.test_trait_that_does_nothing);
     ("numbers", `Quick, PackTraitValidationTests.test_numbers);
-    ("a tier's pack traits", `Quick, PackTraitValidationTests.test_tier_pack_traits)
+    ("pack traits", `Quick, PackTraitValidationTests.test_pack_traits)
   ]
 ;;
 
@@ -2130,14 +2065,12 @@ let chest_tests =
 
 module DropValidationTests = struct
   let test_gate () =
-    let gate ?min_level ?min_tier ?min_rank ?lower_rank_weight () : Data.Drop_t.drop_gate =
-      { min_level; min_tier; min_rank; lower_rank_weight; monsters = None }
+    let gate ?min_level ?min_rank ?lower_rank_weight () : Data.Drop_t.drop_gate =
+      { min_level; min_rank; lower_rank_weight; monsters = None }
     in
     check bool "empty gate" true (validate_drop_gate (gate ()));
     check bool "level 1" true (validate_drop_gate (gate ~min_level:1 ()));
     check bool "level 0" false (validate_drop_gate (gate ~min_level:0 ()));
-    check bool "tier 2" true (validate_drop_gate (gate ~min_tier:2 ()));
-    check bool "tier 0 is every quest" false (validate_drop_gate (gate ~min_tier:0 ()));
     check bool "boss" true (validate_drop_gate (gate ~min_rank:`Boss ()));
     check bool "rank Normal is a no-op" false (validate_drop_gate (gate ~min_rank:`Normal ()));
     check
@@ -2251,9 +2184,6 @@ module DropValidationTests = struct
     check bool "tilt" true (float_min_if_some 0. (Some 0.5));
     check bool "negative tilt" false (float_min_if_some 0. (Some (-0.1)));
     check bool "nan tilt" false (float_min_if_some 0. (Some Float.nan));
-    check bool "no tier guarantee" true (validate_guarantee_quality_if_some None);
-    check bool "epic tier guarantee" true (validate_guarantee_quality_if_some (Some `Epic));
-    check bool "bare tier guarantee" false (validate_guarantee_quality_if_some (Some `None));
     check bool "no bonus" true (int_min_if_some 0 None);
     check bool "negative bonus" false (int_min_if_some 0 (Some (-1)))
   ;;

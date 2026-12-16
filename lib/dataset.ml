@@ -169,8 +169,7 @@ let extract_entity_reference_from_projectile_entity
 ;;
 
 let extract_entity_reference_from_spawn (spawn : Data.Spawn_t.spawn) =
-  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault @
-  (Option.value spawn.tier_companions ~default:[] |> List.concat_map (fun (companion : Data.Spawn_t.tier_companion) -> [ companion.tier; companion.character ]))
+  [ spawn.character; spawn.anchor ] @ Option.to_list spawn.assault
 ;;
 
 let extract_entity_reference_from_quest_condition
@@ -327,14 +326,10 @@ let extract_entity_reference_from_entity_definition
       entity.rewards
   | `Anchor { entity = `Merchant merchant; _ } -> merchant.outfit
   | `Anchor { entity = `Chest chest; _ } -> [ chest.guard ]
-  | `QuestDifficulty { entity; _ } ->
-    (match entity.tier with
-     | Some { pack_traits = Some { traits; _ }; _ } -> traits
-     | _ -> [])
   | `Curse { entity; _ } ->
     List.concat_map
       (fun (e : Data.Curse_t.curse_effect) ->
-        Option.fold ~none:[] ~some:(fun (p : Data.Quest_t.pack_traits) -> p.traits) e.pack_traits)
+        Option.fold ~none:[] ~some:(fun (p : Data.Curse_t.pack_traits) -> p.traits) e.pack_traits)
       entity.ranks
   | `PackTrait { entity; _ } ->
     let statuses (effects : Data.Effect_t.status_effect list) = List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects in
@@ -351,6 +346,7 @@ let extract_entity_reference_from_entity_definition
   | `AudioClip _
   | `Quality _
   | `Stat _
+  | `QuestDifficulty _
   | `Image _
   | `Model _ -> []
   | `Status { entity; _ } -> extract_entity_reference_from_triggers entity.triggers

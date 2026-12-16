@@ -1663,7 +1663,7 @@ let test_drop_guarantee_needs_a_matching_entry () =
              ~guarantees:[ guarantee () ]
              [ equipment_entry () ])));
   let elite_gate : Data.Drop_t.drop_gate =
-    { min_level = None; min_tier = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
+    { min_level = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
   in
   let elite_guarantee = { (guarantee ()) with min_rank = `Elite } in
   check
@@ -1712,7 +1712,7 @@ let test_drop_guarantee_needs_a_matching_entry () =
 (* A gate's monsters must be monsters: an unknown reference or a character on the party's side is refused *)
 let test_drop_gate_monsters_must_be_monsters () =
   let gate m : Data.Drop_t.drop_gate =
-    { min_level = None; min_tier = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = Some [ m ] }
+    { min_level = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = Some [ m ] }
   in
   let character key faction : Data.Entity_t.entity_definition_internal =
     `Character
@@ -1798,26 +1798,24 @@ let plain_tier order : Data.Quest_t.quest_tier =
     extra_adds = None;
     affixes = None;
     rarity_tilt = None;
-    guarantee_min_quality = None;
-    gold_multiplier = None;
-    pack_traits = None
+    gold_multiplier = None
   }
 ;;
 
 let test_quest_tiers () =
   let normal = tier_definition "Normal" `Normal (plain_tier 0) in
-  let hard tier = tier_definition "Hard" `Hard tier in
+  let custom tier = tier_definition "Custom" `Custom tier in
   check
     int
     "an identity base tier and a harder one are valid"
     0
     (List.length
-       (tier_errors [ normal; hard { (plain_tier 1) with rate = Some 1.5 } ]));
+       (tier_errors [ normal; custom { (plain_tier 1) with rate = Some 1.5 } ]));
   check
     int
     "two tiers with one order are both reported"
     2
-    (List.length (tier_errors [ normal; hard (plain_tier 0) ]));
+    (List.length (tier_errors [ normal; custom (plain_tier 0) ]));
   check
     int
     "the base tier must change nothing"
@@ -1825,7 +1823,7 @@ let test_quest_tiers () =
     (List.length
        (tier_errors
           [ tier_definition "Normal" `Normal { (plain_tier 0) with rarity_tilt = Some 0.5 };
-            hard (plain_tier 1)
+            custom (plain_tier 1)
           ]));
   check
     int
@@ -1834,43 +1832,8 @@ let test_quest_tiers () =
     (List.length
        (tier_errors
           [ tier_definition "Normal" `Normal { (plain_tier 0) with rate = Some 2. };
-            hard (plain_tier 1)
+            custom (plain_tier 1)
           ]));
-  let trait : Data.Common_t.entity_reference =
-    { minimal_entity_reference with Data.Common_t.entity_type = `PackTrait; key = "Swift"; id = "ownr:PackTrait:Swift:1" }
-  in
-  check
-    int
-    "a base tier with pack traits is not the base"
-    1
-    (List.length
-       (tier_errors
-          [ tier_definition "Normal" `Normal { (plain_tier 0) with pack_traits = Some { share = 0.25; traits = [ trait ] } };
-            hard (plain_tier 1)
-          ]));
-  let gated : Data.Drop_t.drop_gate =
-    { min_level = None; min_tier = Some 2; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
-  in
-  let table : Data.Entity_t.entity_definition_internal =
-    `DropTable
-      { Data.Entity_t.owner = "ownr";
-        entity_type = `DropTable;
-        key = "T";
-        version = 1;
-        id = "ownr:DropTable:T:1";
-        entity = { minimal_drop_table with equipment_drops = [ equipment_entry ~gate:gated () ] }
-      }
-  in
-  check
-    int
-    "a gate on a tier above the hardest is reported"
-    1
-    (List.length (tier_errors [ normal; hard (plain_tier 1); table ]));
-  check
-    int
-    "a gate on an existing tier is fine"
-    0
-    (List.length (tier_errors [ normal; hard (plain_tier 1); tier_definition "Nightmare" `Nightmare (plain_tier 2); table ]));
   let custom_without_record : Data.Entity_t.entity_definition_internal =
     `QuestDifficulty
       { Data.Entity_t.owner = "ownr";
@@ -2121,50 +2084,6 @@ let tiered_quest_flags_a_spawn ~faction =
 let test_every_tiered_quest_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Wilds
 
 let test_a_tiered_quest_of_bandits_only_flags_a_spawn () = tiered_quest_flags_a_spawn ~faction:`Bandits
-
-let test_tier_companion_validation_messages_name_the_quest () =
-  let hostile = match minimal_character_entity_definition with
-    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Wilds } }
-    | _ -> assert false
-  in
-  let companion ?(tier=minimal_quest_difficulty_reference) ?(character=minimal_character_reference) ?(count=2) ?(health_factor=None) () =
-    { Data.Spawn_t.tier; character; count; health_factor }
-  in
-  let errors_for companion =
-    let spawn = { minimal_spawn with tier_companions = Some [ companion ] } in
-    let root = `Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } } in
-    let quest = quest_definition_with_root root in
-    let dataset = TestFixtures.create_dataset_with_definitions
-      [ ("data/json/balance.json", party_balance_entity_definition);
-        ("data/json/character.json", hostile);
-        ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0));
-        ("data/json/quest.json", quest) ] in
-    Validate.validate_entity_definitions dataset |> fun d ->
-      List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors
-  in
-  let contains text errors = List.exists (fun error -> Base.String.is_substring error ~substring:text) errors in
-  let named_quest errors = contains "CompletabilityQuest" errors in
-  let missing_tier_errors = errors_for (companion ~tier:{ minimal_quest_difficulty_reference with key = "Missing"; id = "ownr:QuestDifficulty:Missing:1" } ()) in
-  check bool (String.concat " | " missing_tier_errors) true (named_quest missing_tier_errors && contains "tier companion references missing tier" missing_tier_errors);
-  let missing_character_errors = errors_for (companion ~character:{ minimal_character_reference with key = "Missing"; id = "ownr:Character:Missing:1" } ()) in
-  check bool (String.concat " | " missing_character_errors) true (named_quest missing_character_errors && contains "tier companion references missing character" missing_character_errors);
-  let count_errors = errors_for (companion ~count:0 ()) in
-  check bool "invalid count identifies quest" true (named_quest count_errors && contains "count must be at least 1" count_errors);
-  let factor_errors = errors_for (companion ~health_factor:(Some 0.) ()) in
-  check bool "invalid factor identifies quest" true (named_quest factor_errors && contains "health_factor must be greater than 0 and at most 1" factor_errors);
-  let friendly = match minimal_character_entity_definition with
-    | `Character definition -> `Character { definition with entity = { definition.entity with Data.Character_t.faction = Some `Folk } }
-    | _ -> assert false
-  in
-  let spawn = { minimal_spawn with tier_companions = Some [ companion () ] } in
-  let quest = quest_definition_with_root (`Action { Data.Quest_t.node_type = `Action; id = 1; name = "spawn"; action = `Spawn { Data.Quest_t.action_type = `Spawn; spawn } }) in
-  let friendly_data = TestFixtures.create_dataset_with_definitions
-    [ ("data/json/balance.json", party_balance_entity_definition); ("data/json/character.json", friendly); ("data/json/difficulty.json", tier_definition "Normal" `Normal (plain_tier 0)); ("data/json/quest.json", quest) ] in
-  let friendly_errors = Validate.validate_entity_definitions friendly_data |> fun d ->
-    List.filter_map (fun ({ error; _ } : Dataset.dataset_error) -> Option.map Atdgen_runtime.Util.Validation.string_of_error error) d.errors in
-  check bool "nonhostile character identifies quest" true
-    (named_quest friendly_errors && contains "not hostile to the party" friendly_errors)
-;;
 
 let interact_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
@@ -3284,7 +3203,6 @@ let dataset_tests =
     test_case "every_tiered_quest_flags_a_spawn" `Quick test_every_tiered_quest_flags_a_spawn;
     test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;
     test_case "a_starting_kit_is_all_worn_at_once" `Quick test_a_starting_kit_is_all_worn_at_once;
-    test_case "tier_companion_validation_messages_name_the_quest" `Quick test_tier_companion_validation_messages_name_the_quest;
     test_case "Run ending" `Quick test_run_ending;
     (* Quest Completability *)
     test_case

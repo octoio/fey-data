@@ -232,7 +232,6 @@ let spawn_node_with_character id anchor character : Data.Quest_t.quest_node_inte
                 anchor;
                 target_adventurer_on_spawn = false;
                 tier_adds = None;
-                tier_companions = None;
                 assault = None
               }
           }
@@ -417,7 +416,6 @@ let gates_of_crypt : G.gate_rules =
                 anchor = anchor_ref "GatePack";
                 target_adventurer_on_spawn = false;
                 tier_adds = None;
-                tier_companions = None;
                 assault = None
               }
             ]
@@ -901,12 +899,6 @@ let test_a_patrol_spawn_point_takes_one_monster_once () =
     [ with_spawn (fun s -> { s with spawn_count = 2 }) (spawn_node 1 at) ]
     "spawns 2 at patrol anchor ownr:Anchor:Patrol:1, which takes one monster";
   refused [ with_spawn (fun s -> { s with tier_adds = Some true }) (spawn_node 1 at) ] "adds tier adds at patrol anchor";
-  let companion : Data.Spawn_t.tier_companion =
-    { tier = reference `QuestDifficulty "Hard"; character; count = 1; health_factor = None }
-  in
-  refused
-    [ with_spawn (fun s -> { s with tier_companions = Some [ companion ] }) (spawn_node 1 at) ]
-    "spawns tier companions at patrol anchor";
   refused [ spawn_node 1 at; spawn_node 2 at ] "spawns 2 times at patrol anchor";
   let reinforcements : Data.Quest_t.quest_node_internal =
     match spawn_node 3 at with
@@ -1022,7 +1014,7 @@ let test_a_gated_stage_needs_its_levers_and_its_gate_pack () =
     true
     (mentions ~substring:"must be bound with every" (errors (stage [ single; pack ])));
   let elsewhere = anchor_definition "Pack" (Some (binding `PackSpawn 0)) in
-  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; tier_adds = None; tier_companions = None; assault = None } ] } } } in
+  let wrong = { gated with gates = Some { gates_of_crypt with locked = Some { wake = [ { Data.Spawn_t.spawn_count = 1; character; anchor = anchor_ref "Pack"; target_adventurer_on_spawn = false; tier_adds = None; assault = None } ] } } } in
   check
     bool
     "the wake spawn must stand on the gate pack"
