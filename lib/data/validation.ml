@@ -331,11 +331,11 @@ let validate_pack_traits (p : Quest_t.pack_traits) =
      = List.length p.traits
 ;;
 
-(* A curse rank changes at least one knob: a rate or gold multiplier off 1, extra adds off 0, an affix, or pack traits *)
+(* A curse rank changes at least one knob: a rate or gold multiplier off 1, extra adds off 0, an affix whose multiplier is off 1, or pack traits *)
 let curse_effect_changes (e : Curse_t.curse_effect) =
   Option.value e.rate ~default:1. <> 1.
   || Option.value e.extra_adds ~default:0. <> 0.
-  || Option.value e.affixes ~default:[] <> []
+  || List.exists (fun (a : Quest_t.tier_affix) -> a.multiplier <> 1.) (Option.value e.affixes ~default:[])
   || Option.value e.gold_multiplier ~default:1. <> 1.
   || Option.is_some e.pack_traits
 ;;
