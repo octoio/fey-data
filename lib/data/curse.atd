@@ -16,11 +16,9 @@ type curse_effect = {
 
 (* A modifier the party adds to a run in the lobby (owner, fey-rs#591). [ranks] holds the WHOLE effect
    of each rank, rank 1 first (rank 2 is not added to rank 1); 1 to 4 ranks. [order] is its row in the
-   lobby, unique among curses. [locked]: not offered until an achievement unlocks it (unlock kind Curse);
-   default false: offered at rank 1 once the player has won a run. *)
+   lobby, unique among curses. *)
 type curse = {
   metadata: metadata;
   order: int <ocaml valid="Validation.int_min 0">;
   ranks: curse_effect list <ocaml valid="Validation.validate_curse_ranks">;
-  ?locked: bool option;
 }

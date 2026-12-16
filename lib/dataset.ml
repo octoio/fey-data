@@ -369,6 +369,7 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ; `Quality (* fey-rs/crates/fey_core/src/data.rs:GameData::check_item_qualities *)
   ; `Stat (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; StatRules::from_stats *)
   ; `Balance (* fey-rs/crates/fey_core/src/data.rs:GameData::from_entities; GameData::balance *)
+  ; `Curse (* fey-rs/crates/fey_core/src/quest/catalog.rs:WorldData::from_entities; Curses::new *)
   ]
 ;;
 

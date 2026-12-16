@@ -796,10 +796,7 @@ module AchievementValidationTests = struct
     check bool "weapon class wrong type" false (ok (unlock ~target:skill `WeaponClass));
     let difficulty = make_entity_reference ~entity_type:`QuestDifficulty () in
     check bool "tier" true (ok (unlock ~target:difficulty `Tier));
-    check bool "tier wrong type" false (ok (unlock ~target:skill `Tier));
-    let curse = make_entity_reference ~entity_type:`Curse () in
-    check bool "curse" true (ok (unlock ~target:curse `Curse));
-    check bool "curse wrong type" false (ok (unlock ~target:difficulty `Curse))
+    check bool "tier wrong type" false (ok (unlock ~target:skill `Tier))
   ;;
 end
 
@@ -1780,8 +1777,8 @@ module CurseValidationTests = struct
     { rate; extra_adds; affixes; gold_multiplier; pack_traits }
   ;;
 
-  let curse ?(order = 0) ?locked ranks : Data.Curse_t.curse =
-    { metadata = Test_fixtures.minimal_metadata; order; ranks; locked }
+  let curse ?(order = 0) ranks : Data.Curse_t.curse =
+    { metadata = Test_fixtures.minimal_metadata; order; ranks }
   ;;
 
   let valid c = Data.Curse_v.validate_curse [] c = None
@@ -1795,7 +1792,6 @@ module CurseValidationTests = struct
   let test_parse () =
     let parsed = Data.Curse_j.curse_of_string curse_json in
     check int "two ranks" 2 (List.length parsed.ranks);
-    check bool "not locked" true (parsed.locked = None);
     check bool "valid" true (valid parsed)
   ;;
 
@@ -1831,27 +1827,14 @@ module CurseValidationTests = struct
     check bool "negative order" false (valid (curse ~order:(-1) [ effect ~rate:1.25 () ]))
   ;;
 
-  let definition ?(order = 0) ?locked ?pack_traits key : Data.Entity_t.entity_definition_internal =
+  let definition ?(order = 0) ?pack_traits key : Data.Entity_t.entity_definition_internal =
     `Curse
       { Data.Entity_t.owner = "ownr";
         entity_type = `Curse;
         key;
         version = 1;
         id = "ownr:Curse:" ^ key ^ ":1";
-        entity = curse ~order ?locked [ effect ~rate:1.25 ?pack_traits () ]
-      }
-  ;;
-
-  let reference key = make_entity_reference ~owner:"ownr" ~entity_type:`Curse ~key ()
-
-  let achievement target : Data.Entity_t.entity_definition_internal =
-    `Achievement
-      { Data.Entity_t.owner = "ownr";
-        entity_type = `Achievement;
-        key = "Cursed";
-        version = 1;
-        id = "ownr:Achievement:Cursed:1";
-        entity = { Test_fixtures.minimal_achievement with rewards = [ { kind = `Curse; target } ] }
+        entity = curse ~order [ effect ~rate:1.25 ?pack_traits () ]
       }
   ;;
 
@@ -1860,14 +1843,6 @@ module CurseValidationTests = struct
   let test_orders_unique () =
     check int "distinct orders" 0 (List.length (errors [ definition ~order:0 "Restless"; definition ~order:1 "Crowded" ]));
     check int "a shared order" 2 (List.length (errors [ definition ~order:0 "Restless"; definition ~order:0 "Crowded" ]))
-  ;;
-
-  let test_unlock_needs_a_locked_curse () =
-    check int "a locked curse" 0
-      (List.length (errors [ definition ~locked:true "Restless"; achievement (reference "Restless") ]));
-    check int "a curse not locked" 1 (List.length (errors [ definition "Restless"; achievement (reference "Restless") ]));
-    check int "locked false" 1
-      (List.length (errors [ definition ~locked:false "Restless"; achievement (reference "Restless") ]))
   ;;
 
   (* A curse that names a PackTrait no entity defines fails the dataset's reference check. *)
@@ -1913,7 +1888,6 @@ let curse_validation_tests =
     ("a rank that changes nothing", `Quick, CurseValidationTests.test_rank_that_changes_nothing);
     ("numbers", `Quick, CurseValidationTests.test_numbers);
     ("orders unique", `Quick, CurseValidationTests.test_orders_unique);
-    ("an unlock needs a locked curse", `Quick, CurseValidationTests.test_unlock_needs_a_locked_curse);
     ("a curse naming a missing PackTrait", `Quick, CurseValidationTests.test_missing_pack_trait)
   ]
 ;;

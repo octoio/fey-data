@@ -1015,8 +1015,7 @@ let tier_error_messages definitions =
   duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions @ tier_companion_error_messages definitions
 ;;
 
-(* Curses (fey-rs #591): orders are unique among curses, and an achievement unlock of kind Curse targets a curse that is
-   locked (an unlocked curse is offered without it, so the unlock would do nothing) *)
+(* Curses (fey-rs #591): orders are unique among curses *)
 let curse_error_messages definitions =
   let curses =
     List.filter_map
@@ -1034,29 +1033,7 @@ let curse_error_messages definitions =
         else None)
       curses
   in
-  let unlock_errors =
-    List.concat_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Achievement { key; entity; _ } ->
-          List.filter_map
-            (fun (u : Data.Achievement_t.unlock) ->
-              match u.kind with
-              | `Curse ->
-                (match List.find_opt (fun (id, _, _) -> id = u.target.id) curses with
-                 | Some (_, _, { Data.Curse_t.locked = Some true; _ }) | None -> None
-                 | Some (_, curse_key, _) ->
-                   Some
-                     (Printf.sprintf
-                        "Achievement %s unlocks curse %s, which is not locked: an unlock needs a curse with locked true"
-                        key
-                        curse_key))
-              | _ -> None)
-            entity.Data.Achievement_t.rewards
-        | _ -> [])
-      definitions
-  in
-  duplicate_errors @ unlock_errors
+  duplicate_errors
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
