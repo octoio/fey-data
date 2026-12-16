@@ -1,0 +1,26 @@
+type metadata <ocaml from="Common"> = abstract
+type tier_affix <ocaml from="Quest"> = abstract
+type pack_traits <ocaml from="Quest"> = abstract
+
+(* What one rank of a curse adds to a run: the knobs of a tier a curse may turn. Absent = unchanged.
+   The party's curses compose: rates and gold multipliers multiply, extra adds add, affix lists are
+   joined (affixes on the same stat add their deltas, as in a tier), pack trait shares add (at most 1)
+   and their traits are joined (fey-rs docs/systems/curses.md). *)
+type curse_effect = {
+  ?rate: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  ?extra_adds: float option <ocaml valid="Validation.float_min_if_some 0.">;
+  ?affixes: tier_affix list option;
+  ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  ?pack_traits: pack_traits option;
+}
+
+(* A modifier the party adds to a run in the lobby (owner, fey-rs#591). [ranks] holds the WHOLE effect
+   of each rank, rank 1 first (rank 2 is not added to rank 1); 1 to 4 ranks. [order] is its row in the
+   lobby, unique among curses. [locked]: not offered until an achievement unlocks it (unlock kind Curse);
+   default false: offered at rank 1 once the player has won a run. *)
+type curse = {
+  metadata: metadata;
+  order: int <ocaml valid="Validation.int_min 0">;
+  ranks: curse_effect list <ocaml valid="Validation.validate_curse_ranks">;
+  ?locked: bool option;
+}

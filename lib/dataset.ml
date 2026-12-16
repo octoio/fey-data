@@ -53,7 +53,8 @@ let entity_reference_of_entity_definition
   | `Achievement { id; owner; entity_type; key; version; _ }
   | `Balance { id; owner; entity_type; key; version; _ }
   | `PersonalQuest { id; owner; entity_type; key; version; _ }
-  | `PackTrait { id; owner; entity_type; key; version; _ } ->
+  | `PackTrait { id; owner; entity_type; key; version; _ }
+  | `Curse { id; owner; entity_type; key; version; _ } ->
     { id; owner; entity_type; key; version }
 ;;
 
@@ -330,6 +331,11 @@ let extract_entity_reference_from_entity_definition
     (match entity.tier with
      | Some { pack_traits = Some { traits; _ }; _ } -> traits
      | _ -> [])
+  | `Curse { entity; _ } ->
+    List.concat_map
+      (fun (e : Data.Curse_t.curse_effect) ->
+        Option.fold ~none:[] ~some:(fun (p : Data.Quest_t.pack_traits) -> p.traits) e.pack_traits)
+      entity.ranks
   | `PackTrait { entity; _ } ->
     let statuses (effects : Data.Effect_t.status_effect list) = List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects in
     Option.fold ~none:[] ~some:(fun (r : Data.Pack_trait_t.renewed_effects) -> statuses r.effects) entity.renew

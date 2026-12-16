@@ -2945,6 +2945,7 @@ let test_extract_entity_reference_from_all_entity_types () =
       minimal_balance_entity_definition;
       minimal_personal_quest_entity_definition;
       minimal_pack_trait_entity_definition;
+      minimal_curse_entity_definition;
     ]
   in
   List.iter

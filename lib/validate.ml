@@ -1015,6 +1015,50 @@ let tier_error_messages definitions =
   duplicate_errors @ base_errors @ custom_errors @ gate_errors @ tiered_quest_spawn_error_messages definitions @ tier_companion_error_messages definitions
 ;;
 
+(* Curses (fey-rs #591): orders are unique among curses, and an achievement unlock of kind Curse targets a curse that is
+   locked (an unlocked curse is offered without it, so the unlock would do nothing) *)
+let curse_error_messages definitions =
+  let curses =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Curse { id; key; entity; _ } -> Some (id, key, entity)
+        | _ -> None)
+      definitions
+  in
+  let duplicate_errors =
+    List.filter_map
+      (fun (id, key, (c : Data.Curse_t.curse)) ->
+        if List.exists (fun (other, _, (o : Data.Curse_t.curse)) -> other <> id && o.order = c.order) curses
+        then Some (Printf.sprintf "Curse %s has order %d, which another curse has too" key c.order)
+        else None)
+      curses
+  in
+  let unlock_errors =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Achievement { key; entity; _ } ->
+          List.filter_map
+            (fun (u : Data.Achievement_t.unlock) ->
+              match u.kind with
+              | `Curse ->
+                (match List.find_opt (fun (id, _, _) -> id = u.target.id) curses with
+                 | Some (_, _, { Data.Curse_t.locked = Some true; _ }) | None -> None
+                 | Some (_, curse_key, _) ->
+                   Some
+                     (Printf.sprintf
+                        "Achievement %s unlocks curse %s, which is not locked: an unlock needs a curse with locked true"
+                        key
+                        curse_key))
+              | _ -> None)
+            entity.Data.Achievement_t.rewards
+        | _ -> [])
+      definitions
+  in
+  duplicate_errors @ unlock_errors
+;;
+
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
    board quest has [ends_run] and the board can reach it from the start. Reachability follows the rules of the
    board: a quest is offered once the party owns ANY ONE of its required flags ([None] is always owned), and
@@ -2172,6 +2216,7 @@ let validate_entity_definitions dataset =
   let interact_errors = interact_error_messages (take_definitions dataset) in
   let drop_table_errors = drop_table_error_messages (take_definitions dataset) in
   let tier_errors = tier_error_messages (take_definitions dataset) in
+  let curse_errors = curse_error_messages (take_definitions dataset) in
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
@@ -2210,6 +2255,7 @@ let validate_entity_definitions dataset =
        @ interact_errors
        @ drop_table_errors
        @ tier_errors
+       @ curse_errors
        @ basic_attack_swing_errors
        @ text_length_errors
        @ generator_errors

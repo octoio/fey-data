@@ -65,6 +65,7 @@ let test_entity_parity_comprehensive () =
       ("balance", minimal_balance_entity_definition, `Balance);
       ("personal_quest", minimal_personal_quest_entity_definition, `PersonalQuest);
       ("pack_trait", minimal_pack_trait_entity_definition, `PackTrait);
+      ("curse", minimal_curse_entity_definition, `Curse);
     ]
   in
   List.iter

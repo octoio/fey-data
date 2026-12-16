@@ -331,6 +331,21 @@ let validate_pack_traits (p : Quest_t.pack_traits) =
      = List.length p.traits
 ;;
 
+(* A curse rank changes at least one knob: a rate or gold multiplier off 1, extra adds off 0, an affix, or pack traits *)
+let curse_effect_changes (e : Curse_t.curse_effect) =
+  Option.value e.rate ~default:1. <> 1.
+  || Option.value e.extra_adds ~default:0. <> 0.
+  || Option.value e.affixes ~default:[] <> []
+  || Option.value e.gold_multiplier ~default:1. <> 1.
+  || Option.is_some e.pack_traits
+;;
+
+(* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
+let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
+  let n = List.length ranks in
+  n >= 1 && n <= 4 && List.for_all curse_effect_changes ranks
+;;
+
 (* A stack's per-position magnitudes name at least one stack *)
 let validate_stack_magnitudes (x : float list option) =
   Option.fold ~none:true ~some:(fun l -> list_min_length 1 l && List.for_all Float.is_finite l) x
@@ -621,7 +636,8 @@ let validate_entity_definition_internal
   | `Achievement { owner; id; entity_type; key; version; _ }
   | `Balance { owner; id; entity_type; key; version; _ }
   | `PersonalQuest { owner; id; entity_type; key; version; _ }
-  | `PackTrait { owner; id; entity_type; key; version; _ } ->
+  | `PackTrait { owner; id; entity_type; key; version; _ }
+  | `Curse { owner; id; entity_type; key; version; _ } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
   | `QuestDifficulty { owner; id; entity_type; key; version; entity } ->
     validate_entity_definition ~owner ~entity_type ~key ~version ~id
@@ -898,6 +914,7 @@ let achievement_unlock_ok (u : Achievement_t.unlock) =
   | `WeaponClass -> target_is [ `WeaponClass ]
   | `SkillPool -> target_is [ `Skill ]
   | `Tier -> target_is [ `QuestDifficulty ]
+  | `Curse -> target_is [ `Curse ]
 ;;
 
 let validate_achievement (a : Achievement_t.achievement_def) =

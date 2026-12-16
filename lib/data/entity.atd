@@ -24,6 +24,7 @@ type achievement_def <ocaml from="Achievement"> = abstract
 type balance <ocaml from="Balance"> = abstract
 type personal_quest <ocaml from="Personal_quest"> = abstract
 type pack_trait <ocaml from="Pack_trait"> = abstract
+type curse <ocaml from="Curse"> = abstract
 
 type entity_index =
   { index: int <ocaml valid="Validation.int_min 0">;
@@ -278,6 +279,16 @@ type pack_trait_entity_definition =
     entity: pack_trait;
   }
 
+type curse_entity_definition =
+  { owner: string <ocaml valid="Validation.string_length_between 3 64">;
+    entity_type <json name="type">: entity_type;
+    key: string <ocaml valid="Validation.string_length_between 3 64">;
+    version: int <ocaml valid="Validation.int_min 0">;
+    id: string;
+
+    entity: curse;
+  }
+
 type entity_definition_internal =
   [ Weapon of weapon_entity_definition
   | Skill of skill_entity_definition
@@ -303,4 +314,5 @@ type entity_definition_internal =
   | Balance of balance_entity_definition
   | PersonalQuest of personal_quest_entity_definition
   | PackTrait of pack_trait_entity_definition
+  | Curse of curse_entity_definition
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field"> <ocaml valid="Validation.validate_entity_definition_internal">
