@@ -270,7 +270,8 @@ type quest_action_start_reinforcements = {
    (the Warrens: [Submerged], a ripple on the water, then the rat rises).
    [StopDrains] (no field) spends the batches of every drain a player wakes; a drain already rumbling pours that one batch;
    the call-only drains are not touched. Until it runs the quest never locks: on a tick where every drain a player
-   wakes is spent and no enemy of the party lives on the stage, each of them gets one more batch. *)
+   wakes is spent and no enemy of the party lives on the stage, the one nearest to a living player, however far, wakes
+   by itself and pours one batch. *)
 type quest_action_start_drains = {
   action_type <json name="type">: quest_action_type;
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
