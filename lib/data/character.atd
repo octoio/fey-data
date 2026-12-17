@@ -5,7 +5,6 @@ type entity_reference <ocaml from="Common"> = abstract
 type stat_sheet <ocaml from="Stat"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
 type visual_layer <ocaml from="Visual"> = abstract
-type stage_prop <ocaml from="Stage"> = abstract
 
 type character_type = 
   [ Adventurer
@@ -75,6 +74,21 @@ type skittish = {
   stroll_pace: float <ocaml valid="Validation.float_between 0.1 1.">;
   (* also flees party members (a deer, a rabbit); absent = false *)
   ?wild: bool option;
+}
+
+(* A prop the character carries or pulls (the merchant's hand cart), drawn under its body, so it moves and turns with
+   it. [prop], [yaw] and [scale] are read like a stage prop's. Its [x] and [z] are in the character's own frame: [z]
+   is forward (a character faces +z), [x] is to its side, and [yaw] turns the prop against the character.
+   [body_radius]: the prop is a solid disc of that radius centred at ([x], [z]) in that frame, which the walls and
+   bodies of the stage block like a structure's (fey-rs #589); it may not overlap its walker's own body. Absent = the
+   prop has no body and nothing collides with it. *)
+type carried_prop = {
+  prop: string <ocaml valid="Validation.validate_prop_name">;
+  x: float;
+  z: float;
+  ?yaw: float option;
+  ?scale: float option <ocaml valid="Validation.validate_prop_scale">;
+  ?body_radius: float option;
 }
 
 type character =
@@ -174,9 +188,7 @@ type character =
        attack cue comes from the skill. *)
     ?model_family: string option <ocaml valid="Validation.validate_model_family_if_some">;
     ?visual_layers: visual_layer list option;
-    (* A prop the character carries or pushes (the merchant's hand cart), drawn under its body, so it moves and turns
-       with it. Its [x] and [z] are in the character's own frame: [z] is forward (a character faces +z), [x] is to its
-       side, and [yaw] turns the prop against the character. Presentation only: the simulation never reads it and
-       nothing collides with it. Absent = nothing carried. *)
-    ?carried_prop: stage_prop option <ocaml valid="Validation.validate_carried_prop">;
+    (* A prop the character carries or pulls (the merchant's hand cart), see [carried_prop]. Absent = nothing
+       carried. *)
+    ?carried_prop: carried_prop option <ocaml valid="Validation.validate_carried_prop">;
   } <ocaml valid="Validation.validate_character_body">

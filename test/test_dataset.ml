@@ -1080,6 +1080,33 @@ let free_skill_errors ?(quality = `None) ?(auto = false) ?(listed = true) ?(weap
   Validate.free_skill_error_messages ([ skill; character ] @ weapons)
 ;;
 
+(* A carried prop's body may not overlap its walker's (fey-rs #589): an Adventurer (0.4) with a cart disc of 0.55
+   needs its centre 0.95 away; the merchant's cart sits exactly there *)
+let carried_body_errors ~z ~radius =
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.character_type = `Adventurer;
+            body_radius = None;
+            variant = None;
+            carried_prop =
+              Some { prop = "Cart"; x = 0.; z; yaw = None; scale = None; body_radius = radius } } }
+  in
+  Validate.carried_body_error_messages [ character ]
+;;
+
+let test_a_carried_body_that_overlaps_its_walker_is_refused () =
+  check (list string) "touching passes" [] (carried_body_errors ~z:(-0.95) ~radius:(Some 0.55));
+  check (list string) "no body passes" [] (carried_body_errors ~z:(-0.2) ~radius:None);
+  check (list string) "overlap, named"
+    [ "Character C: the carried prop's body (radius 0.6 at 0.95 from the centre) overlaps the character's own body \
+       (radius 0.4); it needs 1" ]
+    (carried_body_errors ~z:(-0.95) ~radius:(Some 0.6))
+;;
+
 let test_a_free_skill_is_refused_unless_it_is_a_basic_attack () =
   check (list string) "a monster's free cast, named"
     [ "Character C: its skill S costs no mana; only its basic attack (auto_attack) is free" ]
@@ -3129,6 +3156,10 @@ let dataset_tests =
       "Only what never attacks goes without an auto attack"
       `Quick
       test_only_what_never_attacks_goes_without_an_auto_attack;
+    test_case
+      "A carried body that overlaps its walker is refused"
+      `Quick
+      test_a_carried_body_that_overlaps_its_walker_is_refused;
     test_case
       "A free skill is refused unless it is a basic attack"
       `Quick

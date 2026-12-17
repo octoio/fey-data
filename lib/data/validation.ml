@@ -862,8 +862,16 @@ let validate_stage_props (props : Stage_t.stage_prop list option) =
   Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
 
-(* A character's carried prop sits at finite coordinates in the character's frame *)
-let validate_carried_prop (prop : Stage_t.stage_prop option) = Option.fold ~none:true ~some:stage_prop_finite prop
+(* A character's carried prop sits at finite coordinates in the character's frame, and its body, if any, has a
+   positive finite radius (that it clears its walker is checked with the walker's radius, [Validate]) *)
+let validate_carried_prop (prop : Character_t.carried_prop option) =
+  let ok (p : Character_t.carried_prop) =
+    Float.is_finite p.x
+    && Float.is_finite p.z
+    && Option.fold ~none:true ~some:Float.is_finite p.yaw
+    && Option.fold ~none:true ~some:(fun r -> Float.is_finite r && r > 0.) p.body_radius
+  in
+  Option.fold ~none:true ~some:ok prop
 
 (* A class lists at least one category, none twice *)
 let validate_weapon_class_categories (categories : Weapon_t.weapon_category list) =
