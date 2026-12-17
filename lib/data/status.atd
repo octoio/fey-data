@@ -118,6 +118,9 @@ type status = {
   ?kind: damage_kind option;
   (* the effect on the afflicted character while the status lasts (see vfx.atd) *)
   ?vfx: status_vfx option;
+  (* The sound the client plays at the character when the status takes hold on it (a Sound with a `pack_sample`): its
+     first application, not another stack or a refresh while one is on, not a tick. Absent = silent (fey-rs#121) *)
+  ?apply_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
   (* true: the status stays on a character that dies and is revived (it still ends with its room or dungeon scope and
      its duration). Only a StatChange status: a hit over time, a control or a shield on the dead makes no sense. Absent
      or false: death clears it. *)

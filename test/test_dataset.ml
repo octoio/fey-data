@@ -595,6 +595,13 @@ let test_a_stage_ambience_naming_no_sound_is_refused () =
     | _ -> fail "expected a stage fixture")
 ;;
 
+let test_a_status_apply_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown status apply sound fails reference validation" (fun sound ->
+    match minimal_status_entity_definition with
+    | `Status s -> "data/json/minimal.status.json", `Status { s with entity = { s.entity with apply_sound = Some sound } }
+    | _ -> fail "expected a status fixture")
+;;
+
 let test_an_effort_sound_naming_no_sound_is_refused () =
   let effort_sound =
     { minimal_entity_reference with
@@ -3137,6 +3144,8 @@ let dataset_tests =
       test_an_effort_sound_naming_no_sound_is_refused;
     test_case "A stage ambience naming no sound is refused" `Quick
       test_a_stage_ambience_naming_no_sound_is_refused;
+    test_case "A status apply sound naming no sound is refused" `Quick
+      test_a_status_apply_sound_naming_no_sound_is_refused;
     test_case
       "Extract entity reference from quest"
       `Quick

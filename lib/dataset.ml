@@ -350,7 +350,9 @@ let extract_entity_reference_from_entity_definition
   | `QuestDifficulty _
   | `Image _
   | `Model _ -> []
-  | `Status { entity; _ } -> extract_entity_reference_from_triggers entity.triggers
+  | `Status { entity; _ } ->
+    extract_entity_reference_from_triggers entity.triggers
+    @ extract_from_option_entity_reference entity.apply_sound
 ;;
 
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =

@@ -561,6 +561,7 @@ let minimal_status =
     break_burst = None;
     triggers = None;
     vfx = None;
+    apply_sound = None;
     keeps_through_death = None;
     kind = None;
     cannot_be_cleansed = None;
