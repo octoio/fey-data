@@ -294,6 +294,8 @@ let extract_entity_reference_from_entity_definition
     @ extract_from_option_entity_reference entity.female_death_sound
     @ extract_from_option_entity_reference entity.effort_sound
     @ extract_from_option_entity_reference entity.female_effort_sound
+    @ extract_from_option_entity_reference entity.aggro_sound
+    @ extract_from_option_entity_reference entity.call_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
     @ Option.value entity.starting_weapons ~default:[]
@@ -311,6 +313,7 @@ let extract_entity_reference_from_entity_definition
   | `Stage { entity; _ } ->
     entity.anchors
     @ extract_from_option_entity_reference entity.thumbnail_reference
+    @ extract_from_option_entity_reference entity.ambience
     @ extract_from_option_entity_reference entity.quest
     @ List.concat_map
         (fun (z : Data.Stage_t.ground_zone) ->
@@ -349,7 +352,9 @@ let extract_entity_reference_from_entity_definition
   | `QuestDifficulty _
   | `Image _
   | `Model _ -> []
-  | `Status { entity; _ } -> extract_entity_reference_from_triggers entity.triggers
+  | `Status { entity; _ } ->
+    extract_entity_reference_from_triggers entity.triggers
+    @ extract_from_option_entity_reference entity.apply_sound
 ;;
 
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =
