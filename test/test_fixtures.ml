@@ -477,7 +477,16 @@ let minimal_pack_trait_entity_definition : Data.Entity_t.entity_definition_inter
 let minimal_curse =
   { Data.Curse_t.metadata = minimal_metadata;
     order = 0;
-    ranks = [ { rate = Some 1.25; extra_adds = None; affixes = None; gold_multiplier = None; pack_traits = None } ]
+    ranks =
+      [ { rate = Some 1.25;
+          extra_adds = None;
+          affixes = None;
+          gold_multiplier = None;
+          pack_traits = None;
+          healing_multiplier = None;
+          price_multiplier = None
+        }
+      ]
   }
 ;;
 

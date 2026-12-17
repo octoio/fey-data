@@ -11,7 +11,7 @@ type pack_traits = {
 } <ocaml valid="Validation.validate_pack_traits">
 
 (* What one rank of a curse adds to a run: the knobs of a tier a curse may turn. Absent = unchanged.
-   The party's curses compose: rates and gold multipliers multiply, extra adds add, affix lists are
+   The party's curses compose: rates, gold, healing and price multipliers multiply, extra adds add, affix lists are
    joined (affixes on the same stat add their deltas, as in a tier), pack trait shares add (at most 1)
    and their traits are joined (fey-rs docs/systems/curses.md). *)
 type curse_effect = {
@@ -20,6 +20,11 @@ type curse_effect = {
   ?affixes: tier_affix list option;
   ?gold_multiplier: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   ?pack_traits: pack_traits option;
+  (* Heals that land as hits on the party (skill heals, heals over time, life steal) are scaled by it; potions,
+     shrines and regeneration are not (fey-rs#591). *)
+  ?healing_multiplier: float option <ocaml valid="Validation.float_between_if_some 0.1 1.">;
+  (* The gold the merchant asks for a piece and a commission is scaled by it; what she pays is not (fey-rs#591). *)
+  ?price_multiplier: float option <ocaml valid="Validation.float_between_if_some 1. 3.">;
 }
 
 (* A modifier the party adds to a run in the lobby (owner, fey-rs#591). [ranks] holds the WHOLE effect
