@@ -1068,27 +1068,35 @@ module PresentationValidationTests = struct
     check bool "scale too big" false (validate_prop_scale (Some 50.))
   ;;
 
-  (* A character's carried prop shares the decor's type: it parses from the character's JSON and keeps the decor's
-     prop name and scale rules *)
+  (* A character's carried prop keeps the decor's prop name and scale rules, a finite place, and a positive body
+     radius when it has a body (fey-rs #589) *)
   let test_carried_prop () =
     let json =
       Data.Character_j.string_of_character Test_fixtures.minimal_character
       |> Yojson.Safe.from_string
       |> (function
             | `Assoc fields ->
-              `Assoc (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180}|}) :: fields)
+              `Assoc
+                (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180,"body_radius":0.5}|})
+                 :: fields)
             | j -> j)
       |> Yojson.Safe.to_string
     in
     let parsed = Data.Character_j.character_of_string json in
-    check bool "parses" true (parsed.carried_prop = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None });
-    (* The character's validator for the field: the decor's own prop rules, then a finite place *)
-    let valid p = Data.Character_v.validate_stage_prop [] p = None && validate_carried_prop (Some p) in
+    check bool "parses" true
+      (parsed.carried_prop
+       = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None; body_radius = Some 0.5 });
+    let valid p = Data.Character_v.validate_carried_prop [] p = None && validate_carried_prop (Some p) in
+    let cart ?(x = 1.) ?scale ?body_radius prop : Data.Character_t.carried_prop =
+      { prop; x; z = 2.; yaw = None; scale; body_radius }
+    in
     check bool "absent" true (validate_carried_prop None);
     check bool "cart" true (Option.fold ~none:false ~some:valid parsed.carried_prop);
-    check bool "bad prop name" false (valid (stage_prop "hand cart"));
-    check bool "bad scale" false (valid (stage_prop ~scale:50. "VCart"));
-    check bool "non finite place" false (valid (stage_prop ~x:Float.nan "VCart"))
+    check bool "bad prop name" false (valid (cart "hand cart"));
+    check bool "bad scale" false (valid (cart ~scale:50. "VCart"));
+    check bool "non finite place" false (valid (cart ~x:Float.nan "VCart"));
+    check bool "no body radius" false (valid (cart ~body_radius:0. "VCart"));
+    check bool "non finite body radius" false (valid (cart ~body_radius:Float.infinity "VCart"))
   ;;
 
   let test_weapon_class_categories () =

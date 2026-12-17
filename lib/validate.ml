@@ -1656,6 +1656,51 @@ let kit_wear_error_messages definitions =
     definitions
 ;;
 
+(* The radius of a character's body, as the game's movement gives it (fey-rs `character_radius`): its stated
+   [body_radius], else the constant of its type times the x scale of its variant *)
+let character_radius (c : Data.Character_t.character) =
+  match c.body_radius with
+  | Some radius -> radius
+  | None ->
+    let base =
+      match c.character_type with
+      | `Adventurer -> Shared.radius_adventurer
+      | `Slime -> Shared.radius_slime
+      | `Boar -> Shared.radius_boar
+      | `Beast -> Shared.radius_beast
+    in
+    base
+    *. Option.fold
+         ~none:1.0
+         ~some:(fun (v : Data.Character_t.character_variant) -> v.scale.x)
+         c.variant
+;;
+
+(* A carried prop's body may not overlap its walker's (fey-rs #589): its centre stands at least the two radii from
+   his, or the stage would push him off his own cart every tick *)
+let carried_body_error_messages definitions =
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity = { carried_prop = Some ({ body_radius = Some r; _ } as p); _ } as c; _ } ->
+        let walker = character_radius c in
+        let distance = Float.hypot p.x p.z in
+        if distance +. 1e-9 >= walker +. r (* touching passes: 0.4 +. 0.55 is a hair above 0.95 *)
+        then None
+        else
+          Some
+            (Printf.sprintf
+               "Character %s: the carried prop's body (radius %g at %g from the centre) overlaps the character's \
+                own body (radius %g); it needs %g"
+               key
+               r
+               distance
+               walker
+               (walker +. r))
+      | _ -> None)
+    definitions
+;;
+
 (* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
    feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
    with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
@@ -1711,23 +1756,6 @@ let generator_error_messages definitions =
           Some ((Dataset.entity_reference_of_entity_definition definition).id, entity)
         | _ -> None)
       definitions
-  in
-  let character_radius (c : Data.Character_t.character) =
-    match c.body_radius with
-    | Some radius -> radius
-    | None ->
-      let base =
-        match c.character_type with
-        | `Adventurer -> Shared.radius_adventurer
-        | `Slime -> Shared.radius_slime
-        | `Boar -> Shared.radius_boar
-        | `Beast -> Shared.radius_beast
-      in
-      base
-      *. Option.fold
-           ~none:1.0
-           ~some:(fun (v : Data.Character_t.character_variant) -> v.scale.x)
-           c.variant
   in
   let rec spawned_by_node (node : Data.Quest_t.quest_node_internal) =
     match node with
@@ -2121,6 +2149,7 @@ let validate_entity_definitions dataset =
   let basic_attack_swing_errors = basic_attack_swing_error_messages (take_definitions dataset) in
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
+  let carried_body_errors = carried_body_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
@@ -2160,6 +2189,7 @@ let validate_entity_definitions dataset =
        @ basic_attack_swing_errors
        @ text_length_errors
        @ generator_errors
+       @ carried_body_errors
        @ channel_errors
        @ run_ending_errors
        @ rehome_errors
