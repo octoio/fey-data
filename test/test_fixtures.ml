@@ -484,7 +484,8 @@ let minimal_curse =
           gold_multiplier = None;
           pack_traits = None;
           healing_multiplier = None;
-          price_multiplier = None
+          price_multiplier = None;
+          shells = None
         }
       ]
   }

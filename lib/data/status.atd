@@ -13,6 +13,7 @@ type status_effect_mechanic_type =
     | CrowdControl
     | Shield
     | Submerge
+    | HitShield
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -27,11 +28,19 @@ type status_effect_mechanic_internal =
     | CrowdControl of status_effect_mechanic_crowd_control
     | Shield of status_effect_mechanic_shield
     | Submerge of status_effect_mechanic_submerge
+    | HitShield of status_effect_mechanic_hit_shield
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
    oldest application first, and a drained shield ends (EndReason Consumed) *)
 type status_effect_mechanic_shield = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+(* A shell that takes one whole direct hit: each application absorbs the next damage hit from a body hostile to the
+   afflicted that is not dodged (a status tick never spends it), then ends (EndReason Consumed), oldest application
+   first. The magnitude is not used (Hard Shell curse, fey-rs#664) *)
+type status_effect_mechanic_hit_shield = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
 }
 
