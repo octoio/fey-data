@@ -269,7 +269,9 @@ type quest_action_start_reinforcements = {
    [flanker_arrives_under] (optional, only with [flanker]): the flanker spawns bearing that status for its durations
    (the Warrens: [Submerged], a ripple on the water, then the rat rises).
    [StopDrains] (no field) spends the batches of every drain a player wakes; a drain already rumbling pours that one batch;
-   the call-only drains are not touched. *)
+   the call-only drains are not touched. Until it runs the quest never locks: once the stage has held no enemy of the
+   party and no rumbling drain for ten seconds, the drain a player wakes nearest to a living player, however far, wakes
+   by itself and pours one batch, spent or not. *)
 type quest_action_start_drains = {
   action_type <json name="type">: quest_action_type;
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
