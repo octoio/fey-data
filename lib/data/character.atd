@@ -128,6 +128,9 @@ type character =
     (* The cry the monster lets out the first time it turns on the party (its first threat on a party member), once
        per monster and stage; monsters with the same cry shout one at a time. Absent = silent (fey-rs#121) *)
     ?aggro_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+    (* The call an [ambient] animal lets out now and then (every 12 to 30 s, timed by the client) where it can be heard.
+       Absent = silent (fey-rs#121) *)
+    ?call_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* Character level curve; absent = the game default *)
     ?xp_chart: xp_chart option;
     (* Starting level (absent = 1). A monster's level scales the character XP its kill pays and, against the level of

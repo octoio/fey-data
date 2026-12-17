@@ -295,6 +295,7 @@ let extract_entity_reference_from_entity_definition
     @ extract_from_option_entity_reference entity.effort_sound
     @ extract_from_option_entity_reference entity.female_effort_sound
     @ extract_from_option_entity_reference entity.aggro_sound
+    @ extract_from_option_entity_reference entity.call_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
     @ Option.value entity.starting_weapons ~default:[]

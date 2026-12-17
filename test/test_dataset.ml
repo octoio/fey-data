@@ -610,6 +610,14 @@ let test_an_aggro_sound_naming_no_sound_is_refused () =
     | _ -> fail "expected a character fixture")
 ;;
 
+let test_a_call_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown call sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with call_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
 let test_an_effort_sound_naming_no_sound_is_refused () =
   let effort_sound =
     { minimal_entity_reference with
@@ -3156,6 +3164,8 @@ let dataset_tests =
       test_a_status_apply_sound_naming_no_sound_is_refused;
     test_case "An aggro sound naming no sound is refused" `Quick
       test_an_aggro_sound_naming_no_sound_is_refused;
+    test_case "A call sound naming no sound is refused" `Quick
+      test_a_call_sound_naming_no_sound_is_refused;
     test_case
       "Extract entity reference from quest"
       `Quick

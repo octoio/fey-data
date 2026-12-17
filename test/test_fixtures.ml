@@ -658,6 +658,7 @@ let minimal_character =
     effort_sound = None;
     female_effort_sound = None;
     aggro_sound = None;
+    call_sound = None;
     xp_chart = None;
     enrage = None;
     hunts_healers = None;
