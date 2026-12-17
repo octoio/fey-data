@@ -311,6 +311,7 @@ let extract_entity_reference_from_entity_definition
   | `Stage { entity; _ } ->
     entity.anchors
     @ extract_from_option_entity_reference entity.thumbnail_reference
+    @ extract_from_option_entity_reference entity.ambience
     @ extract_from_option_entity_reference entity.quest
     @ List.concat_map
         (fun (z : Data.Stage_t.ground_zone) ->
