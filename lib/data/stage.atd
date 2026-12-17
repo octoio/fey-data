@@ -117,6 +117,9 @@ type stage = {
   scene_name: string;
   (* The stage's look, see [stage_theme] *)
   theme: stage_theme;
+  (* The ambience bed the client loops on the stage (a Sound with a `pack_sample`, `ambience/longspan`); absent = the
+     bed of the stage's [theme]. For a stage that keeps a theme's look but has its own sound (The Long Span, fey-rs#121) *)
+  ?ambience: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
   ?thumbnail_reference: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Image">;
   anchors: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Anchor">;
   ?quest: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Quest">;

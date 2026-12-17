@@ -565,6 +565,59 @@ let test_a_delirium_quest_its_own_stage_does_not_bind_is_refused () =
   check bool (String.concat " | " bound) false (contains_error message bound)
 ;;
 
+(* A sound field of the data that names no Sound entity fails reference validation (fey-rs#121). *)
+let check_missing_sound_refused what definition =
+  let sound =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Sound;
+      key = "Missing";
+      id = "ownr:Sound:Missing:1"
+    }
+  in
+  let path, definition = definition sound in
+  let dataset = TestFixtures.create_dataset_with_definitions [ path, definition ] in
+  let validated = Validate.validate_entity_definitions dataset in
+  let expected = "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference sound in
+  check bool what true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         match error with
+         | Some e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
+         | None -> false)
+       validated.errors)
+;;
+
+let test_a_stage_ambience_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown stage ambience fails reference validation" (fun sound ->
+    match minimal_stage_entity_definition with
+    | `Stage s -> "data/json/minimal.stage.json", `Stage { s with entity = { s.entity with ambience = Some sound } }
+    | _ -> fail "expected a stage fixture")
+;;
+
+let test_a_status_apply_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown status apply sound fails reference validation" (fun sound ->
+    match minimal_status_entity_definition with
+    | `Status s -> "data/json/minimal.status.json", `Status { s with entity = { s.entity with apply_sound = Some sound } }
+    | _ -> fail "expected a status fixture")
+;;
+
+let test_an_aggro_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown aggro sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with aggro_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
+let test_a_call_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown call sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with call_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
 let test_an_effort_sound_naming_no_sound_is_refused () =
   let effort_sound =
     { minimal_entity_reference with
@@ -3105,6 +3158,14 @@ let dataset_tests =
       test_interrupt_with_an_unknown_blocking_status_is_rejected;
     test_case "An effort sound naming no sound is refused" `Quick
       test_an_effort_sound_naming_no_sound_is_refused;
+    test_case "A stage ambience naming no sound is refused" `Quick
+      test_a_stage_ambience_naming_no_sound_is_refused;
+    test_case "A status apply sound naming no sound is refused" `Quick
+      test_a_status_apply_sound_naming_no_sound_is_refused;
+    test_case "An aggro sound naming no sound is refused" `Quick
+      test_an_aggro_sound_naming_no_sound_is_refused;
+    test_case "A call sound naming no sound is refused" `Quick
+      test_a_call_sound_naming_no_sound_is_refused;
     test_case
       "Extract entity reference from quest"
       `Quick
