@@ -1656,10 +1656,6 @@ let kit_wear_error_messages definitions =
     definitions
 ;;
 
-(* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
-   feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
-   with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
-   Room prefab ids are unique and their slots lie inside the room. *)
 (* The radius of a character's body, as the game's movement gives it (fey-rs `character_radius`): its stated
    [body_radius], else the constant of its type times the x scale of its variant *)
 let character_radius (c : Data.Character_t.character) =
@@ -1705,6 +1701,10 @@ let carried_body_error_messages definitions =
     definitions
 ;;
 
+(* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
+   feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
+   with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
+   Room prefab ids are unique and their slots lie inside the room. *)
 let generator_error_messages definitions =
   let ref_string (r : Data.Common_t.entity_reference) = r.id in
   let prefabs =
