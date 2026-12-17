@@ -1708,8 +1708,10 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits () : Data.Curse_t.curse_effect =
-    { rate; extra_adds; affixes; gold_multiplier; pack_traits }
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ()
+    : Data.Curse_t.curse_effect
+    =
+    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier }
   ;;
 
   let curse ?(order = 0) ranks : Data.Curse_t.curse =
@@ -1745,10 +1747,14 @@ module CurseValidationTests = struct
     check bool "rate 1" false (valid (curse [ effect ~rate:1. () ]));
     check bool "extra adds 0" false (valid (curse [ effect ~extra_adds:0. () ]));
     check bool "gold multiplier 1" false (valid (curse [ effect ~gold_multiplier:1. () ]));
+    check bool "healing multiplier 1" false (valid (curse [ effect ~healing_multiplier:1. () ]));
+    check bool "price multiplier 1" false (valid (curse [ effect ~price_multiplier:1. () ]));
     check bool "an empty affix list" false (valid (curse [ effect ~affixes:[] () ]));
     check bool "a second rank that changes nothing" false (valid (curse [ effect ~rate:1.25 (); effect () ]));
     check bool "extra adds" true (valid (curse [ effect ~extra_adds:0.25 () ]));
     check bool "gold" true (valid (curse [ effect ~gold_multiplier:0.75 () ]));
+    check bool "healing" true (valid (curse [ effect ~healing_multiplier:0.7 () ]));
+    check bool "price" true (valid (curse [ effect ~price_multiplier:1.5 () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
@@ -1757,6 +1763,12 @@ module CurseValidationTests = struct
     check bool "rate below 0.1" false (valid (curse [ effect ~rate:0.05 () ]));
     check bool "negative extra adds" false (valid (curse [ effect ~extra_adds:(-0.5) () ]));
     check bool "gold below 0.1" false (valid (curse [ effect ~gold_multiplier:0.05 () ]));
+    check bool "healing below 0.1" false (valid (curse [ effect ~healing_multiplier:0.05 () ]));
+    check bool "healing above 1" false (valid (curse [ effect ~healing_multiplier:1.2 () ]));
+    check bool "healing at 0.1" true (valid (curse [ effect ~healing_multiplier:0.1 () ]));
+    check bool "price below 1" false (valid (curse [ effect ~price_multiplier:0.9 () ]));
+    check bool "price above 3" false (valid (curse [ effect ~price_multiplier:3.5 () ]));
+    check bool "price at 3" true (valid (curse [ effect ~price_multiplier:3. () ]));
     check bool "pack trait share 0" false
       (valid (curse [ effect ~pack_traits:{ share = 0.; traits = [ make_entity_reference ~entity_type:`PackTrait () ] } () ]));
     check bool "negative order" false (valid (curse ~order:(-1) [ effect ~rate:1.25 () ]))
