@@ -342,6 +342,9 @@ let curse_effect_changes (e : Curse_t.curse_effect) =
   || Option.value e.price_multiplier ~default:1. <> 1.
 ;;
 
+(* A curse's description fits the one line of its lobby row: at most 80 characters (fey-rs #591) *)
+let curse_metadata (m : Common_t.metadata) = string_max_length 80 m.description
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in

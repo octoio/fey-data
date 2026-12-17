@@ -1758,6 +1758,7 @@ module CurseValidationTests = struct
     check bool "healing multiplier 1" false (valid (curse [ effect ~healing_multiplier:1. () ]));
     check bool "price multiplier 1" false (valid (curse [ effect ~price_multiplier:1. () ]));
     check bool "an empty affix list" false (valid (curse [ effect ~affixes:[] () ]));
+    check bool "an affix at 1.0 only" false (valid (curse [ effect ~affixes:[ { affix with multiplier = 1. } ] () ]));
     check bool "a second rank that changes nothing" false (valid (curse [ effect ~rate:1.25 (); effect () ]));
     check bool "extra adds" true (valid (curse [ effect ~extra_adds:0.25 () ]));
     check bool "gold" true (valid (curse [ effect ~gold_multiplier:0.75 () ]));
@@ -1780,6 +1781,16 @@ module CurseValidationTests = struct
     check bool "pack trait share 0" false
       (valid (curse [ effect ~pack_traits:{ share = 0.; traits = [ make_entity_reference ~entity_type:`PackTrait () ] } () ]));
     check bool "negative order" false (valid (curse ~order:(-1) [ effect ~rate:1.25 () ]))
+  ;;
+
+  let test_description_length () =
+    let described n : Data.Curse_t.curse =
+      { (curse [ effect ~rate:1.25 () ]) with
+        metadata = { Test_fixtures.minimal_metadata with description = String.make n 'a' }
+      }
+    in
+    check bool "80 characters" true (valid (described 80));
+    check bool "81 characters" false (valid (described 81))
   ;;
 
   let definition ?(order = 0) ?pack_traits key : Data.Entity_t.entity_definition_internal =
@@ -1842,6 +1853,7 @@ let curse_validation_tests =
     ("rank count", `Quick, CurseValidationTests.test_rank_count);
     ("a rank that changes nothing", `Quick, CurseValidationTests.test_rank_that_changes_nothing);
     ("numbers", `Quick, CurseValidationTests.test_numbers);
+    ("description length", `Quick, CurseValidationTests.test_description_length);
     ("orders unique", `Quick, CurseValidationTests.test_orders_unique);
     ("a curse naming a missing PackTrait", `Quick, CurseValidationTests.test_missing_pack_trait)
   ]
