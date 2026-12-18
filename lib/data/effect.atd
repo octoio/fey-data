@@ -120,6 +120,8 @@ type damage_kind =
    motion), stopped short of obstacles (positive).
    [mana_on_hit] (Damage hits only): mana the caster gets for each target this hit lands on (not dodged), added to
    its mana up to the maximum (positive).
+   [drain] (Damage hits only): the share of the Health this hit takes from each target that heals the dealer; 1.0 = all
+   of it (above 0, at most 5).
    [kind]: the family of this hit when it differs from its owner's. Absent: the kind of the skill or status whose
    node, trigger or tick it is, else Physical (a hit of an item's trigger). *)
 type hit_effect = {
@@ -135,6 +137,7 @@ type hit_effect = {
   ?knockback: float option;
   ?pull: float option;
   ?mana_on_hit: float option;
+  ?drain: float option;
   ?kind: damage_kind option;
   (* only in a trigger's effects, on a Damage or Heal hit, in (0, 2]: the hit adds this share of the raw amount
      (before mitigation, after the attacker's own factors, crit included) of the hit that fired the trigger to

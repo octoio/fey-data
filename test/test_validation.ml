@@ -1338,6 +1338,7 @@ module ReviveHitValidationTests = struct
     ?knockback
     ?pull
     ?mana_on_hit
+    ?drain
     ?trigger_share
     scalers
     : Data.Effect_t.hit_effect
@@ -1354,6 +1355,7 @@ module ReviveHitValidationTests = struct
       knockback;
       pull;
       mana_on_hit;
+      drain;
       kind = None;
       trigger_share
     }
@@ -1431,6 +1433,16 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (damage ~mana_on_hit:0. [ scaler 5. ]));
     check bool "mana on a heal" false
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~mana_on_hit:1. [ scaler 5. ]))
+  ;;
+
+  let test_drain () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a drain on a damage hit" true (validate_hit_effect (damage ~drain:1. [ scaler 5. ]));
+    check bool "the most drain" true (validate_hit_effect (damage ~drain:5. [ scaler 5. ]));
+    check bool "no drain" false (validate_hit_effect (damage ~drain:0. [ scaler 5. ]));
+    check bool "a drain above five" false (validate_hit_effect (damage ~drain:5.5 [ scaler 5. ]));
+    check bool "a drain on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~drain:1. [ scaler 5. ]))
   ;;
 
   let test_trigger_share () =
@@ -1548,6 +1560,7 @@ let revive_hit_validation_tests =
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
+    "drain", `Quick, ReviveHitValidationTests.test_drain;
     "trigger share", `Quick, ReviveHitValidationTests.test_trigger_share;
     ( "a_share_inside_a_trigger_is_accepted",
       `Quick,
@@ -2280,6 +2293,7 @@ module TriggerValidationTests = struct
       knockback = None;
       pull = None;
       mana_on_hit = None;
+      drain = None;
       kind = None;
       trigger_share = None
     }
