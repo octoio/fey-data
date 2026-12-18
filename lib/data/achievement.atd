@@ -68,10 +68,13 @@ type unlock_kind =
   | WeaponClass
   | SkillPool
   | Tier
+  | Curse
   ]
 
 (* One entry an achievement adds to a drop pool: ItemPool an Equipment or Weapon, WeaponClass a WeaponClass, SkillPool a
-   Skill. Tier opens a QuestDifficulty in the lobby (a party plays a tier when every player present has it). The
+   Skill. Tier opens a QuestDifficulty in the lobby (a party plays a tier when every player present has it). Curse opens a Curse in the
+   lobby (a curse no achievement names is open from the start; one that is named is offered only once earned, then climbs
+   its ranks like the others, fey-rs#664). The
    unlocks are recorded when the achievement is earned and apply from the next run on. *)
 type unlock = {
   kind: unlock_kind;
