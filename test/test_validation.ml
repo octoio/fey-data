@@ -861,7 +861,10 @@ module MoveNodeValidationTests = struct
     check bool "blink is instant" false (validate_move_node (move `Blink 8. 0.2));
     check bool "shadow step" true (validate_move_node (move `ShadowStep 1.5 0.));
     check bool "swap" true (validate_move_node (move `Swap 0. 0.));
-    check bool "swap takes no distance" false (validate_move_node (move `Swap 2. 0.))
+    check bool "swap takes no distance" false (validate_move_node (move `Swap 2. 0.));
+    check bool "retreat" true (validate_move_node (move `Retreat 5. 0.25));
+    check bool "retreat needs a duration" false (validate_move_node (move `Retreat 5. 0.));
+    check bool "retreat needs a length" false (validate_move_node (move `Retreat 0. 0.25))
   ;;
 
   let test_validate_charges () =
