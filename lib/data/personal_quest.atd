@@ -57,8 +57,8 @@ type personal_oath =
   ]
 
 (* A personal quest (fey-rs #356): one goal for one player, always at most one open at a time, with its rewards
-   named up front. [goal_text] is the player-facing words ("Defeat {count} monsters"); the sim fills {count} with
-   the size. *)
+   named up front. [goal_text] is the player-facing words ("Defeat {count} monster{s}"); the sim fills {count} with
+   the size and {s} with the plural ending, empty at a size of 1 ("Defeat 1 monster"). *)
 type personal_quest = {
   metadata: metadata;
   goal: personal_goal;
