@@ -1701,6 +1701,28 @@ let carried_body_error_messages definitions =
     definitions
 ;;
 
+(* The scale of an anchor's transform is the size its model is drawn at, and its foot with it (fey-rs#675): on an
+   anchor that draws a model it is uniform and above 0. The game draws a post (a lamp, a shrine, the board, the
+   merchant's cart) at it; a chest, a lever or a zone stands at its pack's size, so its scale stays 1. A portal or a
+   spawn point draws no model and its scale is not read *)
+let anchor_scale_error_messages definitions =
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Anchor { key; entity; _ } ->
+        let (s : Data.Common_t.vector3) = (anchor_transform entity).scale in
+        let uniform = s.x = s.y && s.y = s.z in
+        (match entity with
+         | `Portal _ | `SpawnPoint _ -> None
+         | `Chest _ | `Lever _ | `Zone _ when not (uniform && s.x = 1.) ->
+           Some (Printf.sprintf "Anchor %s: a chest, a lever or a zone stands at its pack's size; its scale is 1" key)
+         | _ when not (uniform && s.x > 0.) ->
+           Some (Printf.sprintf "Anchor %s: the scale its model is drawn at is uniform and above 0" key)
+         | _ -> None)
+      | _ -> None)
+    definitions
+;;
+
 (* Map generation (docs/design/mapgen.md): a stage with a generator spec must be generatable. The spec is
    feasible (the static checks of the Rust generator), every anchor of the stage is bound to a generated slot
    with contiguous ordinals, and every quest played on the stage finds its anchors and its rooms in the spec.
@@ -2150,6 +2172,7 @@ let validate_entity_definitions dataset =
   let text_length_errors = text_length_error_messages (take_definitions dataset) in
   let generator_errors = generator_error_messages (take_definitions dataset) in
   let carried_body_errors = carried_body_error_messages (take_definitions dataset) in
+  let anchor_scale_errors = anchor_scale_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
@@ -2190,6 +2213,7 @@ let validate_entity_definitions dataset =
        @ text_length_errors
        @ generator_errors
        @ carried_body_errors
+       @ anchor_scale_errors
        @ channel_errors
        @ run_ending_errors
        @ rehome_errors

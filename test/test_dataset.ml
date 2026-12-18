@@ -1156,6 +1156,35 @@ let test_a_carried_body_that_overlaps_its_walker_is_refused () =
     (carried_body_errors ~z:(-0.95) ~radius:(Some 0.6))
 ;;
 
+(* An anchor's scale is the size its model is drawn at (fey-rs#675) *)
+let anchor_scale_errors anchor (x, y, z) =
+  let scale : Data.Common_t.vector3 = { x; y; z } in
+  let transform = { Test_fixtures.minimal_transform with scale } in
+  let entity : Data.Anchor_t.anchor_internal =
+    match anchor with
+    | `Merchant -> `Merchant { (Test_fixtures.minimal_anchor_merchant Test_fixtures.minimal_entity_reference) with transform }
+    | `Zone -> `Zone { Test_fixtures.minimal_anchor_zone with transform }
+  in
+  Validate.anchor_scale_error_messages
+    [ `Anchor
+        { Data.Entity_t.owner = "ownr"; entity_type = `Anchor; key = "A"; version = 1; id = "ownr:Anchor:A:1";
+          entity } ]
+;;
+
+let test_an_anchor_scale_is_uniform_above_zero_and_1_on_a_chest_lever_or_zone () =
+  check (list string) "a cart at three quarters" [] (anchor_scale_errors `Merchant (0.75, 0.75, 0.75));
+  check (list string) "a zone at its pack's size" [] (anchor_scale_errors `Zone (1., 1., 1.));
+  check (list string) "a stretched cart, named"
+    [ "Anchor A: the scale its model is drawn at is uniform and above 0" ]
+    (anchor_scale_errors `Merchant (1., 2., 1.));
+  check (list string) "a cart of no size, named"
+    [ "Anchor A: the scale its model is drawn at is uniform and above 0" ]
+    (anchor_scale_errors `Merchant (0., 0., 0.));
+  check (list string) "a scaled zone, named"
+    [ "Anchor A: a chest, a lever or a zone stands at its pack's size; its scale is 1" ]
+    (anchor_scale_errors `Zone (2., 2., 2.))
+;;
+
 let test_a_free_skill_is_refused_unless_it_is_a_basic_attack () =
   check (list string) "a monster's free cast, named"
     [ "Character C: its skill S costs no mana; only its basic attack (auto_attack) is free" ]
@@ -3213,6 +3242,10 @@ let dataset_tests =
       "Only what never attacks goes without an auto attack"
       `Quick
       test_only_what_never_attacks_goes_without_an_auto_attack;
+    test_case
+      "An anchor's scale is uniform above 0 and 1 on a chest, lever or zone"
+      `Quick
+      test_an_anchor_scale_is_uniform_above_zero_and_1_on_a_chest_lever_or_zone;
     test_case
       "A carried body that overlaps its walker is refused"
       `Quick

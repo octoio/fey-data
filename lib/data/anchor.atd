@@ -8,7 +8,9 @@ type entity_reference <ocaml from="Common"> = abstract
 type quality_type <ocaml from="Quality"> = abstract
 
 (* [body], on every anchor that draws a standing model (a zone's [models] too): the radius of the solid foot of
-   the model where the anchor stands, from the model's footprint in its pack. Nobody walks through it; sight and
+   the model where the anchor stands, from the model's footprint in its pack, at the pack's size: the scale of the
+   anchor's transform draws a post's model (a lamp, a shrine, the board, the merchant's cart) and its foot at
+   another size (fey-rs#675). Nobody walks through it; sight and
    skills pass over it. It stays while the model stands (a looted chest, an opened cocoon). Absent = not solid. The
    anchors walked into by design (a portal, a spawn point, a zone with no model) draw no model and have no body *)
 type anchor_type =
