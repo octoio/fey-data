@@ -76,20 +76,19 @@ type skittish = {
   ?wild: bool option;
 }
 
-(* A prop the character carries or pulls (the merchant's hand cart), drawn under its body, so it moves and turns with
-   it. [prop], [yaw] and [scale] are read like a stage prop's. Its [x] and [z] are in the character's own frame: [z]
-   is forward (a character faces +z), [x] is to its side, and [yaw] turns the prop against the character.
-   [bodies]: the prop's solid body, as discs in that same frame (a long cart is two discs, front and tail), which the
-   walls and bodies of the stage block like a structure's (fey-rs #589); no disc may overlap its walker's own body.
-   Absent or empty = the prop has no body and nothing collides with it. *)
-(* One disc of a carried prop's body: its centre ([x], [z]) in the walker's frame, like the prop's own, and its
-   [radius] *)
+(* One disc of a carried prop's body: its centre ([x], [z]) in the walker's own frame, like the prop's own place, and
+   its [radius]. The walls and bodies of the stage block it like a structure's (fey-rs #589). *)
 type carried_body = {
   x: float;
   z: float;
   radius: float;
 }
 
+(* A prop the character carries or pulls (the merchant's hand cart), drawn under its body, so it moves and turns with
+   it. [prop], [yaw] and [scale] are read like a stage prop's. Its [x] and [z] are in the character's own frame: [z]
+   is forward (a character faces +z), [x] is to its side, and [yaw] turns the prop against the character.
+   [bodies]: the prop's solid body, as at most four discs in that same frame (a long cart is two, front and tail); no
+   disc may overlap its walker's own body. Absent or empty = the prop has no body and nothing collides with it. *)
 type carried_prop = {
   prop: string <ocaml valid="Validation.validate_prop_name">;
   x: float;
