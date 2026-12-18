@@ -2054,20 +2054,18 @@ let block_validation_tests =
     "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
 
-module MerchantOutfitTests = struct
-  let merchant outfit = Test_fixtures.minimal_anchor_merchant outfit
-  let valid outfit = Data.Anchor_v.validate_anchor_merchant [] (merchant outfit) = None
-  let piece entity_type = make_entity_reference ~entity_type ~key:"piece" ()
+module MerchantKeeperTests = struct
+  let valid keeper =
+    Data.Anchor_v.validate_anchor_merchant [] (Test_fixtures.minimal_anchor_merchant keeper) = None
+  ;;
 
-  let test_outfit () =
-    check bool "no outfit" true (valid []);
-    check bool "equipment" true (valid [ piece `Equipment; piece `Equipment ]);
-    check bool "a weapon is not worn by the figure" false (valid [ piece `Weapon ]);
-    check bool "mixed" false (valid [ piece `Equipment; piece `Skill ])
+  let test_keeper () =
+    check bool "a character keeps the shop" true (valid (make_entity_reference ~entity_type:`Character ~key:"TheMerchant" ()));
+    check bool "an item does not" false (valid (make_entity_reference ~entity_type:`Equipment ~key:"TheMerchant" ()))
   ;;
 end
 
-let merchant_outfit_tests = [ "outfit is equipment", `Quick, MerchantOutfitTests.test_outfit ]
+let merchant_keeper_tests = [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper ]
 
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
@@ -2598,7 +2596,7 @@ let () =
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
-      ("Merchant Outfit Validation", merchant_outfit_tests);
+      ("Merchant Keeper Validation", merchant_keeper_tests);
       ("Block Validation", block_validation_tests);
       ("Chest Validation", chest_tests);
       ("Trigger Validation", trigger_validation_tests);

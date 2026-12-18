@@ -327,7 +327,7 @@ let extract_entity_reference_from_entity_definition
     List.concat_map
       (fun (r : Data.Personal_quest_t.personal_reward) -> Option.value r.weapons ~default:[])
       entity.rewards
-  | `Anchor { entity = `Merchant merchant; _ } -> merchant.outfit
+  | `Anchor { entity = `Merchant merchant; _ } -> [ merchant.keeper ]
   | `Anchor { entity = `Chest chest; _ } -> [ chest.guard ]
   | `Curse { entity; _ } ->
     List.concat_map

@@ -379,6 +379,13 @@ type quest_action_node = {
   action: quest_action_internal;
 }
 
+(* What a fallen ward costs: [Run] ends the run (the party is wiped and sent home, every kit reset); [Quest] fails
+   only this quest, the party goes home alive and the run goes on (fey-rs#675). *)
+type protect_cost =
+  [ Run
+  | Quest
+  ]
+
 (* The party guards the living instances of [character] while [child] runs: the quest is lost when fewer than
    [at_least] of them live, and the node completes with the child. It shows as a line of the tracker, named [title]:
    the protected one's health bar when one guard is on the stage, the count of the living (alive/most) when more
@@ -397,6 +404,8 @@ type quest_protect_node = {
   ?at_least: int option <ocaml valid="Validation.int_min_if_some 1">;
   (* Gold added to each player's reward for each guard alive at the win. *)
   ?gold_each: int option <ocaml valid="Validation.int_min_if_some 0">;
+  (* What losing the ward costs; the run by default. *)
+  ?costs: protect_cost option;
   child: quest_node_internal;
 }
 
