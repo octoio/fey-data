@@ -485,7 +485,8 @@ let minimal_curse =
           pack_traits = None;
           healing_multiplier = None;
           price_multiplier = None;
-          shells = None
+          shells = None;
+          volatile = None
         }
       ]
   }

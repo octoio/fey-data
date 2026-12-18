@@ -331,7 +331,7 @@ let validate_pack_traits (p : Curse_t.pack_traits) =
      = List.length p.traits
 ;;
 
-(* A curse rank changes at least one knob: a rate, gold, healing or price multiplier off 1, extra adds or shells off 0, an affix whose multiplier is off 1, or pack traits *)
+(* A curse rank changes at least one knob: a rate, gold, healing or price multiplier off 1, extra adds, shells or volatile off 0, an affix whose multiplier is off 1, or pack traits *)
 let curse_effect_changes (e : Curse_t.curse_effect) =
   Option.value e.rate ~default:1. <> 1.
   || Option.value e.extra_adds ~default:0. <> 0.
@@ -341,6 +341,7 @@ let curse_effect_changes (e : Curse_t.curse_effect) =
   || Option.value e.healing_multiplier ~default:1. <> 1.
   || Option.value e.price_multiplier ~default:1. <> 1.
   || Option.value e.shells ~default:0 <> 0
+  || Option.value e.volatile ~default:0. <> 0.
 ;;
 
 (* A curse's description fits the one line of its lobby row: at most 80 characters (fey-rs #591) *)

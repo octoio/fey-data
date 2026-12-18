@@ -1719,10 +1719,10 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ()
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?volatile ()
     : Data.Curse_t.curse_effect
     =
-    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier; shells }
+    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier; shells; volatile }
   ;;
 
   let curse ?(order = 0) ranks : Data.Curse_t.curse =
@@ -1761,6 +1761,7 @@ module CurseValidationTests = struct
     check bool "healing multiplier 1" false (valid (curse [ effect ~healing_multiplier:1. () ]));
     check bool "price multiplier 1" false (valid (curse [ effect ~price_multiplier:1. () ]));
     check bool "shells 0" false (valid (curse [ effect ~shells:0 () ]));
+    check bool "volatile 0" false (valid (curse [ effect ~volatile:0. () ]));
     check bool "an empty affix list" false (valid (curse [ effect ~affixes:[] () ]));
     check bool "an affix at 1.0 only" false (valid (curse [ effect ~affixes:[ { affix with multiplier = 1. } ] () ]));
     check bool "a second rank that changes nothing" false (valid (curse [ effect ~rate:1.25 (); effect () ]));
@@ -1769,6 +1770,7 @@ module CurseValidationTests = struct
     check bool "healing" true (valid (curse [ effect ~healing_multiplier:0.7 () ]));
     check bool "price" true (valid (curse [ effect ~price_multiplier:1.5 () ]));
     check bool "shells" true (valid (curse [ effect ~shells:1 () ]));
+    check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
@@ -1784,6 +1786,7 @@ module CurseValidationTests = struct
     check bool "price above 3" false (valid (curse [ effect ~price_multiplier:3.5 () ]));
     check bool "price at 3" true (valid (curse [ effect ~price_multiplier:3. () ]));
     check bool "negative shells" false (valid (curse [ effect ~shells:(-1) () ]));
+    check bool "negative volatile" false (valid (curse [ effect ~volatile:(-0.5) () ]));
     check bool "pack trait share 0" false
       (valid (curse [ effect ~pack_traits:{ share = 0.; traits = [ make_entity_reference ~entity_type:`PackTrait () ] } () ]));
     check bool "negative order" false (valid (curse ~order:(-1) [ effect ~rate:1.25 () ]))
