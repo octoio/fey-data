@@ -1071,8 +1071,8 @@ module PresentationValidationTests = struct
     check bool "scale too big" false (validate_prop_scale (Some 50.))
   ;;
 
-  (* A character's carried prop keeps the decor's prop name and scale rules, a finite place, and a positive body
-     radius when it has a body (fey-rs #589) *)
+  (* A character's carried prop keeps the decor's prop name and scale rules, a finite place, and finite discs of
+     positive radius when it has a body (fey-rs #589) *)
   let test_carried_prop () =
     let json =
       Data.Character_j.string_of_character Test_fixtures.minimal_character
@@ -1080,7 +1080,7 @@ module PresentationValidationTests = struct
       |> (function
             | `Assoc fields ->
               `Assoc
-                (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180,"body_radius":0.5}|})
+                (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180,"bodies":[{"x":0,"z":-0.95,"radius":0.5},{"x":0,"z":-1.2,"radius":0.5}]}|})
                  :: fields)
             | j -> j)
       |> Yojson.Safe.to_string
@@ -1088,18 +1088,25 @@ module PresentationValidationTests = struct
     let parsed = Data.Character_j.character_of_string json in
     check bool "parses" true
       (parsed.carried_prop
-       = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None; body_radius = Some 0.5 });
+       = Some
+           { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None;
+             bodies = Some [ { x = 0.; z = -0.95; radius = 0.5 }; { x = 0.; z = -1.2; radius = 0.5 } ] });
     let valid p = Data.Character_v.validate_carried_prop [] p = None && validate_carried_prop (Some p) in
-    let cart ?(x = 1.) ?scale ?body_radius prop : Data.Character_t.carried_prop =
-      { prop; x; z = 2.; yaw = None; scale; body_radius }
+    let cart ?(x = 1.) ?scale ?bodies prop : Data.Character_t.carried_prop =
+      { prop; x; z = 2.; yaw = None; scale; bodies }
     in
+    let disc ?(x = 0.) ?(z = -1.) radius : Data.Character_t.carried_body = { x; z; radius } in
     check bool "absent" true (validate_carried_prop None);
     check bool "cart" true (Option.fold ~none:false ~some:valid parsed.carried_prop);
     check bool "bad prop name" false (valid (cart "hand cart"));
     check bool "bad scale" false (valid (cart ~scale:50. "VCart"));
     check bool "non finite place" false (valid (cart ~x:Float.nan "VCart"));
-    check bool "no body radius" false (valid (cart ~body_radius:0. "VCart"));
-    check bool "non finite body radius" false (valid (cart ~body_radius:Float.infinity "VCart"))
+    check bool "an empty body" true (valid (cart ~bodies:[] "VCart"));
+    check bool "two discs" true (valid (cart ~bodies:[ disc 0.5; disc ~z:(-1.5) 0.5 ] "VCart"));
+    check bool "a disc of no radius" false (valid (cart ~bodies:[ disc 0.5; disc 0. ] "VCart"));
+    check bool "a non finite radius" false (valid (cart ~bodies:[ disc Float.infinity ] "VCart"));
+    check bool "a non finite disc place" false (valid (cart ~bodies:[ disc ~x:Float.nan 0.5 ] "VCart"));
+    check bool "a non finite disc depth" false (valid (cart ~bodies:[ disc ~z:Float.infinity 0.5 ] "VCart"))
   ;;
 
   let test_weapon_class_categories () =

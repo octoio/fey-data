@@ -1722,28 +1722,31 @@ let character_radius (c : Data.Character_t.character) =
          c.variant
 ;;
 
-(* A carried prop's body may not overlap its walker's (fey-rs #589): its centre stands at least the two radii from
-   his, or the stage would push him off his own cart every tick *)
+(* No disc of a carried prop's body may overlap its walker's (fey-rs #589): each centre stands at least the two radii
+   from his, or the stage would push him off his own cart every tick *)
 let carried_body_error_messages definitions =
-  List.filter_map
+  List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
-      | `Character { key; entity = { carried_prop = Some ({ body_radius = Some r; _ } as p); _ } as c; _ } ->
+      | `Character { key; entity = { carried_prop = Some { bodies = Some bodies; _ }; _ } as c; _ } ->
         let walker = character_radius c in
-        let distance = Float.hypot p.x p.z in
-        if distance +. 1e-9 >= walker +. r (* touching passes: 0.4 +. 0.55 is a hair above 0.95 *)
-        then None
-        else
-          Some
-            (Printf.sprintf
-               "Character %s: the carried prop's body (radius %g at %g from the centre) overlaps the character's \
-                own body (radius %g); it needs %g"
-               key
-               r
-               distance
-               walker
-               (walker +. r))
-      | _ -> None)
+        List.filter_map
+          (fun (b : Data.Character_t.carried_body) ->
+            let distance = Float.hypot b.x b.z in
+            if distance +. 1e-9 >= walker +. b.radius (* touching passes: 0.4 +. 0.55 is a hair above 0.95 *)
+            then None
+            else
+              Some
+                (Printf.sprintf
+                   "Character %s: a disc of the carried prop's body (radius %g at %g from the centre) overlaps the \
+                    character's own body (radius %g); it needs %g"
+                   key
+                   b.radius
+                   distance
+                   walker
+                   (walker +. b.radius)))
+          bodies
+      | _ -> [])
     definitions
 ;;
 
