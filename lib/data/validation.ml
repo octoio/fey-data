@@ -870,14 +870,22 @@ let validate_stage_props (props : Stage_t.stage_prop list option) =
   Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
 
-(* A character's carried prop sits at finite coordinates in the character's frame, and its body, if any, has a
-   positive finite radius (that it clears its walker is checked with the walker's radius, [Validate]) *)
+(* The most discs a carried prop's body may have (fey-rs #589): each is a collider the stage moves every tick, and a
+   long cart needs two ([Validate] names a prop over it) *)
+let max_carried_bodies = 4
+
+(* A character's carried prop sits at finite coordinates in the character's frame, and each disc of its body sits at
+   finite coordinates with a positive finite radius (that each clears its walker is checked with the walker's
+   radius, [Validate]) *)
 let validate_carried_prop (prop : Character_t.carried_prop option) =
+  let body_ok (b : Character_t.carried_body) =
+    Float.is_finite b.x && Float.is_finite b.z && Float.is_finite b.radius && b.radius > 0.
+  in
   let ok (p : Character_t.carried_prop) =
     Float.is_finite p.x
     && Float.is_finite p.z
     && Option.fold ~none:true ~some:Float.is_finite p.yaw
-    && Option.fold ~none:true ~some:(fun r -> Float.is_finite r && r > 0.) p.body_radius
+    && Option.fold ~none:true ~some:(List.for_all body_ok) p.bodies
   in
   Option.fold ~none:true ~some:ok prop
 
