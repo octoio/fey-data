@@ -674,23 +674,26 @@ let drop_list_of_type
 ;;
 
 (* A personal quest reward (personal_quest.atd): a WeaponCache names a pool of at least 3 weapons (the cache offers
-   three) and no gold, Gold names gold above 0 and no weapons, Piece and SkillBook name neither *)
+   three) and no gold, Gold names gold above 0 and no weapons, ArmourCache and SkillBook name neither *)
 let validate_personal_reward (r : Personal_quest_t.personal_reward) =
   let has_weapons = Option.fold ~none:false ~some:(list_min_length 3) r.weapons in
   match r.kind with
   | `WeaponCache -> has_weapons && r.gold = None && r.min_quality = None
   | `Gold -> r.gold <> None && r.weapons = None && r.min_quality = None
-  | `Piece -> r.gold = None && r.weapons = None
+  | `ArmourCache -> r.gold = None && r.weapons = None
   | `SkillBook -> r.gold = None && r.weapons = None && r.min_quality = None
 ;;
 
-(* A sworn quest (personal_quest.atd) has only Piece rewards with a [min_quality]: its reward is sure *)
+(* A quest (personal_quest.atd) pays at most one kind of cache: the cache item is named by the quest's id. A sworn
+   quest has only ArmourCache rewards with a [min_quality]: its reward is sure *)
 let validate_personal_quest (q : Personal_quest_t.personal_quest) =
-  q.oath = None
-  || List.for_all
-       (fun (r : Personal_quest_t.personal_reward) ->
-         r.kind = `Piece && r.min_quality <> None)
-       q.rewards
+  let pays kind = List.exists (fun (r : Personal_quest_t.personal_reward) -> r.kind = kind) q.rewards in
+  (not (pays `WeaponCache && pays `ArmourCache))
+  && (q.oath = None
+      || List.for_all
+           (fun (r : Personal_quest_t.personal_reward) ->
+             r.kind = `ArmourCache && r.min_quality <> None)
+           q.rewards)
 ;;
 
 let float_min_if_some min (x : float option) =

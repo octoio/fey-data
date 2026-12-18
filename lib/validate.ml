@@ -1044,6 +1044,52 @@ let basic_attack_swing_error_messages definitions =
     definitions
 ;;
 
+(* fey-rs #674: every offer of three a player's body is drawn holds a book and a cache, the first plain card drawn
+   among its quest's books and the second among its caches. So every plain quest (no oath) of a character's pool
+   pays a skill book and a cache (with a weight above zero): the guarantee stands on the data, never on a draw that
+   falls back. A sworn quest pays only its armour cache and is drawn as the sworn card. *)
+let personal_pool_error_messages definitions =
+  let quests =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `PersonalQuest { id; entity; _ } -> Some (id, entity)
+        | _ -> None)
+      definitions
+  in
+  let pays (q : Data.Personal_quest_t.personal_quest) wanted =
+    List.exists
+      (fun (r : Data.Personal_quest_t.personal_reward) ->
+        Option.value r.weight ~default:1 > 0 && List.mem r.kind wanted)
+      q.rewards
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Character { key; entity = { personal_quests = Some pool; _ }; _ } ->
+        List.concat_map
+          (fun (reference : Data.Common_t.entity_reference) ->
+            match List.assoc_opt reference.id quests with
+            | Some (q : Data.Personal_quest_t.personal_quest) when q.oath = None ->
+              List.filter_map
+                (fun (wanted, name) ->
+                  if pays q wanted
+                  then None
+                  else
+                    Some
+                      (Printf.sprintf
+                         "Character %s: the personal quest %s of its pool pays no %s; every plain quest of a \
+                          pool pays a skill book and a cache, so every offer holds both (fey-rs #674)"
+                         key
+                         reference.key
+                         name))
+                [ [ `SkillBook ], "skill book"; [ `WeaponCache; `ArmourCache ], "cache" ]
+            | _ -> [])
+          pool
+      | _ -> [])
+    definitions
+;;
+
 (* A skill that is not a basic attack costs mana, for monsters as for players (#478). A character's skill list holds no
    free skill but its auto attack, a skill a book can teach (a quality above None) is free only when it is a weapon's
    basic attack, and the skill a skill's trigger casts is free only when that owner skill is a basic attack (a weapon's
@@ -2185,6 +2231,7 @@ let validate_entity_definitions dataset =
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
+  let personal_pool_errors = personal_pool_error_messages (take_definitions dataset) in
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
@@ -2226,6 +2273,7 @@ let validate_entity_definitions dataset =
        @ auto_attack_errors
        @ kit_wear_errors
        @ free_skill_errors
+       @ personal_pool_errors
        @ armour_errors
        @ cleanse_errors
        @ delirium_errors)
