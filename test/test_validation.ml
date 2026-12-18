@@ -2190,6 +2190,22 @@ module DropValidationTests = struct
       (validate_personal_quest (quest [ reward ~weapons:[ weapon_ref; weapon_ref; weapon_ref ] `WeaponCache; reward `ArmourCache ]))
   ;;
 
+  (* fey-rs #674: the first quest pays every reward of its data, so a quest (the first one included) names at
+     least one *)
+  let test_a_quest_with_no_reward_is_refused () =
+    let quest rewards : Data.Personal_quest_t.personal_quest =
+      { metadata = Test_fixtures.minimal_metadata;
+        goal = { kind = `DefeatMonsters; count = 4; growth = None };
+        rewards;
+        goal_text = "Defeat {count} monsters";
+        oath = None
+      }
+    in
+    let valid q = Data.Personal_quest_v.validate_personal_quest [] q = None in
+    check bool "a book" true (valid (quest [ reward `SkillBook ]));
+    check bool "no reward" false (valid (quest []))
+  ;;
+
   let test_vision_range_is_positive () =
     check bool "8" true (float_positive 8.);
     check bool "tiny" true (float_positive 0.01);
@@ -2238,6 +2254,7 @@ let drop_validation_tests =
     ("validate_personal_reward", `Quick, DropValidationTests.test_personal_reward);
     ("a sworn quest", `Quick, DropValidationTests.test_sworn_quest);
     ("personal quest numbers", `Quick, DropValidationTests.test_personal_numbers);
+    ("a personal quest with no reward is refused", `Quick, DropValidationTests.test_a_quest_with_no_reward_is_refused);
     ("vision range is positive", `Quick, DropValidationTests.test_vision_range_is_positive)
   ]
 ;;
