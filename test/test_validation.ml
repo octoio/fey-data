@@ -2161,9 +2161,9 @@ module DropValidationTests = struct
     check bool "a cache with two weapons" false (ok (reward ~weapons:[ weapon_ref; weapon_ref ] `WeaponCache));
     check bool "gold with an amount" true (ok (reward ~gold:20 `Gold));
     check bool "gold without an amount" false (ok (reward `Gold));
-    check bool "a piece names nothing" true (ok (reward `Piece));
+    check bool "an armour cache names nothing" true (ok (reward `ArmourCache));
     check bool "a book names nothing" true (ok (reward `SkillBook));
-    check bool "a piece with gold" false (ok (reward ~gold:5 `Piece));
+    check bool "an armour cache with gold" false (ok (reward ~gold:5 `ArmourCache));
     check bool "a book with weapons" false (ok (reward ~weapons:[ weapon_ref ] `SkillBook));
     check bool "a cache with gold" false (ok (reward ~weapons:pool ~gold:5 `WeaponCache))
   ;;
@@ -2178,16 +2178,18 @@ module DropValidationTests = struct
         oath
       }
     in
-    check bool "a floor on a piece" true (validate_personal_reward (with_floor `Piece));
+    check bool "a floor on an armour cache" true (validate_personal_reward (with_floor `ArmourCache));
     check bool "a floor on gold" false (validate_personal_reward { (with_floor `Gold) with gold = Some 5 });
     check bool "a floor on a book" false (validate_personal_reward (with_floor `SkillBook));
     check bool "a plain quest" true (validate_personal_quest (quest [ reward `Gold ]));
-    check bool "a sworn quest with a sure piece" true
-      (validate_personal_quest (quest ~oath:`NoDeath [ with_floor `Piece ]));
-    check bool "a sworn quest with a piece and no floor" false
-      (validate_personal_quest (quest ~oath:`NoFlask [ reward `Piece ]));
+    check bool "a sworn quest with a sure armour cache" true
+      (validate_personal_quest (quest ~oath:`NoDeath [ with_floor `ArmourCache ]));
+    check bool "a sworn quest with an armour cache and no floor" false
+      (validate_personal_quest (quest ~oath:`NoFlask [ reward `ArmourCache ]));
     check bool "a sworn quest with another reward" false
-      (validate_personal_quest (quest ~oath:`NoFlask [ with_floor `Piece; reward ~gold:5 `Gold ]))
+      (validate_personal_quest (quest ~oath:`NoFlask [ with_floor `ArmourCache; reward ~gold:5 `Gold ]));
+    check bool "a quest paying both caches" false
+      (validate_personal_quest (quest [ reward ~weapons:[ weapon_ref; weapon_ref; weapon_ref ] `WeaponCache; reward `ArmourCache ]))
   ;;
 
   let test_vision_range_is_positive () =

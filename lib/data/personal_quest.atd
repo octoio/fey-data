@@ -24,11 +24,13 @@ type personal_goal = {
 }
 
 (* What completing it gives. WeaponCache: an item that, used, offers one of three weapons of three different weapon
-   classes drawn from [weapons]. Piece: a piece for a slot the card names, rolled like a merchant commission.
-   SkillBook: the book a level gives. Gold: [gold] gold to the player's own purse. *)
+   classes drawn from [weapons]. ArmourCache: an item that, used, offers one of three armour pieces of three
+   different slots (the holder's empty slots first), each rolled like a merchant commission when it is opened.
+   SkillBook: the plain skill book. Gold: [gold] gold to the player's own purse. A quest pays at most one kind of
+   cache. *)
 type personal_reward_kind =
   [ WeaponCache
-  | Piece
+  | ArmourCache
   | SkillBook
   | Gold
   ]
@@ -36,7 +38,8 @@ type personal_reward_kind =
 (* [weight] (absent = 1) is how often the draw of a card picks this reward among the quest's rewards. [weapons] is
    for WeaponCache only (not empty) and [gold] for Gold only (above 0). [text], when present, is what the card and
    the line say of the reward ("your first weapon"); absent, the client words it from the kind. [min_quality] is
-   for Piece only: the lowest rarity of the piece (the commission roll is raised to it; a rolled better one stays). *)
+   for ArmourCache only: the lowest rarity of each piece it offers (the commission roll is raised to it; a rolled
+   better one stays). *)
 type personal_reward = {
   kind: personal_reward_kind;
   ?weight: int option <ocaml valid="Validation.int_min_if_some 1">;
@@ -62,6 +65,6 @@ type personal_quest = {
   rewards: personal_reward list <ocaml valid="Validation.list_min_length 1">;
   goal_text: string <ocaml valid="Validation.plain_message">;
   (* A sworn quest: breaking the oath loses the quest and gives Oathbreaker until the stage ends. Every reward of
-     a sworn quest is a Piece with a [min_quality] (the sure reward). *)
+     a sworn quest is an ArmourCache with a [min_quality] (the sure reward). *)
   ?oath: personal_oath option;
 } <ocaml valid="Validation.validate_personal_quest">
