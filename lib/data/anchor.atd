@@ -147,15 +147,16 @@ type merchant_showcase = {
    while a run is in progress. [model] is the key of the pack prop that stands there. She sells a piece for its price in
    [prices], pays [sell_fraction] of that price for a piece of the bag (rounded down, at least 1), and makes a random
    piece of a slot the buyer names for [commission_price] (docs/systems/loot.md "Merchant"). While a run is in
-   progress she stands in front of her cart as the hero model wearing [outfit] (equipment references, no weapon):
-   a hooded or cloaked look is picked from the equipment that exists *)
+   progress and [keeper] is home, the keeper stands in front of the cart, dressed and named as his character *)
 type anchor_merchant = {
   anchor_type <json name="type">: anchor_type;
   metadata: metadata;
   transform: transform;
   model: string <ocaml valid="Validation.string_min_length 1">;
   ?body: float option <ocaml valid="Validation.float_min_if_some 0.1">;
-  outfit: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Equipment">;
+  (* The character who keeps the shop: the village figure takes his body, dress and name, and while he is away or
+     lost the shop is shut (fey-rs#675). *)
+  keeper: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   prices: rarity_prices;
   sell_fraction: float <ocaml valid="Validation.float_between 0. 1.">;
   commission_price: int <ocaml valid="Validation.int_min 1">;
