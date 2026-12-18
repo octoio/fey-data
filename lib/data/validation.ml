@@ -331,7 +331,7 @@ let validate_pack_traits (p : Curse_t.pack_traits) =
      = List.length p.traits
 ;;
 
-(* A curse rank changes at least one knob: a rate, gold, healing or price multiplier off 1, extra adds off 0, an affix whose multiplier is off 1, or pack traits *)
+(* A curse rank changes at least one knob: a rate, gold, healing or price multiplier off 1, extra adds, shells or volatile off 0, an affix whose multiplier is off 1, or pack traits *)
 let curse_effect_changes (e : Curse_t.curse_effect) =
   Option.value e.rate ~default:1. <> 1.
   || Option.value e.extra_adds ~default:0. <> 0.
@@ -340,7 +340,12 @@ let curse_effect_changes (e : Curse_t.curse_effect) =
   || Option.is_some e.pack_traits
   || Option.value e.healing_multiplier ~default:1. <> 1.
   || Option.value e.price_multiplier ~default:1. <> 1.
+  || Option.value e.shells ~default:0 <> 0
+  || Option.value e.volatile ~default:0. <> 0.
 ;;
+
+(* A curse's description fits the one line of its lobby row: at most 80 characters (fey-rs #591) *)
+let curse_metadata (m : Common_t.metadata) = string_max_length 80 m.description
 
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
@@ -669,23 +674,26 @@ let drop_list_of_type
 ;;
 
 (* A personal quest reward (personal_quest.atd): a WeaponCache names a pool of at least 3 weapons (the cache offers
-   three) and no gold, Gold names gold above 0 and no weapons, Piece and SkillBook name neither *)
+   three) and no gold, Gold names gold above 0 and no weapons, ArmourCache and SkillBook name neither *)
 let validate_personal_reward (r : Personal_quest_t.personal_reward) =
   let has_weapons = Option.fold ~none:false ~some:(list_min_length 3) r.weapons in
   match r.kind with
   | `WeaponCache -> has_weapons && r.gold = None && r.min_quality = None
   | `Gold -> r.gold <> None && r.weapons = None && r.min_quality = None
-  | `Piece -> r.gold = None && r.weapons = None
+  | `ArmourCache -> r.gold = None && r.weapons = None
   | `SkillBook -> r.gold = None && r.weapons = None && r.min_quality = None
 ;;
 
-(* A sworn quest (personal_quest.atd) has only Piece rewards with a [min_quality]: its reward is sure *)
+(* A quest (personal_quest.atd) pays at most one kind of cache: the cache item is named by the quest's id. A sworn
+   quest has only ArmourCache rewards with a [min_quality]: its reward is sure *)
 let validate_personal_quest (q : Personal_quest_t.personal_quest) =
-  q.oath = None
-  || List.for_all
-       (fun (r : Personal_quest_t.personal_reward) ->
-         r.kind = `Piece && r.min_quality <> None)
-       q.rewards
+  let pays kind = List.exists (fun (r : Personal_quest_t.personal_reward) -> r.kind = kind) q.rewards in
+  (not (pays `WeaponCache && pays `ArmourCache))
+  && (q.oath = None
+      || List.for_all
+           (fun (r : Personal_quest_t.personal_reward) ->
+             r.kind = `ArmourCache && r.min_quality <> None)
+           q.rewards)
 ;;
 
 let float_min_if_some min (x : float option) =
@@ -862,8 +870,16 @@ let validate_stage_props (props : Stage_t.stage_prop list option) =
   Option.fold ~none:true ~some:(List.for_all stage_prop_finite) props
 ;;
 
-(* A character's carried prop sits at finite coordinates in the character's frame *)
-let validate_carried_prop (prop : Stage_t.stage_prop option) = Option.fold ~none:true ~some:stage_prop_finite prop
+(* A character's carried prop sits at finite coordinates in the character's frame, and its body, if any, has a
+   positive finite radius (that it clears its walker is checked with the walker's radius, [Validate]) *)
+let validate_carried_prop (prop : Character_t.carried_prop option) =
+  let ok (p : Character_t.carried_prop) =
+    Float.is_finite p.x
+    && Float.is_finite p.z
+    && Option.fold ~none:true ~some:Float.is_finite p.yaw
+    && Option.fold ~none:true ~some:(fun r -> Float.is_finite r && r > 0.) p.body_radius
+  in
+  Option.fold ~none:true ~some:ok prop
 
 (* A class lists at least one category, none twice *)
 let validate_weapon_class_categories (categories : Weapon_t.weapon_category list) =
@@ -909,6 +925,7 @@ let achievement_unlock_ok (u : Achievement_t.unlock) =
   | `WeaponClass -> target_is [ `WeaponClass ]
   | `SkillPool -> target_is [ `Skill ]
   | `Tier -> target_is [ `QuestDifficulty ]
+  | `Curse -> target_is [ `Curse ]
 ;;
 
 let validate_achievement (a : Achievement_t.achievement_def) =

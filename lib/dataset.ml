@@ -294,6 +294,8 @@ let extract_entity_reference_from_entity_definition
     @ extract_from_option_entity_reference entity.female_death_sound
     @ extract_from_option_entity_reference entity.effort_sound
     @ extract_from_option_entity_reference entity.female_effort_sound
+    @ extract_from_option_entity_reference entity.aggro_sound
+    @ extract_from_option_entity_reference entity.call_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
     @ Option.value entity.starting_weapons ~default:[]
@@ -311,6 +313,7 @@ let extract_entity_reference_from_entity_definition
   | `Stage { entity; _ } ->
     entity.anchors
     @ extract_from_option_entity_reference entity.thumbnail_reference
+    @ extract_from_option_entity_reference entity.ambience
     @ extract_from_option_entity_reference entity.quest
     @ List.concat_map
         (fun (z : Data.Stage_t.ground_zone) ->
@@ -324,7 +327,7 @@ let extract_entity_reference_from_entity_definition
     List.concat_map
       (fun (r : Data.Personal_quest_t.personal_reward) -> Option.value r.weapons ~default:[])
       entity.rewards
-  | `Anchor { entity = `Merchant merchant; _ } -> merchant.outfit
+  | `Anchor { entity = `Merchant merchant; _ } -> [ merchant.keeper ]
   | `Anchor { entity = `Chest chest; _ } -> [ chest.guard ]
   | `Curse { entity; _ } ->
     List.concat_map
@@ -349,7 +352,9 @@ let extract_entity_reference_from_entity_definition
   | `QuestDifficulty _
   | `Image _
   | `Model _ -> []
-  | `Status { entity; _ } -> extract_entity_reference_from_triggers entity.triggers
+  | `Status { entity; _ } ->
+    extract_entity_reference_from_triggers entity.triggers
+    @ extract_from_option_entity_reference entity.apply_sound
 ;;
 
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =
@@ -379,6 +384,7 @@ let reachability_root_keys : (Data.Common_t.entity_type * string * string) list 
   ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
+  ; `Status, "HardShell", "fey-rs/crates/fey_core/src/sim/curse_shell.rs:Sim::give_shells"
   ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_level_book"
   ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_completion_book; fey-rs/crates/fey_core/src/sim/merchant.rs:Sim::merchant_pool"
   ]

@@ -795,7 +795,10 @@ module AchievementValidationTests = struct
     check bool "weapon class wrong type" false (ok (unlock ~target:skill `WeaponClass));
     let difficulty = make_entity_reference ~entity_type:`QuestDifficulty () in
     check bool "tier" true (ok (unlock ~target:difficulty `Tier));
-    check bool "tier wrong type" false (ok (unlock ~target:skill `Tier))
+    check bool "tier wrong type" false (ok (unlock ~target:skill `Tier));
+    let curse = make_entity_reference ~entity_type:`Curse () in
+    check bool "curse" true (ok (unlock ~target:curse `Curse));
+    check bool "curse wrong type" false (ok (unlock ~target:difficulty `Curse))
   ;;
 end
 
@@ -1068,27 +1071,35 @@ module PresentationValidationTests = struct
     check bool "scale too big" false (validate_prop_scale (Some 50.))
   ;;
 
-  (* A character's carried prop shares the decor's type: it parses from the character's JSON and keeps the decor's
-     prop name and scale rules *)
+  (* A character's carried prop keeps the decor's prop name and scale rules, a finite place, and a positive body
+     radius when it has a body (fey-rs #589) *)
   let test_carried_prop () =
     let json =
       Data.Character_j.string_of_character Test_fixtures.minimal_character
       |> Yojson.Safe.from_string
       |> (function
             | `Assoc fields ->
-              `Assoc (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180}|}) :: fields)
+              `Assoc
+                (("carried_prop", Yojson.Safe.from_string {|{"prop":"VCart","x":0,"z":1.5,"yaw":180,"body_radius":0.5}|})
+                 :: fields)
             | j -> j)
       |> Yojson.Safe.to_string
     in
     let parsed = Data.Character_j.character_of_string json in
-    check bool "parses" true (parsed.carried_prop = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None });
-    (* The character's validator for the field: the decor's own prop rules, then a finite place *)
-    let valid p = Data.Character_v.validate_stage_prop [] p = None && validate_carried_prop (Some p) in
+    check bool "parses" true
+      (parsed.carried_prop
+       = Some { prop = "VCart"; x = 0.; z = 1.5; yaw = Some 180.; scale = None; body_radius = Some 0.5 });
+    let valid p = Data.Character_v.validate_carried_prop [] p = None && validate_carried_prop (Some p) in
+    let cart ?(x = 1.) ?scale ?body_radius prop : Data.Character_t.carried_prop =
+      { prop; x; z = 2.; yaw = None; scale; body_radius }
+    in
     check bool "absent" true (validate_carried_prop None);
     check bool "cart" true (Option.fold ~none:false ~some:valid parsed.carried_prop);
-    check bool "bad prop name" false (valid (stage_prop "hand cart"));
-    check bool "bad scale" false (valid (stage_prop ~scale:50. "VCart"));
-    check bool "non finite place" false (valid (stage_prop ~x:Float.nan "VCart"))
+    check bool "bad prop name" false (valid (cart "hand cart"));
+    check bool "bad scale" false (valid (cart ~scale:50. "VCart"));
+    check bool "non finite place" false (valid (cart ~x:Float.nan "VCart"));
+    check bool "no body radius" false (valid (cart ~body_radius:0. "VCart"));
+    check bool "non finite body radius" false (valid (cart ~body_radius:Float.infinity "VCart"))
   ;;
 
   let test_weapon_class_categories () =
@@ -1708,10 +1719,10 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ()
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?volatile ()
     : Data.Curse_t.curse_effect
     =
-    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier }
+    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier; shells; volatile }
   ;;
 
   let curse ?(order = 0) ranks : Data.Curse_t.curse =
@@ -1749,12 +1760,17 @@ module CurseValidationTests = struct
     check bool "gold multiplier 1" false (valid (curse [ effect ~gold_multiplier:1. () ]));
     check bool "healing multiplier 1" false (valid (curse [ effect ~healing_multiplier:1. () ]));
     check bool "price multiplier 1" false (valid (curse [ effect ~price_multiplier:1. () ]));
+    check bool "shells 0" false (valid (curse [ effect ~shells:0 () ]));
+    check bool "volatile 0" false (valid (curse [ effect ~volatile:0. () ]));
     check bool "an empty affix list" false (valid (curse [ effect ~affixes:[] () ]));
+    check bool "an affix at 1.0 only" false (valid (curse [ effect ~affixes:[ { affix with multiplier = 1. } ] () ]));
     check bool "a second rank that changes nothing" false (valid (curse [ effect ~rate:1.25 (); effect () ]));
     check bool "extra adds" true (valid (curse [ effect ~extra_adds:0.25 () ]));
     check bool "gold" true (valid (curse [ effect ~gold_multiplier:0.75 () ]));
     check bool "healing" true (valid (curse [ effect ~healing_multiplier:0.7 () ]));
     check bool "price" true (valid (curse [ effect ~price_multiplier:1.5 () ]));
+    check bool "shells" true (valid (curse [ effect ~shells:1 () ]));
+    check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
@@ -1769,9 +1785,21 @@ module CurseValidationTests = struct
     check bool "price below 1" false (valid (curse [ effect ~price_multiplier:0.9 () ]));
     check bool "price above 3" false (valid (curse [ effect ~price_multiplier:3.5 () ]));
     check bool "price at 3" true (valid (curse [ effect ~price_multiplier:3. () ]));
+    check bool "negative shells" false (valid (curse [ effect ~shells:(-1) () ]));
+    check bool "negative volatile" false (valid (curse [ effect ~volatile:(-0.5) () ]));
     check bool "pack trait share 0" false
       (valid (curse [ effect ~pack_traits:{ share = 0.; traits = [ make_entity_reference ~entity_type:`PackTrait () ] } () ]));
     check bool "negative order" false (valid (curse ~order:(-1) [ effect ~rate:1.25 () ]))
+  ;;
+
+  let test_description_length () =
+    let described n : Data.Curse_t.curse =
+      { (curse [ effect ~rate:1.25 () ]) with
+        metadata = { Test_fixtures.minimal_metadata with description = String.make n 'a' }
+      }
+    in
+    check bool "80 characters" true (valid (described 80));
+    check bool "81 characters" false (valid (described 81))
   ;;
 
   let definition ?(order = 0) ?pack_traits key : Data.Entity_t.entity_definition_internal =
@@ -1834,6 +1862,7 @@ let curse_validation_tests =
     ("rank count", `Quick, CurseValidationTests.test_rank_count);
     ("a rank that changes nothing", `Quick, CurseValidationTests.test_rank_that_changes_nothing);
     ("numbers", `Quick, CurseValidationTests.test_numbers);
+    ("description length", `Quick, CurseValidationTests.test_description_length);
     ("orders unique", `Quick, CurseValidationTests.test_orders_unique);
     ("a curse naming a missing PackTrait", `Quick, CurseValidationTests.test_missing_pack_trait)
   ]
@@ -2025,20 +2054,18 @@ let block_validation_tests =
     "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
 
-module MerchantOutfitTests = struct
-  let merchant outfit = Test_fixtures.minimal_anchor_merchant outfit
-  let valid outfit = Data.Anchor_v.validate_anchor_merchant [] (merchant outfit) = None
-  let piece entity_type = make_entity_reference ~entity_type ~key:"piece" ()
+module MerchantKeeperTests = struct
+  let valid keeper =
+    Data.Anchor_v.validate_anchor_merchant [] (Test_fixtures.minimal_anchor_merchant keeper) = None
+  ;;
 
-  let test_outfit () =
-    check bool "no outfit" true (valid []);
-    check bool "equipment" true (valid [ piece `Equipment; piece `Equipment ]);
-    check bool "a weapon is not worn by the figure" false (valid [ piece `Weapon ]);
-    check bool "mixed" false (valid [ piece `Equipment; piece `Skill ])
+  let test_keeper () =
+    check bool "a character keeps the shop" true (valid (make_entity_reference ~entity_type:`Character ~key:"TheMerchant" ()));
+    check bool "an item does not" false (valid (make_entity_reference ~entity_type:`Equipment ~key:"TheMerchant" ()))
   ;;
 end
 
-let merchant_outfit_tests = [ "outfit is equipment", `Quick, MerchantOutfitTests.test_outfit ]
+let merchant_keeper_tests = [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper ]
 
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
@@ -2132,9 +2159,9 @@ module DropValidationTests = struct
     check bool "a cache with two weapons" false (ok (reward ~weapons:[ weapon_ref; weapon_ref ] `WeaponCache));
     check bool "gold with an amount" true (ok (reward ~gold:20 `Gold));
     check bool "gold without an amount" false (ok (reward `Gold));
-    check bool "a piece names nothing" true (ok (reward `Piece));
+    check bool "an armour cache names nothing" true (ok (reward `ArmourCache));
     check bool "a book names nothing" true (ok (reward `SkillBook));
-    check bool "a piece with gold" false (ok (reward ~gold:5 `Piece));
+    check bool "an armour cache with gold" false (ok (reward ~gold:5 `ArmourCache));
     check bool "a book with weapons" false (ok (reward ~weapons:[ weapon_ref ] `SkillBook));
     check bool "a cache with gold" false (ok (reward ~weapons:pool ~gold:5 `WeaponCache))
   ;;
@@ -2149,16 +2176,18 @@ module DropValidationTests = struct
         oath
       }
     in
-    check bool "a floor on a piece" true (validate_personal_reward (with_floor `Piece));
+    check bool "a floor on an armour cache" true (validate_personal_reward (with_floor `ArmourCache));
     check bool "a floor on gold" false (validate_personal_reward { (with_floor `Gold) with gold = Some 5 });
     check bool "a floor on a book" false (validate_personal_reward (with_floor `SkillBook));
     check bool "a plain quest" true (validate_personal_quest (quest [ reward `Gold ]));
-    check bool "a sworn quest with a sure piece" true
-      (validate_personal_quest (quest ~oath:`NoDeath [ with_floor `Piece ]));
-    check bool "a sworn quest with a piece and no floor" false
-      (validate_personal_quest (quest ~oath:`NoFlask [ reward `Piece ]));
+    check bool "a sworn quest with a sure armour cache" true
+      (validate_personal_quest (quest ~oath:`NoDeath [ with_floor `ArmourCache ]));
+    check bool "a sworn quest with an armour cache and no floor" false
+      (validate_personal_quest (quest ~oath:`NoFlask [ reward `ArmourCache ]));
     check bool "a sworn quest with another reward" false
-      (validate_personal_quest (quest ~oath:`NoFlask [ with_floor `Piece; reward ~gold:5 `Gold ]))
+      (validate_personal_quest (quest ~oath:`NoFlask [ with_floor `ArmourCache; reward ~gold:5 `Gold ]));
+    check bool "a quest paying both caches" false
+      (validate_personal_quest (quest [ reward ~weapons:[ weapon_ref; weapon_ref; weapon_ref ] `WeaponCache; reward `ArmourCache ]))
   ;;
 
   let test_vision_range_is_positive () =
@@ -2567,7 +2596,7 @@ let () =
       ("Level Growth Validation", level_growth_validation_tests);
       ("Body Radius Validation", body_radius_validation_tests);
       ("Drop Validation", drop_validation_tests);
-      ("Merchant Outfit Validation", merchant_outfit_tests);
+      ("Merchant Keeper Validation", merchant_keeper_tests);
       ("Block Validation", block_validation_tests);
       ("Chest Validation", chest_tests);
       ("Trigger Validation", trigger_validation_tests);

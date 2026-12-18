@@ -13,6 +13,7 @@ type status_effect_mechanic_type =
     | CrowdControl
     | Shield
     | Submerge
+    | HitShield
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -27,11 +28,19 @@ type status_effect_mechanic_internal =
     | CrowdControl of status_effect_mechanic_crowd_control
     | Shield of status_effect_mechanic_shield
     | Submerge of status_effect_mechanic_submerge
+    | HitShield of status_effect_mechanic_hit_shield
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
    oldest application first, and a drained shield ends (EndReason Consumed) *)
 type status_effect_mechanic_shield = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+(* A shell that takes one whole direct hit: each application absorbs the next damage hit from a body hostile to the
+   afflicted that is not dodged (a status tick never spends it), then ends (EndReason Consumed), oldest application
+   first. The magnitude is not used (Hard Shell curse, fey-rs#664) *)
+type status_effect_mechanic_hit_shield = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
 }
 
@@ -118,6 +127,9 @@ type status = {
   ?kind: damage_kind option;
   (* the effect on the afflicted character while the status lasts (see vfx.atd) *)
   ?vfx: status_vfx option;
+  (* The sound the client plays at the character when the status takes hold on it (a Sound with a `pack_sample`): its
+     first application, not another stack or a refresh while one is on, not a tick. Absent = silent (fey-rs#121) *)
+  ?apply_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
   (* true: the status stays on a character that dies and is revived (it still ends with its room or dungeon scope and
      its duration). Only a StatChange status: a hit over time, a control or a shield on the dead makes no sense. Absent
      or false: death clears it. *)

@@ -484,7 +484,9 @@ let minimal_curse =
           gold_multiplier = None;
           pack_traits = None;
           healing_multiplier = None;
-          price_multiplier = None
+          price_multiplier = None;
+          shells = None;
+          volatile = None
         }
       ]
   }
@@ -561,6 +563,7 @@ let minimal_status =
     break_burst = None;
     triggers = None;
     vfx = None;
+    apply_sound = None;
     keeps_through_death = None;
     kind = None;
     cannot_be_cleansed = None;
@@ -656,6 +659,8 @@ let minimal_character =
     female_death_sound = None;
     effort_sound = None;
     female_effort_sound = None;
+    aggro_sound = None;
+    call_sound = None;
     xp_chart = None;
     enrage = None;
     hunts_healers = None;
@@ -1117,8 +1122,8 @@ let minimal_anchor_zone =
 
 let minimal_anchor_internal : Data.Anchor_t.anchor_internal = `Zone minimal_anchor_zone
 
-(* A merchant whose outfit is [outfit] *)
-let minimal_anchor_merchant outfit : Data.Anchor_t.anchor_merchant =
+(* A merchant whose shop is kept by [keeper] *)
+let minimal_anchor_merchant keeper : Data.Anchor_t.anchor_merchant =
   let weights : Data.Drop_t.rarity_weights =
     { common = 1; uncommon = 0; rare = 0; epic = 0; legendary = 0 }
   in
@@ -1127,7 +1132,7 @@ let minimal_anchor_merchant outfit : Data.Anchor_t.anchor_merchant =
     metadata = minimal_metadata;
     transform = minimal_transform;
     model = "Cart";
-    outfit;
+    keeper;
     prices = { common = 1; uncommon = 1; rare = 1; epic = 1; legendary = 1 };
     sell_fraction = 0.2;
     commission_price = 1;
@@ -1172,6 +1177,7 @@ let minimal_stage =
   { Data.Stage_t.metadata = minimal_metadata;
     scene_name = "Scenes/Minimal/Minimal";
     theme = `Forest;
+    ambience = None;
     thumbnail_reference = None;
     anchors = [ minimal_anchor_reference ];
     quest = None;

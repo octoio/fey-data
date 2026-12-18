@@ -565,6 +565,59 @@ let test_a_delirium_quest_its_own_stage_does_not_bind_is_refused () =
   check bool (String.concat " | " bound) false (contains_error message bound)
 ;;
 
+(* A sound field of the data that names no Sound entity fails reference validation (fey-rs#121). *)
+let check_missing_sound_refused what definition =
+  let sound =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Sound;
+      key = "Missing";
+      id = "ownr:Sound:Missing:1"
+    }
+  in
+  let path, definition = definition sound in
+  let dataset = TestFixtures.create_dataset_with_definitions [ path, definition ] in
+  let validated = Validate.validate_entity_definitions dataset in
+  let expected = "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference sound in
+  check bool what true
+    (List.exists
+       (fun ({ error; _ } : Dataset.dataset_error) ->
+         match error with
+         | Some e ->
+           Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
+         | None -> false)
+       validated.errors)
+;;
+
+let test_a_stage_ambience_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown stage ambience fails reference validation" (fun sound ->
+    match minimal_stage_entity_definition with
+    | `Stage s -> "data/json/minimal.stage.json", `Stage { s with entity = { s.entity with ambience = Some sound } }
+    | _ -> fail "expected a stage fixture")
+;;
+
+let test_a_status_apply_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown status apply sound fails reference validation" (fun sound ->
+    match minimal_status_entity_definition with
+    | `Status s -> "data/json/minimal.status.json", `Status { s with entity = { s.entity with apply_sound = Some sound } }
+    | _ -> fail "expected a status fixture")
+;;
+
+let test_an_aggro_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown aggro sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with aggro_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
+let test_a_call_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown call sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with call_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
 let test_an_effort_sound_naming_no_sound_is_refused () =
   let effort_sound =
     { minimal_entity_reference with
@@ -812,18 +865,14 @@ let test_nest_and_escalation_name_their_references () =
     (refs (portal (Some (reference `Character))))
 ;;
 
-let test_merchant_outfit_is_a_reference () =
+let test_merchant_keeper_is_a_reference () =
   let reference entity_type = { minimal_entity_reference with Data.Common_t.entity_type } in
-  let merchant outfit =
-    anchor_entity_definition (`Merchant (minimal_anchor_merchant outfit))
-  in
-  let n d = List.length (Dataset.extract_entity_reference_from_entity_definition d) in
-  check int "a bare merchant names nothing" 0 (n (merchant []));
+  let merchant = anchor_entity_definition (`Merchant (minimal_anchor_merchant (reference `Character))) in
   check
     int
-    "an outfit names each piece, so a missing piece fails the existence check"
-    2
-    (n (merchant [ reference `Equipment; reference `Equipment ]))
+    "a merchant names its keeper, so a missing keeper fails the existence check"
+    1
+    (List.length (Dataset.extract_entity_reference_from_entity_definition merchant))
 ;;
 
 let test_character_starting_kit_is_a_reference () =
@@ -1078,6 +1127,99 @@ let free_skill_errors ?(quality = `None) ?(auto = false) ?(listed = true) ?(weap
     else []
   in
   Validate.free_skill_error_messages ([ skill; character ] @ weapons)
+;;
+
+(* fey-rs #674: a character's pool of one quest paying [kinds] (weight [weight]), sworn or not *)
+let personal_pool_errors ?(weight = None) ?(oath = None) kinds =
+  let reward kind : Data.Personal_quest_t.personal_reward =
+    { kind; weight; weapons = None; gold = (if kind = `Gold then Some 20 else None); text = None; min_quality = None }
+  in
+  let quest : Data.Entity_t.entity_definition_internal =
+    `PersonalQuest
+      { Data.Entity_t.owner = "ownr"; entity_type = `PersonalQuest; key = "Hunt"; version = 1;
+        id = "ownr:PersonalQuest:Hunt:1";
+        entity = { minimal_personal_quest with rewards = List.map reward kinds; oath } }
+  in
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.personal_quests = Some [ Dataset.entity_reference_of_entity_definition quest ] } }
+  in
+  Validate.personal_pool_error_messages [ quest; character ]
+;;
+
+let test_every_plain_quest_of_a_pool_pays_a_book_and_a_cache () =
+  check (list string) "a book and an armour cache pass" [] (personal_pool_errors [ `ArmourCache; `SkillBook; `Gold ]);
+  check (list string) "a book and a weapon cache pass" [] (personal_pool_errors [ `WeaponCache; `SkillBook ]);
+  check (list string) "no book, named"
+    [ "Character C: the personal quest Hunt of its pool pays no skill book; every plain quest of a pool pays a \
+       skill book and a cache, so every offer holds both (fey-rs #674)" ]
+    (personal_pool_errors [ `ArmourCache; `Gold ]);
+  check int "no cache" 1 (List.length (personal_pool_errors [ `SkillBook; `Gold ]));
+  check int "gold only: both missing" 2 (List.length (personal_pool_errors [ `Gold ]));
+  check int "a weight of zero pays nothing" 2
+    (List.length (personal_pool_errors ~weight:(Some 0) [ `ArmourCache; `SkillBook ]));
+  check (list string) "a sworn quest pays only its cache" []
+    (personal_pool_errors ~oath:(Some `NoDeath) [ `ArmourCache ])
+;;
+
+(* A carried prop's body may not overlap its walker's (fey-rs #589): an Adventurer (0.4) with a cart disc of 0.55
+   needs its centre 0.95 away; the merchant's cart sits exactly there *)
+let carried_body_errors ~z ~radius =
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.character_type = `Adventurer;
+            body_radius = None;
+            variant = None;
+            carried_prop =
+              Some { prop = "Cart"; x = 0.; z; yaw = None; scale = None; body_radius = radius } } }
+  in
+  Validate.carried_body_error_messages [ character ]
+;;
+
+let test_a_carried_body_that_overlaps_its_walker_is_refused () =
+  check (list string) "touching passes" [] (carried_body_errors ~z:(-0.95) ~radius:(Some 0.55));
+  check (list string) "no body passes" [] (carried_body_errors ~z:(-0.2) ~radius:None);
+  check (list string) "overlap, named"
+    [ "Character C: the carried prop's body (radius 0.6 at 0.95 from the centre) overlaps the character's own body \
+       (radius 0.4); it needs 1" ]
+    (carried_body_errors ~z:(-0.95) ~radius:(Some 0.6))
+;;
+
+(* An anchor's scale is the size its model is drawn at (fey-rs#675) *)
+let anchor_scale_errors anchor (x, y, z) =
+  let scale : Data.Common_t.vector3 = { x; y; z } in
+  let transform = { Test_fixtures.minimal_transform with scale } in
+  let entity : Data.Anchor_t.anchor_internal =
+    match anchor with
+    | `Merchant -> `Merchant { (Test_fixtures.minimal_anchor_merchant Test_fixtures.minimal_entity_reference) with transform }
+    | `Zone -> `Zone { Test_fixtures.minimal_anchor_zone with transform }
+  in
+  Validate.anchor_scale_error_messages
+    [ `Anchor
+        { Data.Entity_t.owner = "ownr"; entity_type = `Anchor; key = "A"; version = 1; id = "ownr:Anchor:A:1";
+          entity } ]
+;;
+
+let test_an_anchor_scale_is_uniform_above_zero_and_1_on_a_chest_lever_or_zone () =
+  check (list string) "a cart at three quarters" [] (anchor_scale_errors `Merchant (0.75, 0.75, 0.75));
+  check (list string) "a zone at its pack's size" [] (anchor_scale_errors `Zone (1., 1., 1.));
+  check (list string) "a stretched cart, named"
+    [ "Anchor A: the scale its model is drawn at is uniform and above 0" ]
+    (anchor_scale_errors `Merchant (1., 2., 1.));
+  check (list string) "a cart of no size, named"
+    [ "Anchor A: the scale its model is drawn at is uniform and above 0" ]
+    (anchor_scale_errors `Merchant (0., 0., 0.));
+  check (list string) "a scaled zone, named"
+    [ "Anchor A: a chest, a lever or a zone stands at its pack's size; its scale is 1" ]
+    (anchor_scale_errors `Zone (2., 2., 2.))
 ;;
 
 let test_a_free_skill_is_refused_unless_it_is_a_basic_attack () =
@@ -3078,6 +3220,14 @@ let dataset_tests =
       test_interrupt_with_an_unknown_blocking_status_is_rejected;
     test_case "An effort sound naming no sound is refused" `Quick
       test_an_effort_sound_naming_no_sound_is_refused;
+    test_case "A stage ambience naming no sound is refused" `Quick
+      test_a_stage_ambience_naming_no_sound_is_refused;
+    test_case "A status apply sound naming no sound is refused" `Quick
+      test_a_status_apply_sound_naming_no_sound_is_refused;
+    test_case "An aggro sound naming no sound is refused" `Quick
+      test_an_aggro_sound_naming_no_sound_is_refused;
+    test_case "A call sound naming no sound is refused" `Quick
+      test_a_call_sound_naming_no_sound_is_refused;
     test_case
       "Extract entity reference from quest"
       `Quick
@@ -3096,7 +3246,7 @@ let dataset_tests =
       test_channel_names_its_anchors_and_spawns;
     test_case "A channel needs Zone anchors" `Quick test_channel_needs_zone_anchors;
     test_case "A channel round trips through JSON" `Quick test_channel_round_trips_through_json;
-    test_case "Merchant outfit is a reference" `Quick test_merchant_outfit_is_a_reference;
+    test_case "Merchant keeper is a reference" `Quick test_merchant_keeper_is_a_reference;
     test_case
       "Character starting kit is a reference"
       `Quick
@@ -3129,6 +3279,18 @@ let dataset_tests =
       "Only what never attacks goes without an auto attack"
       `Quick
       test_only_what_never_attacks_goes_without_an_auto_attack;
+    test_case
+      "An anchor's scale is uniform above 0 and 1 on a chest, lever or zone"
+      `Quick
+      test_an_anchor_scale_is_uniform_above_zero_and_1_on_a_chest_lever_or_zone;
+    test_case
+      "A carried body that overlaps its walker is refused"
+      `Quick
+      test_a_carried_body_that_overlaps_its_walker_is_refused;
+    test_case
+      "Every plain quest of a personal pool pays a book and a cache"
+      `Quick
+      test_every_plain_quest_of_a_pool_pays_a_book_and_a_cache;
     test_case
       "A free skill is refused unless it is a basic attack"
       `Quick
