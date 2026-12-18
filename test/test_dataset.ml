@@ -1133,6 +1133,43 @@ let free_skill_errors ?(quality = `None) ?(auto = false) ?(listed = true) ?(weap
   Validate.free_skill_error_messages ([ skill; character ] @ weapons)
 ;;
 
+(* fey-rs #674: a character's pool of one quest paying [kinds] (weight [weight]), sworn or not *)
+let personal_pool_errors ?(weight = None) ?(oath = None) kinds =
+  let reward kind : Data.Personal_quest_t.personal_reward =
+    { kind; weight; weapons = None; gold = (if kind = `Gold then Some 20 else None); text = None; min_quality = None }
+  in
+  let quest : Data.Entity_t.entity_definition_internal =
+    `PersonalQuest
+      { Data.Entity_t.owner = "ownr"; entity_type = `PersonalQuest; key = "Hunt"; version = 1;
+        id = "ownr:PersonalQuest:Hunt:1";
+        entity = { minimal_personal_quest with rewards = List.map reward kinds; oath } }
+  in
+  let character : Data.Entity_t.entity_definition_internal =
+    `Character
+      { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
+        id = "ownr:Character:C:1";
+        entity =
+          { minimal_character with
+            Data.Character_t.personal_quests = Some [ Dataset.entity_reference_of_entity_definition quest ] } }
+  in
+  Validate.personal_pool_error_messages [ quest; character ]
+;;
+
+let test_every_plain_quest_of_a_pool_pays_a_book_and_a_cache () =
+  check (list string) "a book and an armour cache pass" [] (personal_pool_errors [ `ArmourCache; `SkillBook; `Gold ]);
+  check (list string) "a book and a weapon cache pass" [] (personal_pool_errors [ `WeaponCache; `SkillBook ]);
+  check (list string) "no book, named"
+    [ "Character C: the personal quest Hunt of its pool pays no skill book; every plain quest of a pool pays a \
+       skill book and a cache, so every offer holds both (fey-rs #674)" ]
+    (personal_pool_errors [ `ArmourCache; `Gold ]);
+  check int "no cache" 1 (List.length (personal_pool_errors [ `SkillBook; `Gold ]));
+  check int "gold only: both missing" 2 (List.length (personal_pool_errors [ `Gold ]));
+  check int "a weight of zero pays nothing" 2
+    (List.length (personal_pool_errors ~weight:(Some 0) [ `ArmourCache; `SkillBook ]));
+  check (list string) "a sworn quest pays only its cache" []
+    (personal_pool_errors ~oath:(Some `NoDeath) [ `ArmourCache ])
+;;
+
 (* A carried prop's body may not overlap its walker's (fey-rs #589): an Adventurer (0.4) with a cart disc of 0.55
    needs its centre 0.95 away; the merchant's cart sits exactly there *)
 let carried_body_errors ~z ~radius =
@@ -3221,6 +3258,10 @@ let dataset_tests =
       "A carried body that overlaps its walker is refused"
       `Quick
       test_a_carried_body_that_overlaps_its_walker_is_refused;
+    test_case
+      "Every plain quest of a personal pool pays a book and a cache"
+      `Quick
+      test_every_plain_quest_of_a_pool_pays_a_book_and_a_cache;
     test_case
       "A free skill is refused unless it is a basic attack"
       `Quick
