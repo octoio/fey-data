@@ -1166,9 +1166,9 @@ let test_every_plain_quest_of_a_pool_pays_a_book_and_a_cache () =
     (personal_pool_errors ~oath:(Some `NoDeath) [ `ArmourCache ])
 ;;
 
-(* A carried prop's body may not overlap its walker's (fey-rs #589): an Adventurer (0.4) with a cart disc of 0.55
-   needs its centre 0.95 away; the merchant's cart sits exactly there *)
-let carried_body_errors ~z ~radius =
+(* No disc of a carried prop's body may overlap its walker's (fey-rs #589): an Adventurer (0.4) with a cart disc of
+   0.55 needs its centre 0.95 away; the merchant's front disc sits exactly there, his tail disc further back *)
+let carried_body_errors bodies =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
       { Data.Entity_t.owner = "ownr"; entity_type = `Character; key = "C"; version = 1;
@@ -1178,19 +1178,35 @@ let carried_body_errors ~z ~radius =
             Data.Character_t.character_type = `Adventurer;
             body_radius = None;
             variant = None;
-            carried_prop =
-              Some { prop = "Cart"; x = 0.; z; yaw = None; scale = None; body_radius = radius } } }
+            carried_prop = Some { prop = "Cart"; x = 0.; z = 0.; yaw = None; scale = None; bodies } } }
   in
   Validate.carried_body_error_messages [ character ]
 ;;
 
+let disc z radius : Data.Character_t.carried_body = { x = 0.; z; radius }
+
 let test_a_carried_body_that_overlaps_its_walker_is_refused () =
-  check (list string) "touching passes" [] (carried_body_errors ~z:(-0.95) ~radius:(Some 0.55));
-  check (list string) "no body passes" [] (carried_body_errors ~z:(-0.2) ~radius:None);
+  check (list string) "touching passes" [] (carried_body_errors (Some [ disc (-0.95) 0.55 ]));
+  check (list string) "front and tail pass" [] (carried_body_errors (Some [ disc (-0.95) 0.55; disc (-1.2) 0.55 ]));
+  check (list string) "no body passes" [] (carried_body_errors None);
+  check (list string) "an empty body passes" [] (carried_body_errors (Some []));
   check (list string) "overlap, named"
-    [ "Character C: the carried prop's body (radius 0.6 at 0.95 from the centre) overlaps the character's own body \
-       (radius 0.4); it needs 1" ]
-    (carried_body_errors ~z:(-0.95) ~radius:(Some 0.6))
+    [ "Character C: a disc of the carried prop's body (radius 0.6 at 0.95 from the centre) overlaps the character's \
+       own body (radius 0.4); it needs 1" ]
+    (carried_body_errors (Some [ disc (-0.95) 0.6 ]));
+  check (list string) "a second disc that overlaps, named"
+    [ "Character C: a disc of the carried prop's body (radius 0.55 at 0.5 from the centre) overlaps the character's \
+       own body (radius 0.4); it needs 0.95" ]
+    (carried_body_errors (Some [ disc (-1.2) 0.55; disc (-0.5) 0.55 ]))
+;;
+
+(* A carried prop's body has at most four discs (fey-rs #589): four pass, a fifth is named *)
+let test_a_carried_body_of_more_than_four_discs_is_refused () =
+  let tail n = List.init n (fun i -> disc (-0.95 -. (0.1 *. float_of_int i)) 0.55) in
+  check (list string) "four pass" [] (carried_body_errors (Some (tail 4)));
+  check (list string) "five, named"
+    [ "Character C: the carried prop's body has 5 discs, at most 4 (each is a collider every tick)" ]
+    (carried_body_errors (Some (tail 5)))
 ;;
 
 (* An anchor's scale is the size its model is drawn at (fey-rs#675) *)
@@ -3287,6 +3303,10 @@ let dataset_tests =
       "A carried body that overlaps its walker is refused"
       `Quick
       test_a_carried_body_that_overlaps_its_walker_is_refused;
+    test_case
+      "A carried body of more than four discs is refused"
+      `Quick
+      test_a_carried_body_of_more_than_four_discs_is_refused;
     test_case
       "Every plain quest of a personal pool pays a book and a cache"
       `Quick
