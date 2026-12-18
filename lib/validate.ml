@@ -1722,15 +1722,26 @@ let character_radius (c : Data.Character_t.character) =
          c.variant
 ;;
 
-(* No disc of a carried prop's body may overlap its walker's (fey-rs #589): each centre stands at least the two radii
-   from his, or the stage would push him off his own cart every tick *)
+(* A carried prop's body has at most [Data.Validation.max_carried_bodies] discs, and none may overlap its walker's
+   (fey-rs #589): each centre stands at least the two radii from his, or the stage would push him off his own cart
+   every tick *)
 let carried_body_error_messages definitions =
   List.concat_map
     (fun (definition : Data.Entity_t.entity_definition_internal) ->
       match definition with
       | `Character { key; entity = { carried_prop = Some { bodies = Some bodies; _ }; _ } as c; _ } ->
         let walker = character_radius c in
-        List.filter_map
+        let count = List.length bodies in
+        (if count > Data.Validation.max_carried_bodies
+         then
+           [ Printf.sprintf
+               "Character %s: the carried prop's body has %d discs, at most %d (each is a collider every tick)"
+               key
+               count
+               Data.Validation.max_carried_bodies
+           ]
+         else [])
+        @ List.filter_map
           (fun (b : Data.Character_t.carried_body) ->
             let distance = Float.hypot b.x b.z in
             if distance +. 1e-9 >= walker +. b.radius (* touching passes: 0.4 +. 0.55 is a hair above 0.95 *)

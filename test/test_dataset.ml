@@ -1200,6 +1200,15 @@ let test_a_carried_body_that_overlaps_its_walker_is_refused () =
     (carried_body_errors (Some [ disc (-1.2) 0.55; disc (-0.5) 0.55 ]))
 ;;
 
+(* A carried prop's body has at most four discs (fey-rs #589): four pass, a fifth is named *)
+let test_a_carried_body_of_more_than_four_discs_is_refused () =
+  let tail n = List.init n (fun i -> disc (-0.95 -. (0.1 *. float_of_int i)) 0.55) in
+  check (list string) "four pass" [] (carried_body_errors (Some (tail 4)));
+  check (list string) "five, named"
+    [ "Character C: the carried prop's body has 5 discs, at most 4 (each is a collider every tick)" ]
+    (carried_body_errors (Some (tail 5)))
+;;
+
 (* An anchor's scale is the size its model is drawn at (fey-rs#675) *)
 let anchor_scale_errors anchor (x, y, z) =
   let scale : Data.Common_t.vector3 = { x; y; z } in
@@ -3294,6 +3303,10 @@ let dataset_tests =
       "A carried body that overlaps its walker is refused"
       `Quick
       test_a_carried_body_that_overlaps_its_walker_is_refused;
+    test_case
+      "A carried body of more than four discs is refused"
+      `Quick
+      test_a_carried_body_of_more_than_four_discs_is_refused;
     test_case
       "Every plain quest of a personal pool pays a book and a cache"
       `Quick
