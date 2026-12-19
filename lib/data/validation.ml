@@ -152,10 +152,10 @@ let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   | Some false | None -> true
 ;;
 
-(* A dash needs a length and a duration; the instant moves take none *)
+(* A dash or a retreat needs a length and a duration; the instant moves take none *)
 let validate_move_node (node : Skill_t.skill_action_move_node) =
   match node.mode with
-  | `Dash -> node.distance > 0. && node.duration > 0.
+  | `Dash | `Retreat -> node.distance > 0. && node.duration > 0.
   | `Blink | `ShadowStep -> node.distance > 0. && node.duration = 0.
   | `Swap -> node.distance = 0. && node.duration = 0.
 ;;
