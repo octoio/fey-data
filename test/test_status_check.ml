@@ -253,16 +253,28 @@ let test_a_control_status_owns_no_duration () =
    | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
    | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
   check int "a Control status too" 1
-    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle }) ]));
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; swap_guard = None }) ]));
   check int "a StatChange status may own one" 0
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
+;;
+
+let test_only_swap_with_source_accepts_a_guard () =
+  let swap_guard = Some { Data.Status_t.effects = [ effect "Ward" 1. ]; recall_fraction = 0.2 } in
+  let accepts mode =
+    let mechanic = `Control { Data.Status_t.mechanic_type = `Control; mode; swap_guard } in
+    Data.Validation.validate_status { minimal_status with mechanic }
+  in
+  check bool "swap" true (accepts `SwapWithSource);
+  check bool "shuffle" false (accepts `Shuffle);
+  check bool "dominate" false (accepts `Dominate)
 ;;
 
 let () =
   run
     "status_check"
     [ ( "status_check",
-        [ test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
+        [ test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
+          test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
           test_case "A mechanism named after a stat is caught" `Quick test_a_mechanism_named_after_a_stat_is_caught;
           test_case "Gain and loss are two meanings" `Quick test_a_status_applied_as_gain_and_loss_is_two_meanings;
           test_case "The picture agrees with the direction" `Quick test_the_picture_agrees_with_the_direction;

@@ -19,13 +19,13 @@ type trait_multiplier = {
 (* Applied to the body at its spawn, then every [every] seconds while it lives. Each effect targets Self. *)
 type renewed_effects = {
   every: float <ocaml valid="Validation.float_min 1.">;
-  effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+  effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
 }
 
 (* Applied once, the first time the body's health falls under [below] of its maximum. Each effect targets Self. *)
 type low_health_effects = {
   below: float <ocaml valid="Validation.validate_low_health_below">;
-  effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+  effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
 }
 
 (* A trait a monster pack carries in a cursed run (a curse rank's [pack_traits], curse.atd; fey-rs #53, #591): every member of the

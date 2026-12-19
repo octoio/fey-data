@@ -1608,19 +1608,19 @@ module EnrageValidationTests = struct
     }
   ;;
 
-  let test_validate_enrage_effects () =
-    check bool "empty list" false (validate_enrage_effects []);
-    check bool "one self effect" true (validate_enrage_effects [ effect () ]);
+  let test_validate_self_effects () =
+    check bool "empty list" false (validate_self_effects []);
+    check bool "one self effect" true (validate_self_effects [ effect () ]);
     check
       bool
       "dispel is invalid"
       false
-      (validate_enrage_effects [ effect ~dispel:true () ]);
+      (validate_self_effects [ effect ~dispel:true () ]);
     check
       bool
       "a circle is invalid"
       false
-      (validate_enrage_effects
+      (validate_self_effects
          [ effect
              ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
              ()
@@ -1668,9 +1668,9 @@ let level_growth_validation_tests =
 ;;
 
 let enrage_validation_tests =
-  [ ( "validate_enrage_effects",
+  [ ( "validate_self_effects",
       `Quick,
-      EnrageValidationTests.test_validate_enrage_effects )
+      EnrageValidationTests.test_validate_self_effects )
   ]
 ;;
 

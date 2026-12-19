@@ -59,13 +59,22 @@ type status_effect_mechanic_hit_over_time = {
 (* How a Control status moves controllers while it lasts (the Chrono duration of the status effect is the time) *)
 type status_control_mode =
     [ Shuffle         (* the controllers of the afflicted characters rotate among them *)
-    | SwapWithSource  (* the caster and the first afflicted character exchange controllers *)
+    | SwapWithSource  (* a player borrows a monster, other pairs exchange controllers *)
     | Dominate        (* the caster takes control of the afflicted character; a player caster's own body idles *)
     ]
+
+type status_effect <ocaml from="Effect"> = abstract
+
+(* While a player borrows a monster, guard the idle caster until the group ends. *)
+type swap_guard = {
+    effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
+    recall_fraction: float <ocaml valid="Validation.float_share">;
+}
 
 type status_effect_mechanic_control = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
     mode: status_control_mode;
+    ?swap_guard: swap_guard option;
 }
 
 (* What a CrowdControl status takes away from the afflicted while it lasts. A slow is not one of these: it is a StatChange on MovementSpeedModifier (a percentage). *)

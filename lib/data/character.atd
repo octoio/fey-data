@@ -45,7 +45,7 @@ type character_variant =
    the fight does. Absent = no enrage timer. *)
 type enrage = {
   after: float <ocaml valid="Validation.float_min 1.">;
-  effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+  effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
 }
 
 (* The level cap of a character. [max_level] caps the character level: XP stops accruing there. A level gives no stats
