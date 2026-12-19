@@ -250,11 +250,12 @@ let validate_skill (skill : Skill_t.skill) =
 let validate_execute_bonus (b : Effect_t.execute_bonus) = b.below > 0. && b.below <= 1. && b.factor >= 1.
 
 (* A revive stands up the selected dead ally: one scaler whose base is the percent (above 0, at most 100) of its
-   maximum health and mana it returns with. Only a Damage hit executes, knocks back, pulls or drains (a share in (0, 5]), a knockback or a pull
+   maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls or drains (a share in (0, 5]), a knockback or a pull
    is a positive distance and a hit has not both *)
 let validate_hit_effect (effect : Effect_t.hit_effect) =
   let damage_only =
     effect.execute = None
+    && effect.from_behind = None
     && effect.knockback = None
     && effect.pull = None
     && effect.mana_on_hit = None
@@ -280,6 +281,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && positive effect.pull
     && positive effect.mana_on_hit
     && Option.fold ~none:true ~some:(fun d -> d > 0. && d <= 5.) effect.drain
+    && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
     && (effect.knockback = None || effect.pull = None)
     && share_ok
   | `Heal -> damage_only && share_ok

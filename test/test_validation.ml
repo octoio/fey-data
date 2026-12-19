@@ -1335,6 +1335,7 @@ module ReviveHitValidationTests = struct
     ?(mechanic = selected)
     ?school
     ?execute
+    ?from_behind
     ?knockback
     ?pull
     ?mana_on_hit
@@ -1352,6 +1353,7 @@ module ReviveHitValidationTests = struct
       can_miss = false;
       school;
       execute;
+      from_behind;
       knockback;
       pull;
       mana_on_hit;
@@ -1443,6 +1445,17 @@ module ReviveHitValidationTests = struct
     check bool "a drain above five" false (validate_hit_effect (damage ~drain:5.5 [ scaler 5. ]));
     check bool "a drain on a heal" false
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~drain:1. [ scaler 5. ]))
+  ;;
+
+  let test_from_behind () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a bonus from behind on a damage hit" true (validate_hit_effect (damage ~from_behind:2.5 [ scaler 5. ]));
+    check bool "the least bonus from behind" true (validate_hit_effect (damage ~from_behind:1. [ scaler 5. ]));
+    check bool "the most bonus from behind" true (validate_hit_effect (damage ~from_behind:5. [ scaler 5. ]));
+    check bool "a bonus from behind below one" false (validate_hit_effect (damage ~from_behind:0.9 [ scaler 5. ]));
+    check bool "a bonus from behind above five" false (validate_hit_effect (damage ~from_behind:5.5 [ scaler 5. ]));
+    check bool "a bonus from behind on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~from_behind:2. [ scaler 5. ]))
   ;;
 
   let test_trigger_share () =
@@ -1561,6 +1574,7 @@ let revive_hit_validation_tests =
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
+    "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
     "trigger share", `Quick, ReviveHitValidationTests.test_trigger_share;
     ( "a_share_inside_a_trigger_is_accepted",
       `Quick,
@@ -2290,6 +2304,7 @@ module TriggerValidationTests = struct
       can_miss = true;
       school = None;
       execute = None;
+      from_behind = None;
       knockback = None;
       pull = None;
       mana_on_hit = None;
