@@ -113,6 +113,8 @@ type damage_kind =
    never mitigated; its school only labels the breakdown. Any other hit type with a school is an error.
    [execute] (Damage hits only): see execute_bonus. [knockback] (Damage hits only): units a target that survives the
    hit is pushed straight away from the caster, stopped by obstacles and the stage bounds (positive).
+   [from_behind] (Damage hits only): the factor of the damage when the dealer stands behind the target, i.e. on the
+   far side of the target's facing (at least 1, at most 5; a structure has no back).
    [pull] (Damage hits only, not with a knockback): up to this many units a target that survives the hit is dragged
    into the water: toward the wet point nearest to it that lies clear of the caster's body (it stays when it is in
    water already). With no water that near it is dragged back the way the caster came, i.e. straight behind the
@@ -120,6 +122,8 @@ type damage_kind =
    motion), stopped short of obstacles (positive).
    [mana_on_hit] (Damage hits only): mana the caster gets for each target this hit lands on (not dodged), added to
    its mana up to the maximum (positive).
+   [drain] (Damage hits only): the share of the Health this hit takes from each target that heals the dealer; 1.0 = all
+   of it (above 0, at most 5).
    [kind]: the family of this hit when it differs from its owner's. Absent: the kind of the skill or status whose
    node, trigger or tick it is, else Physical (a hit of an item's trigger). *)
 type hit_effect = {
@@ -132,9 +136,11 @@ type hit_effect = {
   can_miss: bool;
   ?school: damage_school option;
   ?execute: execute_bonus option;
+  ?from_behind: float option;
   ?knockback: float option;
   ?pull: float option;
   ?mana_on_hit: float option;
+  ?drain: float option;
   ?kind: damage_kind option;
   (* only in a trigger's effects, on a Damage or Heal hit, in (0, 2]: the hit adds this share of the raw amount
      (before mitigation, after the attacker's own factors, crit included) of the hit that fired the trigger to

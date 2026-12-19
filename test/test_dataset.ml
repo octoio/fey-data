@@ -2468,9 +2468,11 @@ let strike_skill_definition key ~strikes ~hit_delay =
               can_miss = false;
               school = None;
               execute = None;
+              from_behind = None;
               knockback = None;
               pull = None;
               mana_on_hit = None;
+              drain = None;
               kind = None;
               trigger_share = None
             }

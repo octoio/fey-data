@@ -158,13 +158,15 @@ type skill_action_projectile_node = {
 (* Movement of the caster (docs/systems/movement.md in fey-rs). [Dash] runs [distance] units towards the aimed
    ground point over [duration] seconds, through bodies, and ends outside them. [Blink] appears at the aimed ground
    point, at most [distance] units away. [ShadowStep] appears [distance] units behind the selected target (on the
-   far side from the caster). [Swap] trades places with the selected character. The instant modes take no duration;
-   Swap takes no distance *)
+   far side from the caster). [Swap] trades places with the selected character. [Retreat] runs [distance] units
+   straight away from the selected target over [duration] seconds, like a Dash, and keeps the caster facing the
+   target. The instant modes take no duration; Swap takes no distance *)
 type skill_move_mode =
   [ Dash
   | Blink
   | ShadowStep
   | Swap
+  | Retreat
   ]
 
 type skill_action_move_node = {

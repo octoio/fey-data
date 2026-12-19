@@ -861,7 +861,10 @@ module MoveNodeValidationTests = struct
     check bool "blink is instant" false (validate_move_node (move `Blink 8. 0.2));
     check bool "shadow step" true (validate_move_node (move `ShadowStep 1.5 0.));
     check bool "swap" true (validate_move_node (move `Swap 0. 0.));
-    check bool "swap takes no distance" false (validate_move_node (move `Swap 2. 0.))
+    check bool "swap takes no distance" false (validate_move_node (move `Swap 2. 0.));
+    check bool "retreat" true (validate_move_node (move `Retreat 5. 0.25));
+    check bool "retreat needs a duration" false (validate_move_node (move `Retreat 5. 0.));
+    check bool "retreat needs a length" false (validate_move_node (move `Retreat 0. 0.25))
   ;;
 
   let test_validate_charges () =
@@ -1335,9 +1338,11 @@ module ReviveHitValidationTests = struct
     ?(mechanic = selected)
     ?school
     ?execute
+    ?from_behind
     ?knockback
     ?pull
     ?mana_on_hit
+    ?drain
     ?trigger_share
     scalers
     : Data.Effect_t.hit_effect
@@ -1351,9 +1356,11 @@ module ReviveHitValidationTests = struct
       can_miss = false;
       school;
       execute;
+      from_behind;
       knockback;
       pull;
       mana_on_hit;
+      drain;
       kind = None;
       trigger_share
     }
@@ -1431,6 +1438,27 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (damage ~mana_on_hit:0. [ scaler 5. ]));
     check bool "mana on a heal" false
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~mana_on_hit:1. [ scaler 5. ]))
+  ;;
+
+  let test_drain () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a drain on a damage hit" true (validate_hit_effect (damage ~drain:1. [ scaler 5. ]));
+    check bool "the most drain" true (validate_hit_effect (damage ~drain:5. [ scaler 5. ]));
+    check bool "no drain" false (validate_hit_effect (damage ~drain:0. [ scaler 5. ]));
+    check bool "a drain above five" false (validate_hit_effect (damage ~drain:5.5 [ scaler 5. ]));
+    check bool "a drain on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~drain:1. [ scaler 5. ]))
+  ;;
+
+  let test_from_behind () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a bonus from behind on a damage hit" true (validate_hit_effect (damage ~from_behind:2.5 [ scaler 5. ]));
+    check bool "the least bonus from behind" true (validate_hit_effect (damage ~from_behind:1. [ scaler 5. ]));
+    check bool "the most bonus from behind" true (validate_hit_effect (damage ~from_behind:5. [ scaler 5. ]));
+    check bool "a bonus from behind below one" false (validate_hit_effect (damage ~from_behind:0.9 [ scaler 5. ]));
+    check bool "a bonus from behind above five" false (validate_hit_effect (damage ~from_behind:5.5 [ scaler 5. ]));
+    check bool "a bonus from behind on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~from_behind:2. [ scaler 5. ]))
   ;;
 
   let test_trigger_share () =
@@ -1548,6 +1576,8 @@ let revive_hit_validation_tests =
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
+    "drain", `Quick, ReviveHitValidationTests.test_drain;
+    "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
     "trigger share", `Quick, ReviveHitValidationTests.test_trigger_share;
     ( "a_share_inside_a_trigger_is_accepted",
       `Quick,
@@ -2277,9 +2307,11 @@ module TriggerValidationTests = struct
       can_miss = true;
       school = None;
       execute = None;
+      from_behind = None;
       knockback = None;
       pull = None;
       mana_on_hit = None;
+      drain = None;
       kind = None;
       trigger_share = None
     }
