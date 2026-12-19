@@ -568,6 +568,7 @@ let minimal_status =
     keeps_through_death = None;
     kind = None;
     cannot_be_cleansed = None;
+    fixed_strength = None;
     duration = None
   }
 ;;
