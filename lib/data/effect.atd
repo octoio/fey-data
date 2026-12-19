@@ -113,6 +113,8 @@ type damage_kind =
    never mitigated; its school only labels the breakdown. Any other hit type with a school is an error.
    [execute] (Damage hits only): see execute_bonus. [knockback] (Damage hits only): units a target that survives the
    hit is pushed straight away from the caster, stopped by obstacles and the stage bounds (positive).
+   [from_behind] (Damage hits only): the factor of the damage when the dealer stands behind the target, i.e. on the
+   far side of the target's facing (at least 1, at most 5; a structure has no back).
    [pull] (Damage hits only, not with a knockback): up to this many units a target that survives the hit is dragged
    into the water: toward the wet point nearest to it that lies clear of the caster's body (it stays when it is in
    water already). With no water that near it is dragged back the way the caster came, i.e. straight behind the
@@ -134,6 +136,7 @@ type hit_effect = {
   can_miss: bool;
   ?school: damage_school option;
   ?execute: execute_bonus option;
+  ?from_behind: float option;
   ?knockback: float option;
   ?pull: float option;
   ?mana_on_hit: float option;
