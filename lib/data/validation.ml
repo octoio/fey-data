@@ -379,6 +379,11 @@ let validate_keeps_through_death (s : Status_t.status) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (s.fixed_strength <> Some true
+      ||
+      match s.mechanic with
+      | `StatChange _ | `Shield _ | `HitOverTime _ -> true
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
