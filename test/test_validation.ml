@@ -1929,6 +1929,16 @@ module ConeAndBurstValidationTests = struct
     check bool "not a number" false (validate_break_burst (Some Float.nan))
   ;;
 
+  let test_fixed_strength () =
+    List.iter
+      (fun fixed_strength ->
+        let status = { Test_fixtures.minimal_status with fixed_strength; duration = Some 6. } in
+        let parsed = Data.Status_j.status_of_string (Data.Status_j.string_of_status status) in
+        check (option bool) "optional fixed strength" fixed_strength parsed.fixed_strength;
+        check bool "valid status" true (validate_status parsed))
+      [ None; Some false; Some true ]
+  ;;
+
   let test_keeps_through_death () =
     let status keeps mechanic = { Test_fixtures.minimal_status with keeps_through_death = keeps; mechanic } in
     let stat_change = Test_fixtures.minimal_status.mechanic in
@@ -1944,6 +1954,7 @@ end
 let cone_and_burst_validation_tests =
   [ "cone", `Quick, ConeAndBurstValidationTests.test_cone;
     "break_burst", `Quick, ConeAndBurstValidationTests.test_break_burst;
+    "fixed_strength", `Quick, ConeAndBurstValidationTests.test_fixed_strength;
     "keeps_through_death", `Quick, ConeAndBurstValidationTests.test_keeps_through_death
   ]
 ;;
