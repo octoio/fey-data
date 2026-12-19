@@ -67,7 +67,7 @@ type status_effect <ocaml from="Effect"> = abstract
 
 (* While a player borrows a monster, guard the idle caster until the group ends. *)
 type swap_guard = {
-    effects: status_effect list <ocaml valid="Validation.validate_enrage_effects">;
+    effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
     recall_fraction: float <ocaml valid="Validation.float_share">;
 }
 

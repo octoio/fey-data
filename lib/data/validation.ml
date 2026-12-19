@@ -299,9 +299,8 @@ let validate_status_effect (effect : Effect_t.status_effect) =
   | Some false | None -> true
 ;;
 
-(* An enrage applies its effects to the monster itself: at least one, each applying (not dispelling) a
-   status to Self *)
-let validate_enrage_effects (effects : Effect_t.status_effect list) =
+(* At least one effect, each applying a status to Self without dispelling. *)
+let validate_self_effects (effects : Effect_t.status_effect list) =
   effects <> []
   && List.for_all
        (fun (e : Effect_t.status_effect) ->
@@ -380,6 +379,9 @@ let validate_keeps_through_death (s : Status_t.status) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.mechanic with
+      | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
+      | _ -> true)
   && (Option.is_some s.kind
       ||
       match s.mechanic, s.vfx with
