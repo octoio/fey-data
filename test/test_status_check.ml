@@ -253,7 +253,7 @@ let test_a_control_status_owns_no_duration () =
    | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
    | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
   check int "a Control status too" 1
-    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle }) ]));
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; swap_guard = None }) ]));
   check int "a StatChange status may own one" 0
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
 ;;
