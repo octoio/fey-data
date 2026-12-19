@@ -1271,8 +1271,19 @@ module ChannelValidationTests = struct
   ;;
 end
 
+let test_breaks_on_hit () =
+  List.iter
+    (fun breaks_on_hit ->
+      let skill = { Test_fixtures.minimal_skill with breaks_on_hit } in
+      let decoded = Data.Skill_j.skill_of_string (Data.Skill_j.string_of_skill skill) in
+      check (option bool) "round trips" breaks_on_hit decoded.breaks_on_hit;
+      check bool "valid cast" true (validate_skill decoded))
+    [ None; Some false; Some true ]
+;;
+
 let channel_validation_tests =
-  [ "channel bounds", `Quick, ChannelValidationTests.test_bounds;
+  [ "optional interruption on health loss", `Quick, test_breaks_on_hit;
+    "channel bounds", `Quick, ChannelValidationTests.test_bounds;
     "channel skill", `Quick, ChannelValidationTests.test_skill
   ]
 ;;
