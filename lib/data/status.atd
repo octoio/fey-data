@@ -45,9 +45,13 @@ type status_effect_mechanic_hit_shield = {
 }
 
 (* The afflicted is under the surface while it lasts: nothing can target or hit it, not even an area effect, and it is
-   unseen (only a ripple shows where it is) *)
+   unseen (only a ripple shows where it is).
+   [vanish] true: the hiding of a player's Vanish, not under water: on its start every enemy forgets the afflicted
+   (its threat dropped, their target on it cleared); it ends early when a cast of the afflicted completes (not the one
+   that applied it); clients draw its body faded for everyone in place of a ripple. Absent: a dive *)
 type status_effect_mechanic_submerge = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
+    ?vanish: bool option;
 }
 
 type status_effect_mechanic_hit_over_time = {
@@ -145,6 +149,9 @@ type status = {
   ?keeps_through_death: bool option;
   (* True: player cleanses and dispels cannot remove this status. *)
   ?cannot_be_cleansed: bool option;
+  (* When true, the status's strength and duration are the status's own. The applying skill's power and level
+     do not scale them. Absent means false. *)
+  ?fixed_strength: bool option;
   (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,
      owner rule #559): an application of a status that has it carries no Chrono duration of its own (Status_check
      rejects one) and only sets its strength. Absent: each application carries its own Chrono duration (a control

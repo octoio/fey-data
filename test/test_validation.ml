@@ -1271,8 +1271,19 @@ module ChannelValidationTests = struct
   ;;
 end
 
+let test_breaks_on_hit () =
+  List.iter
+    (fun breaks_on_hit ->
+      let skill = { Test_fixtures.minimal_skill with breaks_on_hit } in
+      let decoded = Data.Skill_j.skill_of_string (Data.Skill_j.string_of_skill skill) in
+      check (option bool) "round trips" breaks_on_hit decoded.breaks_on_hit;
+      check bool "valid cast" true (validate_skill decoded))
+    [ None; Some false; Some true ]
+;;
+
 let channel_validation_tests =
-  [ "channel bounds", `Quick, ChannelValidationTests.test_bounds;
+  [ "optional interruption on health loss", `Quick, test_breaks_on_hit;
+    "channel bounds", `Quick, ChannelValidationTests.test_bounds;
     "channel skill", `Quick, ChannelValidationTests.test_skill
   ]
 ;;
@@ -1341,6 +1352,7 @@ module ReviveHitValidationTests = struct
     ?from_behind
     ?knockback
     ?pull
+    ?hook
     ?mana_on_hit
     ?drain
     ?trigger_share
@@ -1359,6 +1371,7 @@ module ReviveHitValidationTests = struct
       from_behind;
       knockback;
       pull;
+      hook;
       mana_on_hit;
       drain;
       kind = None;
@@ -1525,6 +1538,17 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (effect ~pull:3. [ scaler 50. ]))
   ;;
 
+  let test_hook () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a hook on a damage hit" true (validate_hit_effect (damage ~hook:12. [ scaler 5. ]));
+    check bool "no hook distance" false (validate_hit_effect (damage ~hook:0. [ scaler 5. ]));
+    check bool "a hook and a pull" false (validate_hit_effect (damage ~hook:12. ~pull:3. [ scaler 5. ]));
+    check bool "a hook and a knockback" false
+      (validate_hit_effect (damage ~hook:12. ~knockback:2. [ scaler 5. ]));
+    check bool "a hook on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~hook:3. [ scaler 5. ]))
+  ;;
+
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
       { skill_action_node_type = `Hit;
@@ -1575,6 +1599,7 @@ let revive_hit_validation_tests =
   [ "validate_hit_effect", `Quick, ReviveHitValidationTests.test_validate_hit_effect;
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
+    "hook", `Quick, ReviveHitValidationTests.test_hook;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
     "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
@@ -1929,6 +1954,36 @@ module ConeAndBurstValidationTests = struct
     check bool "not a number" false (validate_break_burst (Some Float.nan))
   ;;
 
+  let test_fixed_strength () =
+    List.iter
+      (fun fixed_strength ->
+        let status = { Test_fixtures.minimal_status with fixed_strength; duration = Some 6. } in
+        let parsed = Data.Status_j.status_of_string (Data.Status_j.string_of_status status) in
+        check (option bool) "optional fixed strength" fixed_strength parsed.fixed_strength;
+        check bool "valid status" true (validate_status parsed))
+      [ None; Some false; Some true ];
+    let open Data.Status_t in
+    let valid mechanic fixed_strength =
+      validate_status { Test_fixtures.minimal_status with mechanic; fixed_strength; kind = Some `Physical }
+    in
+    List.iter
+      (fun mechanic ->
+        check bool "can opt out of scaling" true (valid mechanic (Some true)))
+      [ `Shield { mechanic_type = `Shield };
+        `HitOverTime { mechanic_type = `HitOverTime; hit = `Damage; tick_rate = 1. }
+      ];
+    List.iter
+      (fun mechanic ->
+        check bool "already fixed" false (valid mechanic (Some true));
+        check bool "explicit false" true (valid mechanic (Some false));
+        check bool "no flag" true (valid mechanic None))
+      [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
+        `Control { mechanic_type = `Control; mode = `Dominate; swap_guard = None };
+        `Submerge { mechanic_type = `Submerge; vanish = None };
+        `HitShield { mechanic_type = `HitShield }
+      ]
+  ;;
+
   let test_keeps_through_death () =
     let status keeps mechanic = { Test_fixtures.minimal_status with keeps_through_death = keeps; mechanic } in
     let stat_change = Test_fixtures.minimal_status.mechanic in
@@ -1944,6 +1999,7 @@ end
 let cone_and_burst_validation_tests =
   [ "cone", `Quick, ConeAndBurstValidationTests.test_cone;
     "break_burst", `Quick, ConeAndBurstValidationTests.test_break_burst;
+    "fixed_strength", `Quick, ConeAndBurstValidationTests.test_fixed_strength;
     "keeps_through_death", `Quick, ConeAndBurstValidationTests.test_keeps_through_death
   ]
 ;;
@@ -1967,6 +2023,8 @@ module DamageKindValidationTests = struct
   let test_skill_element_differs_from_its_kind () =
     check bool "no vfx" true (validate_skill (skill `Fire None));
     check bool "the look of the kind" true (validate_skill (skill `Fire (Some None)));
+    check bool "Lightning uses its own colour" true (validate_skill (skill `Lightning (Some None)));
+    check bool "a Holy look on a Lightning skill" true (validate_skill (skill `Lightning (Some (Some `Holy))));
     check bool "a Heal look on a Holy skill" true (validate_skill (skill `Holy (Some (Some `Heal))));
     check bool "the element repeats the kind" false (validate_skill (skill `Fire (Some (Some `Fire))))
   ;;
@@ -2310,6 +2368,7 @@ module TriggerValidationTests = struct
       from_behind = None;
       knockback = None;
       pull = None;
+      hook = None;
       mana_on_hit = None;
       drain = None;
       kind = None;

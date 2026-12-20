@@ -275,6 +275,8 @@ type skill = {
   (* false: no interrupt (a stun, a silence, an Interrupt node, a burst that breaks a status) cancels a cast of this
      skill, and the HUD does not offer "interrupt!" on it (a boss that is immune); absent = true *)
   ?interruptible: bool option;
+  (* A hit that costs the caster Health during the cast cancels it. Absent = false. *)
+  ?breaks_on_hit: bool option;
   (* true: the caster grunts when this skill's swing starts (its character's `effort_sound`); absent = false *)
   ?effort: bool option;
   (* the caster must carry this status to cast the skill (a lunge that only follows a dive) *)

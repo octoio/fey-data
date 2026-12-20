@@ -2471,6 +2471,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
               from_behind = None;
               knockback = None;
               pull = None;
+              hook = None;
               mana_on_hit = None;
               drain = None;
               kind = None;

@@ -234,7 +234,12 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
    kind is refused *)
 let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
-  v.element <> Some (kind :> Vfx_t.vfx_element)
+  Option.fold
+    ~none:true
+    ~some:(fun element ->
+      (element :> [ Vfx_t.vfx_element | Effect_t.damage_kind ])
+      <> (kind :> [ Vfx_t.vfx_element | Effect_t.damage_kind ]))
+    v.element
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -250,14 +255,15 @@ let validate_skill (skill : Skill_t.skill) =
 let validate_execute_bonus (b : Effect_t.execute_bonus) = b.below > 0. && b.below <= 1. && b.factor >= 1.
 
 (* A revive stands up the selected dead ally: one scaler whose base is the percent (above 0, at most 100) of its
-   maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls or drains (a share in (0, 5]), a knockback or a pull
-   is a positive distance and a hit has not both *)
+   maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls, hooks or drains (a share in (0, 5]); a knockback, a
+   pull or a hook is a positive distance and a hit has at most one of them *)
 let validate_hit_effect (effect : Effect_t.hit_effect) =
   let damage_only =
     effect.execute = None
     && effect.from_behind = None
     && effect.knockback = None
     && effect.pull = None
+    && effect.hook = None
     && effect.mana_on_hit = None
     && effect.drain = None
   in
@@ -279,10 +285,11 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     let positive = Option.fold ~none:true ~some:(fun d -> d > 0.) in
     positive effect.knockback
     && positive effect.pull
+    && positive effect.hook
     && positive effect.mana_on_hit
     && Option.fold ~none:true ~some:(fun d -> d > 0. && d <= 5.) effect.drain
     && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
-    && (effect.knockback = None || effect.pull = None)
+    && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook ]) <= 1
     && share_ok
   | `Heal -> damage_only && share_ok
   | `Threat | `Mana -> effect.school = None && damage_only && no_share
@@ -379,6 +386,11 @@ let validate_keeps_through_death (s : Status_t.status) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (s.fixed_strength <> Some true
+      ||
+      match s.mechanic with
+      | `StatChange _ | `Shield _ | `HitOverTime _ -> true
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
