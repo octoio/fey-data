@@ -192,6 +192,7 @@ let minimal_skill =
     cancels_cast = None;
     channel = None;
     interruptible = None;
+    breaks_on_hit = None;
     effort = None;
     needs_status = None;
     needs_health_below = None;
@@ -567,6 +568,7 @@ let minimal_status =
     keeps_through_death = None;
     kind = None;
     cannot_be_cleansed = None;
+    fixed_strength = None;
     duration = None
   }
 ;;
@@ -945,6 +947,7 @@ let skill_with_projectile =
     cancels_cast = None;
     channel = None;
     interruptible = None;
+    breaks_on_hit = None;
     effort = None;
     needs_status = None;
     needs_health_below = None;
