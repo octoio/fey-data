@@ -89,6 +89,13 @@ type skill_action_delay_node = {
 
 type skill_animation_key = string <ocaml valid="Validation.string_min_length 1">
 
+(* Where a Hit, Status or Summon node acts along the aim (fey-rs #776): that many units from the caster's place at
+   cast start, in the direction the cast was aimed at cast start (not the facing when the node fires). A Circle hit
+   or status is centred there; a summon is placed there, its position_offset counted from there in the frame of the aim. The
+   stage's own obstacles (walls, props, closed gates; not bodies) cut the line: a node whose point is at or beyond
+   the cut does nothing. Absent: the node acts as usual. *)
+type aim_distance = float <ocaml valid="Validation.float_min 0.">
+
 (* Gameplay timing vs presentation: [duration] and [show_progress] are GAMEPLAY timing (how long
    the action blocks the caster and whether a cast bar is shown). [animations] holds presentation clip keys mapped
    by the model's sidecar. A key without a mapping plays the client's fallback. *)
@@ -110,12 +117,14 @@ type skill_action_hit_effect_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
+  ?along: aim_distance option;
 }
 
 type skill_action_status_effect_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   status_effect: status_effect;
+  ?along: aim_distance option;
 }
 
 type skill_action_summon_node = {
@@ -129,6 +138,7 @@ type skill_action_summon_node = {
   ?max_alive: int option;
   (* The summoner steers the summon for its `lifetime` (which is then required) while its own body stands idle and vulnerable *)
   ?controlled: bool option;
+  ?along: aim_distance option;
 } <ocaml valid="Validation.validate_summon_control">
 
 (* The nearest drain within 24 units of the caster that is not spent (a [StartDrains] quest action made them; the
