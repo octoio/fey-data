@@ -1352,6 +1352,7 @@ module ReviveHitValidationTests = struct
     ?from_behind
     ?knockback
     ?pull
+    ?hook
     ?mana_on_hit
     ?drain
     ?trigger_share
@@ -1370,6 +1371,7 @@ module ReviveHitValidationTests = struct
       from_behind;
       knockback;
       pull;
+      hook;
       mana_on_hit;
       drain;
       kind = None;
@@ -1536,6 +1538,17 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (effect ~pull:3. [ scaler 50. ]))
   ;;
 
+  let test_hook () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a hook on a damage hit" true (validate_hit_effect (damage ~hook:12. [ scaler 5. ]));
+    check bool "no hook distance" false (validate_hit_effect (damage ~hook:0. [ scaler 5. ]));
+    check bool "a hook and a pull" false (validate_hit_effect (damage ~hook:12. ~pull:3. [ scaler 5. ]));
+    check bool "a hook and a knockback" false
+      (validate_hit_effect (damage ~hook:12. ~knockback:2. [ scaler 5. ]));
+    check bool "a hook on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~hook:3. [ scaler 5. ]))
+  ;;
+
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
       { skill_action_node_type = `Hit;
@@ -1586,6 +1599,7 @@ let revive_hit_validation_tests =
   [ "validate_hit_effect", `Quick, ReviveHitValidationTests.test_validate_hit_effect;
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
+    "hook", `Quick, ReviveHitValidationTests.test_hook;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
     "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
@@ -1965,7 +1979,7 @@ module ConeAndBurstValidationTests = struct
         check bool "no flag" true (valid mechanic None))
       [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
         `Control { mechanic_type = `Control; mode = `Dominate; swap_guard = None };
-        `Submerge { mechanic_type = `Submerge };
+        `Submerge { mechanic_type = `Submerge; vanish = None };
         `HitShield { mechanic_type = `HitShield }
       ]
   ;;
@@ -2354,6 +2368,7 @@ module TriggerValidationTests = struct
       from_behind = None;
       knockback = None;
       pull = None;
+      hook = None;
       mana_on_hit = None;
       drain = None;
       kind = None;

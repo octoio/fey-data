@@ -45,9 +45,13 @@ type status_effect_mechanic_hit_shield = {
 }
 
 (* The afflicted is under the surface while it lasts: nothing can target or hit it, not even an area effect, and it is
-   unseen (only a ripple shows where it is) *)
+   unseen (only a ripple shows where it is).
+   [vanish] true: the hiding of a player's Vanish, not under water: on its start every enemy forgets the afflicted
+   (its threat dropped, their target on it cleared); it ends early when a cast of the afflicted completes (not the one
+   that applied it); clients draw its body faded for everyone in place of a ripple. Absent: a dive *)
 type status_effect_mechanic_submerge = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
+    ?vanish: bool option;
 }
 
 type status_effect_mechanic_hit_over_time = {

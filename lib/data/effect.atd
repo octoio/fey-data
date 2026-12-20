@@ -121,6 +121,9 @@ type damage_kind =
    water already). With no water that near it is dragged back the way the caster came, i.e. straight behind the
    caster's facing, which after a dash is toward the spot the dash left. It moves like a dash (the Move node's
    motion), stopped short of obstacles (positive).
+   [hook] (Damage hits only, not with a knockback or a pull): up to this many units a target that survives the hit is
+   dragged straight toward the caster, ending at contact in front of it (the two bodies touching). It moves like a
+   pull, stopped short of obstacles; a boss or a structure takes the hit but is not moved (positive).
    [mana_on_hit] (Damage hits only): mana the caster gets for each target this hit lands on (not dodged), added to
    its mana up to the maximum (positive).
    [drain] (Damage hits only): the share of the Health this hit takes from each target that heals the dealer; 1.0 = all
@@ -140,6 +143,7 @@ type hit_effect = {
   ?from_behind: float option;
   ?knockback: float option;
   ?pull: float option;
+  ?hook: float option;
   ?mana_on_hit: float option;
   ?drain: float option;
   ?kind: damage_kind option;
