@@ -105,6 +105,7 @@ type damage_kind =
   | Holy
   | Nature
   | Void
+  | Lightning
   ]
 
 (* [school] (Damage and Heal hits only): every scaler of this hit feeds that school, so a damage hit is mitigated by

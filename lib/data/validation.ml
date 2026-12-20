@@ -234,7 +234,12 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
    kind is refused *)
 let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
-  v.element <> Some (kind :> Vfx_t.vfx_element)
+  Option.fold
+    ~none:true
+    ~some:(fun element ->
+      (element :> [ Vfx_t.vfx_element | Effect_t.damage_kind ])
+      <> (kind :> [ Vfx_t.vfx_element | Effect_t.damage_kind ]))
+    v.element
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
