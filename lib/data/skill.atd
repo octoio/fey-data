@@ -247,7 +247,23 @@ type skill_channel = {
   turn_rate: float <ocaml valid="Validation.float_min 0.">;
 }
 
+type charge_stage = {
+  after: float <ocaml valid="Validation.float_positive">;
+  power: float <ocaml valid="Validation.float_positive">;
+}
+
+type overhold = {
+  every: float <ocaml valid="Validation.float_positive">;
+  health: float <ocaml valid="Validation.float_share">;
+}
+
+type skill_charge = {
+  stages: charge_stage list;
+  overhold: overhold;
+}
+
 type skill = {
+  ?charge: skill_charge option;
   metadata: metadata;
   quality: quality_type;
   icon_reference : entity_reference <ocaml valid="Validation.entity_reference_of_type `Image">;
