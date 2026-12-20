@@ -85,7 +85,7 @@ let extract_entity_reference_from_skill_entity
     | `Delay _ -> []
     | `Status { status_effect; _ } -> [ status_effect.status ]
     | `Summon { summon_entity; _ } -> [ summon_entity ]
-    | `CallDrain _ -> []
+    | `Bubble _ | `CallDrain _ -> []
     | `Cleanse _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
     | `Move _ -> []
