@@ -2009,6 +2009,8 @@ module DamageKindValidationTests = struct
   let test_skill_element_differs_from_its_kind () =
     check bool "no vfx" true (validate_skill (skill `Fire None));
     check bool "the look of the kind" true (validate_skill (skill `Fire (Some None)));
+    check bool "Lightning uses its own colour" true (validate_skill (skill `Lightning (Some None)));
+    check bool "a Holy look on a Lightning skill" true (validate_skill (skill `Lightning (Some (Some `Holy))));
     check bool "a Heal look on a Holy skill" true (validate_skill (skill `Holy (Some (Some `Heal))));
     check bool "the element repeats the kind" false (validate_skill (skill `Fire (Some (Some `Fire))))
   ;;

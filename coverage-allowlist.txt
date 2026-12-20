@@ -21,7 +21,6 @@ equipment.equipment_category.Waist: for #484: retained equipment category awaiti
 projectile.projectile_arc.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 projectile.projectile_beam.on_end: for #439: beam projectiles never end by themselves and validation requires this empty
 projectile.projectile_homing.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
-projectile.projectile_straight.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 quest.protect_cost.Run: default: an absent `costs` costs the run, the farm and barn quests (reader quest/tree.rs node_shape)
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
