@@ -287,7 +287,7 @@ let extract_entity_reference_from_entity_definition
   | `Sound { entity; _ } -> entity.audio_references
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->
-    [ entity.hit_sound; entity.foot_step_sound; entity.drop_table ]
+    [ entity.drop_table ]
     @ extract_from_option_entity_reference entity.auto_attack
     @ extract_from_option_entity_reference entity.hurt_sound
     @ extract_from_option_entity_reference entity.death_sound
@@ -415,11 +415,11 @@ let reachability_root_key_errors definitions =
     reachability_root_keys
 ;;
 
-(* The learned-skill pool uses quality; SoundBook::build adds sounds with pack samples. *)
+(* The learned-skill pool uses quality; SoundBook::build registers pack samples and explicit fallback suppression by id. *)
 let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
   match definition with
   | `Skill { entity; _ } -> entity.quality <> `None
-  | `Sound { entity; _ } -> Option.is_some entity.pack_sample
+  | `Sound { entity; _ } -> Option.is_some entity.pack_sample || entity.suppress_generic = Some true
   | _ -> false
 ;;
 

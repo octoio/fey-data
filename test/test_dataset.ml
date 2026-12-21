@@ -96,9 +96,15 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
     | `Skill d -> `Skill { d with entity = { d.entity with quality = `None } }
     | _ -> assert false
   in
-  let sound key pack_sample =
+  let sound ?suppress_generic key pack_sample =
     match minimal_sound_entity_definition with
-    | `Sound d -> `Sound { d with key; id = "ownr:Sound:" ^ key ^ ":1"; entity = { d.entity with pack_sample } }
+    | `Sound d ->
+      `Sound
+        { d with
+          key;
+          id = "ownr:Sound:" ^ key ^ ":1";
+          entity = { d.entity with pack_sample; suppress_generic }
+        }
     | _ -> assert false
   in
   let packaged_sound = sound "PackagedSound" (Some "voice/sample") in
@@ -110,7 +116,9 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
         "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
         "data/json/skill.json", low_quality_skill;
         "data/json/sound.json", packaged_sound;
-        "data/json/unbundled-sound.json", unbundled_sound ]
+        "data/json/unbundled-sound.json", unbundled_sound;
+        "data/json/quiet.json", sound ~suppress_generic:true "Quiet" None;
+        "data/json/generic.json", sound ~suppress_generic:false "Generic" None ]
   in
   let unreached = Dataset.unreached_entities dataset in
   check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
@@ -118,7 +126,11 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
   check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
   check bool "a sound with a pack sample is a root" false
     (List.exists (fun r -> r.Data.Common_t.key = "PackagedSound") unreached);
-  check bool "a sound without a pack sample is not a root" true
+  check bool "suppression by id is a root without a sample" false
+    (List.exists (fun r -> r.Data.Common_t.key = "Quiet") unreached);
+  check bool "explicit false alone is not a root" true
+    (List.exists (fun r -> r.Data.Common_t.key = "Generic") unreached);
+  check bool "absent suppression alone is not a root" true
     (List.exists (fun r -> r.Data.Common_t.key = "UnbundledSound") unreached);
   check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
 ;;
@@ -525,17 +537,22 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
 ;;
 
 let test_extract_entity_reference_from_character () =
-  let character_refs =
-    Dataset.extract_entity_reference_from_entity_definition
-      minimal_character_entity_definition
+  let character =
+    { minimal_character with
+      drop_table = minimal_ref `DropTable "Drops";
+      auto_attack = Some (minimal_ref `Skill "Attack");
+      skills = [ minimal_ref `Skill "Skill" ]
+    }
   in
-  check bool "Character entity references not empty" true (List.length character_refs > 0);
-  (* Should contain hit_sound, foot_step_sound, auto_attack, drop_table, and skills *)
-  check
-    bool
-    "Character has expected reference count"
-    true
-    (List.length character_refs >= 4)
+  let definition =
+    match minimal_character_entity_definition with
+    | `Character d -> `Character { d with entity = character }
+    | _ -> assert false
+  in
+  check (list string) "the drop table, auto attack and skills remain linked"
+    [ "MinimalDrops"; "MinimalAttack"; "MinimalSkill" ]
+    (Dataset.extract_entity_reference_from_entity_definition definition
+     |> List.map (fun r -> r.Data.Common_t.key))
 ;;
 
 let test_extract_entity_reference_from_character_female_sounds () =
