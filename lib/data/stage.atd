@@ -160,6 +160,7 @@ type gate = {
 
 (* A playable stage: an art scene plus the anchors (gameplay markers) it owns *)
 type stage = {
+  ?opens_lobby: bool option;
   metadata: metadata;
   scene_name: string;
   (* The stage's look, see [stage_theme] *)

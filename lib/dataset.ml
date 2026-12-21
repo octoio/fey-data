@@ -340,7 +340,9 @@ let extract_entity_reference_from_entity_definition
     Option.fold ~none:[] ~some:(fun (r : Data.Pack_trait_t.renewed_effects) -> statuses r.effects) entity.renew
     @ Option.fold ~none:[] ~some:(fun (b : Data.Pack_trait_t.low_health_effects) -> statuses b.effects) entity.below_health
   | `Balance { entity; _ } ->
-    [ entity.delirium.quest
+    [ entity.player_character
+    ; entity.starting_stage
+    ; entity.delirium.quest
     ; entity.delirium.shrine.toll
     ; entity.delirium.shrine.boon
     ; entity.loot.personal_book
@@ -386,9 +388,7 @@ let reachability_root_types : Data.Common_t.entity_type list =
 (* Literal keys used by non-test runtime code, with their reader. The statuses, book and tables the game rules give
    are named by the balance and the curses (fey-rs#791), so they are reached through those references, not here. *)
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
-  [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
-  ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
-  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
+  [ `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
   ]

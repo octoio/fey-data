@@ -132,16 +132,33 @@ let test_quality_skill_is_a_property_root () =
     (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) (Dataset.unreached_entities dataset))
 ;;
 
-let test_starting_character_is_a_key_root () =
-  let adventurer =
-    match minimal_character_entity_definition with
-    | `Character d -> `Character { d with key = "Adventurer"; id = "ownr:Character:Adventurer:1" }
-    | _ -> assert false
+let test_launch_defaults () =
+  let targets = [minimal_character_entity_definition; minimal_stage_entity_definition] in
+  let unreached definitions =
+    TestFixtures.create_dataset_with_definitions (List.map (fun d -> "data/json/x.json", d) definitions)
+    |> Dataset.unreached_entities |> List.length
   in
-  let dataset = TestFixtures.create_dataset_with_definitions [ "data/json/character.json", adventurer ] in
-  let unreached = Dataset.unreached_entities dataset in
-  check bool "the code named starting character is a root" false
-    (List.exists (fun r -> r.Data.Common_t.entity_type = `Character) unreached)
+  check int "neither launch target is a root" 2 (unreached targets);
+  check int "Global reaches both launch targets" 0 (unreached (minimal_balance_entity_definition :: targets));
+  List.iter (fun key ->
+    check bool ("no literal root for " ^ key) false
+      (List.exists (fun (_, k, _) -> k = key) Dataset.reachability_root_keys))
+    [ "Adventurer"; "TheVillage" ];
+  let missing =
+    TestFixtures.create_dataset_with_definitions [ "data/json/balance.json", minimal_balance_entity_definition ]
+    |> Validate.validate_entity_definitions
+  in
+  List.iter
+    (fun target ->
+      let message = "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference target in
+      check bool ("missing " ^ target.key) true
+        (List.exists
+           (fun ({ error; _ } : Dataset.dataset_error) ->
+             Option.fold ~none:false
+               ~some:(fun e -> Base.String.is_substring (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:message)
+               error)
+           missing.errors))
+    [ minimal_balance.player_character; minimal_balance.starting_stage ]
 ;;
 
 (* fey-rs#791: the statuses, book and tables the game rules give are named by the balance and the curses, not by a
@@ -207,16 +224,16 @@ let test_missing_code_key_root_names_key_and_reader () =
         Option.map Atdgen_runtime.Util.Validation.string_of_error error)
       validated.errors
   in
-  check bool "missing code key names Adventurer" true
+  check bool "missing code key names SiphonBeam" true
     (List.exists
-       (fun error -> Base.String.is_substring error ~substring:"Character\" Adventurer is missing")
+       (fun error -> Base.String.is_substring error ~substring:"Skill\" SiphonBeam is missing")
        errors);
   check bool "missing code key asks to check its Rust reader" true
     (List.exists
        (fun error ->
           Base.String.is_substring
             error
-       ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_server/src/net.rs:NetSettings::default")
+       ~substring:"check its Rust reader cited in the roots table: fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill")
        errors)
 ;;
 
@@ -297,8 +314,6 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
     | `Character d ->
       `Character
         { d with
-          key = "Adventurer";
-          id = "ownr:Character:Adventurer:1";
           entity =
             { d.entity with
               drop_table = { owner = "ownr"; entity_type = `DropTable; key = "Monster"; version = 1; id = "ownr:DropTable:Monster:1" }
@@ -308,7 +323,8 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
   in
   let dataset =
     TestFixtures.create_dataset_with_definitions
-      [ "data/json/character.json", adventurer;
+      [ "data/json/balance.json", minimal_balance_entity_definition;
+        "data/json/character.json", adventurer;
         "data/json/drop-table.json", drop_table;
         "data/json/equipment.json", equipment;
         "data/json/image.json", minimal_image_entity_definition ]
@@ -3670,7 +3686,7 @@ let dataset_tests =
     test_case "Definition accumulation" `Quick test_definition_accumulation
     ; test_case "Unreached entities use roots and references" `Quick test_unreached_entities_uses_declared_roots_and_extracted_references
     ; test_case "Learnable quality skill is a property root" `Quick test_quality_skill_is_a_property_root
-    ; test_case "Starting character is a key root" `Quick test_starting_character_is_a_key_root
+    ; test_case "Global reaches launch defaults" `Quick test_launch_defaults
     ; test_case "Missing code key root names reader" `Quick test_missing_code_key_root_names_key_and_reader
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
