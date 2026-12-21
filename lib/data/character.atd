@@ -98,6 +98,8 @@ type carried_prop = {
   ?bodies: carried_body list option;
 }
 
+type step_body = [ Light | Heavy | Slime | Skeleton ]
+
 type character =
   { metadata: metadata;
     character_type <json name="type">: character_type;
@@ -207,4 +209,6 @@ type character =
     (* A prop the character carries or pulls (the merchant's hand cart), see [carried_prop]. Absent = nothing
        carried. *)
     ?carried_prop: carried_prop option <ocaml valid="Validation.validate_carried_prop">;
+    (* Foot contact sound on each surface. Absent = Light. *)
+    ?step_body: step_body option;
   } <ocaml valid="Validation.validate_character_body">

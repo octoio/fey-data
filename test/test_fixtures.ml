@@ -679,6 +679,7 @@ let minimal_character =
     skills = [];
     stat_sheet = minimal_stat_sheet;
     drop_table = minimal_entity_reference;
+    step_body = None;
     foot_step_sound = minimal_entity_reference;
     hit_sound = minimal_entity_reference;
     hurt_sound = None;
@@ -831,6 +832,8 @@ let minimal_sound =
   { Data.Audio_t.audio_references = [ minimal_entity_reference ];
     spatial_blend = 0.0;
     volume = 1.0;
+    family = None;
+    suppress_generic = None;
     pack_sample = None
   }
 ;;
