@@ -207,6 +207,7 @@ let minimal_skill =
     charges = None;
     triggers = None;
     hit_delay = None;
+    fallback_clip = None;
     vfx = None
   }
 ;;
@@ -720,6 +721,7 @@ let minimal_character =
     skittish = None;
     director_cost = None;
     model_family = None;
+    model_key = None;
     visual_layers = None;
     carried_prop = None
   }
@@ -1000,6 +1002,7 @@ let skill_with_projectile =
     charges = None;
     triggers = None;
     hit_delay = None;
+    fallback_clip = None;
     vfx = None
   }
 ;;

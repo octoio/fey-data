@@ -1055,6 +1055,31 @@ module PresentationValidationTests = struct
     check bool "bad if present" false (validate_layer_id_if_some (Some "Slime"))
   ;;
 
+  let test_presentation_keys () =
+    let reference entity_type = make_entity_reference ~entity_type () in
+    let model model_key =
+      Data.Character_v.validate_character []
+        { Test_fixtures.minimal_character with
+          auto_attack = None;
+          drop_table = reference `DropTable;
+          foot_step_sound = reference `Sound;
+          hit_sound = reference `Sound;
+          model_key
+        }
+      = None
+    in
+    let clip fallback_clip =
+      Data.Skill_v.validate_skill []
+        { Test_fixtures.minimal_skill with icon_reference = reference `Image; fallback_clip }
+      = None
+    in
+    check bool "variant" true (model (Some "lp-rat-king"));
+    check bool "empty model" false (model (Some ""));
+    check bool "path" false (model (Some "lp/rat"));
+    check bool "clip" true (clip (Some "attack_1h"));
+    check bool "empty clip" false (clip (Some ""))
+  ;;
+
   let test_model_family () =
     check bool "plain" true (validate_model_family "wolf");
     check bool "low poly" true (validate_model_family "lp-rat");
@@ -1174,6 +1199,7 @@ end
 
 let presentation_validation_tests =
   [ "validate_layer_id", `Quick, PresentationValidationTests.test_layer_id;
+    "presentation keys", `Quick, PresentationValidationTests.test_presentation_keys;
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
     "validate_prop_name", `Quick, PresentationValidationTests.test_prop_name;
     "validate_model_keys", `Quick, PresentationValidationTests.test_model_keys;
