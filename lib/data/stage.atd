@@ -160,6 +160,8 @@ type gate = {
 
 (* A playable stage: an art scene plus the anchors (gameplay markers) it owns *)
 type stage = {
+  (* Open the lobby on initial server launch into this stage. Absent means false.
+     A run reset reopens the lobby independently of this flag. *)
   ?opens_lobby: bool option;
   metadata: metadata;
   scene_name: string;
