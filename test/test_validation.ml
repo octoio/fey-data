@@ -2283,11 +2283,27 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None }
+    { element; cast = None; release = None; impact = None; area = None;
+      triggered_release = None; show_all_links = None }
   ;;
 
   let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
   let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
+
+  let test_triggered_release () =
+    let valid ?(release = Some "physical/slash") duration_scale =
+      let triggered_release = Some { Data.Vfx_t.mirror = None; duration_scale } in
+      let vfx = Some { (skill_vfx None) with release; triggered_release } in
+      validate_skill { Test_fixtures.minimal_skill with vfx }
+    in
+    check bool "default duration" true (valid None);
+    check bool "missing release" false (valid ~release:None None);
+    check bool "empty release" false (valid ~release:(Some "") None);
+    List.iter (fun x -> check bool "valid duration" true (valid (Some x)))
+      [ 1.5; 1e-38; 1e38 ];
+    List.iter (fun x -> check bool "invalid duration" false (valid (Some x)))
+      [ 0.; -1.; infinity; nan; 1e-50; 1e-40; 1e50 ]
+  ;;
 
   let test_absorption () =
     let valid effect =
@@ -2330,7 +2346,8 @@ module DamageKindValidationTests = struct
 end
 
 let damage_kind_validation_tests =
-  [ "absorption cue", `Quick, DamageKindValidationTests.test_absorption;
+  [ "triggered release", `Quick, DamageKindValidationTests.test_triggered_release;
+    "absorption cue", `Quick, DamageKindValidationTests.test_absorption;
     "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
     "a hit over time names its kind", `Quick, DamageKindValidationTests.test_hit_over_time_names_its_kind;
     "a status's effect takes the colour of its kind", `Quick, DamageKindValidationTests.test_a_status_effect_takes_the_colour_of_its_kind

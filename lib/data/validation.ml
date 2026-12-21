@@ -339,10 +339,40 @@ let valid_presentation (skill : Skill_t.skill) =
   && List.for_all compatible sources
 ;;
 
+(* An effect key (vfx.atd): lowercase words, digits and "-" in groups joined by "/". *)
+let vfx_key (k : string) =
+  let word_char c = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c = '-' in
+  k <> ""
+  && String.split_on_char '/' k
+     |> List.for_all (fun g -> g <> "" && String.for_all word_char g)
+;;
+
+let vfx_key_if_some (k : string option) =
+  match k with
+  | None -> true
+  | Some k -> vfx_key k
+;;
+
+(* Match the client's f32 conversion and reciprocal, including subnormal durations. *)
+let valid_release_scale scale =
+  let f32 x = Int32.float_of_bits (Int32.bits_of_float x) in
+  let duration = f32 scale in
+  float_positive duration && float_positive (f32 (1. /. duration))
+;;
+
+let valid_triggered_release (v : Vfx_t.skill_vfx) =
+  match v.triggered_release with
+  | None -> true
+  | Some r ->
+      Option.fold ~none:false ~some:vfx_key v.release
+      && Option.fold ~none:true ~some:valid_release_scale r.duration_scale
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
   valid_presentation skill
+  && Option.fold ~none:true ~some:valid_triggered_release skill.vfx
   && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
@@ -837,20 +867,6 @@ let float_between_if_some min max (x : float option) =
   match x with
   | None -> true
   | Some x -> Float.is_finite x && float_between min max x
-;;
-
-(* An effect key (vfx.atd): lowercase words, digits and "-" in groups joined by "/". *)
-let vfx_key (k : string) =
-  let word_char c = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c = '-' in
-  k <> ""
-  && String.split_on_char '/' k
-     |> List.for_all (fun g -> g <> "" && String.for_all word_char g)
-;;
-
-let vfx_key_if_some (k : string option) =
-  match k with
-  | None -> true
-  | Some k -> vfx_key k
 ;;
 
 let int_min_if_some min (x : int option) =
