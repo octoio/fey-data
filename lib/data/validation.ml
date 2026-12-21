@@ -200,7 +200,7 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map cleanse_nodes n.children
   | `Parallel n -> List.concat_map cleanse_nodes n.children
   | `Requirement n -> cleanse_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
   | `Interrupt _ -> []
 ;;
 
@@ -211,7 +211,7 @@ let rec has_hit p (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.exists (has_hit p) n.children
   | `Parallel n -> List.exists (has_hit p) n.children
   | `Requirement n -> has_hit p n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
+  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
 ;;
 
 (* Whether a hit of the action tree revives *)
@@ -228,7 +228,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the

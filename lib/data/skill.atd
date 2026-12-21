@@ -58,6 +58,7 @@ type skill_action_node_type =
   | Sound
   | Hit
   | Status
+  | Bubble
   | Summon
   | CallDrain
   | Requirement
@@ -116,6 +117,13 @@ type skill_action_status_effect_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   status_effect: status_effect;
+}
+
+type skill_action_bubble_node = {
+  skill_action_node_type <json name="type">: skill_action_node_type;
+  name: string;
+  radius: float <ocaml valid="Validation.float_min 0.">;
+  duration: float <ocaml valid="Validation.float_min 0.">;
 }
 
 type skill_action_summon_node = {
@@ -210,6 +218,7 @@ type skill_action_node_internal =
   | Sound of skill_action_sound_node
   | Hit of skill_action_hit_effect_node
   | Status of skill_action_status_effect_node
+  | Bubble of skill_action_bubble_node
   | Summon of skill_action_summon_node
   | CallDrain of skill_action_call_drain_node
   | Requirement of skill_action_requirement_node
