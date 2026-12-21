@@ -817,7 +817,8 @@ module SummonControlValidationTests = struct
       position_offset = make_vector3 0. 0. 0.;
       lifetime;
       max_alive = None;
-      controlled
+      controlled;
+      along = None
     }
   ;;
 
@@ -1568,7 +1569,8 @@ module ReviveHitValidationTests = struct
     `Hit
       { skill_action_node_type = `Hit;
         name;
-        hit_effect = effect [ scaler 50. ]
+        hit_effect = effect [ scaler 50. ];
+        along = None
       }
   ;;
 

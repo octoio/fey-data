@@ -2476,7 +2476,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
               drain = None;
               kind = None;
               trigger_share = None
-            }
+            };
+          along = None
         }
     else
       `Projectile
