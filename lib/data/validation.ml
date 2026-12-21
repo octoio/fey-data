@@ -223,9 +223,95 @@ let has_hit p node = List.exists p (hit_nodes node)
 (* Whether a hit of the action tree revives *)
 let has_revive_hit = has_hit (fun n -> n.hit_effect.hit_type = `Revive)
 
-(* A skill that strikes in its own tree (a direct hit, not a projectile's) is a swing: the client plays the
-   weapon's attack clip only for a skill with a [hit_delay], else a cast *)
-let is_strike (skill : Skill_t.skill) = has_hit (fun _ -> true) (`Requirement skill.execution_root)
+(* Static timing check only. Sum sequence lengths, take the longest parallel
+   branch, and round each duration separately as in fey_core::time. *)
+let valid_attack_timing (skill : Skill_t.skill) =
+  let root = skill.execution_root.child in
+  let check first =
+    let exception Invalid in
+    (* Bound loop expansion by the scheduler's MAX_NODE_VISITS. *)
+    let budget = ref 10000 and earliest = ref infinity and beats = ref [] in
+    let f32 x = Int32.float_of_bits (Int32.bits_of_float x) in
+    (* Keep sums exact past the precision of floats. The scheduler saturates
+       at u64::MAX, which is not a usable clip time. *)
+    let seconds tick =
+      let t = if tick >= 0L then Int64.to_float tick
+        else 0x1p63 +. Int64.to_float (Int64.logxor tick Int64.min_int)
+      in
+      f32 (f32 t /. 30.)
+    in
+    let spend () = decr budget; if !budget < 0 then raise Invalid in
+    let advance at duration =
+      if not (Float.is_finite duration) || duration < 0. then raise Invalid;
+      let ticks = if duration = 0. then 0. else max 1. (ceil ((duration *. 30.) -. 1e-9)) in
+      if ticks >= 0x1p64 then raise Invalid;
+      let delta = if ticks < 0x1p63 then Int64.of_float ticks
+        else Int64.logxor Int64.min_int (Int64.of_float (ticks -. 0x1p63))
+      in
+      let stop = Int64.add at delta in
+      if stop = -1L || Int64.unsigned_compare stop at < 0 then raise Invalid;
+      stop
+    in
+    let rec check_node depth repeated at (node : Skill_t.skill_action_node_internal) =
+      if depth > 32 then raise Invalid;
+      spend ();
+      let group parallel loops children =
+        let rec loop i start =
+          if i >= loops then start
+          else (
+            spend ();
+            let finish =
+              List.fold_left
+                (fun last child ->
+                  let stop = check_node (depth + 1) (repeated || i > 0) (if parallel then start else last) child in
+                  if Int64.unsigned_compare last stop > 0 then last else stop)
+                start children
+            in
+            loop (i + 1) finish)
+        in
+        loop 0 at
+      in
+      match node with
+      | `Sequence n -> group false n.loop n.children
+      | `Parallel n -> group true n.loop n.children
+      | `Requirement _ -> raise Invalid
+      | `Delay n -> advance at n.delay
+      | `Animation n -> advance at n.duration
+      | `Sound _ -> at
+      | effect ->
+        earliest := min (seconds at) !earliest;
+        (match effect with
+         | `Hit n when n.strike_cue = Some `Each || (repeated && n.strike_cue = Some `RepeatsOnly) ->
+           beats := seconds at :: !beats; at
+         | `Move n -> advance at n.duration
+         | _ -> at)
+    in
+    try
+      ignore (check_node 1 false 0L root);
+      let initial = match first with
+        | Some t -> f32 t
+        | None -> !earliest
+      in
+      let rec increasing prev = function
+        | [] -> true
+        | t :: rest -> t > prev && increasing t rest
+      in
+      Float.is_finite initial && increasing initial (List.sort Float.compare !beats)
+    with Invalid -> false
+  in
+  match skill.attack_timing, skill.hit_delay with
+  | None, None -> not (has_hit (fun n -> Option.is_some n.strike_cue) root)
+  | Some (`Strike _), Some t -> Float.is_finite t && t >= 0.05 && check (Some t)
+  | Some (`FirstEffectFor _), None -> check None
+  | _ -> false
+;;
+
+(* A direct hit in a basic attack requires swing timing. *)
+let basic_attack_missing_swing (skill : Skill_t.skill) =
+  match skill.attack_timing, skill.hit_delay with
+  | Some (`Strike _), Some _ -> false
+  | _ -> has_hit (fun _ -> true) skill.execution_root.child
+;;
 
 (* The projectile references of the Projectile nodes of an action tree *)
 let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
@@ -373,6 +459,7 @@ let valid_triggered_release (v : Vfx_t.skill_vfx) =
 let validate_skill (skill : Skill_t.skill) =
   valid_presentation skill
   && Option.fold ~none:true ~some:valid_triggered_release skill.vfx
+  && valid_attack_timing skill
   && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)

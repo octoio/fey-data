@@ -119,11 +119,14 @@ type skill_action_sound_node = {
 
 (* A role selects one source in the whole tree, including nested requirements. *)
 type presentation_role = [ Preview | ReleaseReach | FlightLine ]
+type strike_cue = [ Each | RepeatsOnly ]
 
 type skill_action_hit_effect_node = {
   (* The hit shown on a card when a combo casts this skill. *)
   ?combo_summary: bool option;
   ?presentation_roles: presentation_role list option;
+  (* Extra clip impacts on each scheduled visit, or only after this node's first visit. *)
+  ?strike_cue: strike_cue option;
   (* Pulses in the same zone share a single visual for the life of this cast. *)
   ?zone: string option;
   (* Show the small impact even on a local or critical hit. *)
@@ -303,7 +306,22 @@ type skill_charge = {
 (* Party also counts for resting. RestOnly does not qualify for rescue or healer focus. *)
 type heal_role = [ RestOnly | Party ]
 
+type attack_timing_type = [ Strike | FirstEffectFor ]
+type fixed_attack_timing = {
+  attack_timing_type <json name="type">: attack_timing_type;
+}
+type class_attack_timing = {
+  attack_timing_type <json name="type">: attack_timing_type;
+  weapon: weapon_category;
+}
+type attack_timing =
+  [ Strike of fixed_attack_timing
+  | FirstEffectFor of class_attack_timing
+  ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
 type skill = {
+  (* Absent for a cast. FirstEffectFor requires the displayed class attack clip. *)
+  ?attack_timing: attack_timing option;
   ?heal_role: heal_role option;
   ?revive_as_heal: bool option;
   ?fizzle_on_move_failure: bool option;

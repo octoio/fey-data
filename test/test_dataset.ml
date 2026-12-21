@@ -2692,7 +2692,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
     if strikes
     then
       `Hit
-        { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None;
+        { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None; strike_cue = None;
           name = "hit";
           hit_effect =
             { hit_type = `Damage;
@@ -2733,7 +2733,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
          key;
          version = 1;
          id = "ownr:Skill:" ^ key ^ ":1";
-         entity = { base with execution_root = { base.execution_root with child = node }; hit_delay }
+         entity = { base with execution_root = { base.execution_root with child = node }; hit_delay;
+           attack_timing = Option.map (fun _ -> `Strike {Data.Skill_t.attack_timing_type = `Strike}) hit_delay }
        }
         : Data.Entity_t.skill_entity_definition) )
 ;;
@@ -2800,6 +2801,48 @@ let weapon_with_basic_attack key skill_key =
            }
        }
         : Data.Entity_t.weapon_entity_definition) )
+;;
+
+let test_strike_cues () =
+  let _, `Skill def = strike_skill_definition "Attack" ~strikes:true ~hit_delay:(Some 0.1) in
+  let skill = def.entity in
+  let root = skill.execution_root in
+  let hit = match root.child with `Hit h -> h | _ -> assert false in
+  let valid cue delay =
+    let child =
+      `Sequence
+        { Data.Skill_t.skill_action_node_type = `Sequence;
+          name = "waves";
+          loop = 3;
+          children =
+            [ `Delay { skill_action_node_type = `Delay; name = "wait"; delay };
+              `Hit { hit with strike_cue = Some cue }
+            ]
+        }
+    in
+    Data.Validation.valid_attack_timing { skill with execution_root = { root with child } }
+  in
+  let sequence children =
+    `Sequence { Data.Skill_t.skill_action_node_type = `Sequence; name = "group"; loop = 1; children }
+  in
+  let delay delay = `Delay { Data.Skill_t.skill_action_node_type = `Delay; name = "wait"; delay } in
+  let rec nest n child = if n = 0 then child else nest (n - 1) (sequence [ child ]) in
+  let accepts child =
+    Data.Validation.valid_attack_timing { skill with execution_root = { root with child } }
+  in
+  check bool "depth 32" true (accepts (nest 31 root.child));
+  check bool "depth 33" false (accepts (nest 32 root.child));
+  check bool "positive delay takes a tick" true
+    (accepts (sequence [ delay 0.1; delay 1e-12; `Hit { hit with strike_cue = Some `Each } ]));
+  check bool "duration overflow" false (accepts (sequence [ delay max_float; root.child ]));
+  check bool "sum overflow" false (accepts (sequence [ delay 4e17; delay 4e17; root.child ]));
+  check bool "repeats skip the first hit" true (valid `RepeatsOnly 0.1);
+  check bool "each would duplicate the initial impact" false (valid `Each 0.1);
+  check bool "zero-length loops cannot duplicate beats" false (valid `RepeatsOnly 0.);
+  check bool "Strike needs a delay" false
+    (Data.Validation.valid_attack_timing { skill with hit_delay = None });
+  check bool "a delay cannot select a strike" false
+    (Data.Validation.valid_attack_timing { skill with attack_timing = None })
 ;;
 
 let test_a_striking_basic_attack_has_a_hit_delay () =
@@ -3724,6 +3767,7 @@ let dataset_tests =
       `Quick
       test_kill_objective_concurrent_with_spawn_is_completable;
     test_case "Card combo" `Quick test_card_combo;
+    test_case "Strike cue timing follows loops" `Quick test_strike_cues;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
