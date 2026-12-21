@@ -5,6 +5,8 @@ type equipment_category <ocaml from="Equipment"> = abstract
 type purpose <ocaml from="Equipment"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
 type damage_kind <ocaml from="Effect"> = abstract
+type status_duration <ocaml from="Effect"> = abstract
+type quality_type <ocaml from="Quality"> = abstract
 type stat_affix <ocaml from="Affix"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
@@ -139,8 +141,9 @@ type progression = {
 
 (* The sacrifice shrine (#541): one player pays a price, then one draw answers: a reward with [reward_chance], else
    [delirium_points] of delirium for the party with [delirium_chance], else nothing. A reward is the boon status with
-   [boon_chance], else a skill book of Rare or better. A Health price is a stack of the ShrineToll status: its
-   magnitude and the most a body may carry (refused past them) are the status's own [stack]. *)
+   [boon_chance], else a skill book as a completed quest gives ([loot.reward_book_quality] or better). A Health price is
+   a stack of the [toll] status: its magnitude and the most a body may carry (refused past them) are the status's own
+   [stack]. A boon is a stack of the [boon] status. Both last the run (fey-rs#791). *)
 type sacrifice_shrine = {
   (* the gold price: base plus so much per quest won this run *)
   gold_base: int <ocaml valid="Validation.int_min 0">;
@@ -152,6 +155,10 @@ type sacrifice_shrine = {
   boon_chance: float <ocaml valid="Validation.float_between 0. 1.">;
   (* the chance a generated stage that binds the shrine has one, decided from its layout seed *)
   place_chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the status a Health price adds a stack of *)
+  toll: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
+  (* the status a boon adds a stack of *)
+  boon: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
 } <ocaml valid="Validation.validate_sacrifice_shrine">
 
 (* The team's hidden delirium (#541): each point is a chance that the quest the party picks on the board is
@@ -195,6 +202,27 @@ type loot = {
   pick_options: int <ocaml valid="Validation.int_min 1">;
   (* how close, on the ground plane, a character must stand to open a corpse *)
   loot_range: float <ocaml valid="Validation.float_positive">;
+  (* the skill book a personal quest's SkillBook reward puts in the bag (fey-rs#791) *)
+  personal_book: entity_reference <ocaml valid="Validation.entity_reference_of_type `SkillBook">;
+  (* the drop table whose book entries a completed quest's book and the shrine's book are drawn from (fey-rs#791) *)
+  reward_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
+  (* the lowest rarity of that book (fey-rs#791) *)
+  reward_book_quality: quality_type;
+  (* the drop table whose unlocked equipment and weapons the merchant stocks and commissions and an armour cache
+     rolls, with or without a merchant in the world (fey-rs#791) *)
+  gear_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
+}
+
+(* A status given by a rule rather than by a skill: [status] with [durations] (fey-rs#791) *)
+type status_grant = {
+  status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
+  durations: status_duration list;
+}
+
+(* The rules of personal quests that no single quest owns (fey-rs#791) *)
+type personal_rules = {
+  (* what a broken oath gives its holder; the strength is the status's own [stack] *)
+  oath_broken: status_grant;
 }
 
 (* The player's rest and regeneration rules: the flask, the revive of a fallen ally and the health globe (#38) *)
@@ -303,8 +331,10 @@ type balance = {
   delirium: delirium;
   (* the threat weights and fight timers (#38) *)
   threat: threat;
-  (* the skill book chance, the cards of a pick and the loot range (#38) *)
+  (* the skill book chance, the cards of a pick, the loot range and the reward books (#38) *)
   loot: loot;
+  (* what personal quests share (fey-rs#791) *)
+  personal: personal_rules;
   (* the flask, revive and health globe numbers (#38) *)
   survival: survival;
   (* the mitigation, level difference, attack speed and crowd-control numbers (#38) *)
