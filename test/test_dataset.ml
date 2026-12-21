@@ -1504,7 +1504,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
       min_stacks = None; max_range = None; kind = None; max_chain = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None } ] }
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; card_combo = None } ] }
   in
   let owner =
     skill "O"
@@ -2692,7 +2692,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
     if strikes
     then
       `Hit
-        { skill_action_node_type = `Hit; zone = None; subdued_impact = None;
+        { skill_action_node_type = `Hit; zone = None; subdued_impact = None; combo_summary = None;
           name = "hit";
           hit_effect =
             { hit_type = `Damage;
@@ -2736,6 +2736,48 @@ let strike_skill_definition key ~strikes ~hit_delay =
          entity = { base with execution_root = { base.execution_root with child = node }; hit_delay }
        }
         : Data.Entity_t.skill_entity_definition) )
+;;
+
+let test_card_combo () =
+  let _, target = strike_skill_definition "Cut" ~strikes:true ~hit_delay:None in
+  let marker = Dataset.entity_reference_of_entity_definition minimal_status_entity_definition in
+  let cast = Dataset.entity_reference_of_entity_definition target in
+  let errors ?(status = Some marker) ?(skill = Some cast) ?(min_stacks = Some 2) marks =
+    let trigger : Data.Trigger_t.trigger =
+      { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
+        chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
+        min_stacks; max_range = None; kind = None; max_chain = None; repeats = None;
+        label_skill = None; terminal = None;
+        effects = [ { hit = None; status = None; skill; exclude_other = None; card_combo = Some true } ] }
+    in
+    let owner =
+      match minimal_skill_entity_definition with
+      | `Skill s -> `Skill { s with entity = { s.entity with triggers = Some [ trigger ] } }
+      | _ -> assert false
+    in
+    let target =
+      match target with
+      | `Skill s ->
+        let root = s.entity.execution_root in
+        let hit combo_summary =
+          match root.child with
+          | `Hit n -> `Hit { n with combo_summary }
+          | _ -> assert false
+        in
+        let child = `Sequence { Data.Skill_t.skill_action_node_type = `Sequence; name = "cuts";
+                                children = List.map hit marks; loop = 2 } in
+        `Skill { s with entity = { s.entity with execution_root = { root with child } } }
+      | _ -> assert false
+    in
+    Validate.card_combo_error_messages [ owner; target; minimal_status_entity_definition ]
+  in
+  let valid = [ None; Some true ] in
+  check (list string) "nested second hit" [] (errors valid);
+  List.iter (fun e -> check bool "invalid combo" true (e <> []))
+    [ errors [ None ]; errors [ Some true; Some true ]; errors ~skill:None valid;
+      errors ~status:None valid; errors ~min_stacks:None valid; errors ~min_stacks:(Some 0) valid;
+      errors ~skill:(Some { cast with id = "missing" }) valid;
+      errors ~status:(Some { marker with id = "missing" }) valid ]
 ;;
 
 let weapon_with_basic_attack key skill_key =
@@ -3660,6 +3702,7 @@ let dataset_tests =
       "Kill objective concurrent with spawn is completable"
       `Quick
       test_kill_objective_concurrent_with_spawn_is_completable;
+    test_case "Card combo" `Quick test_card_combo;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;

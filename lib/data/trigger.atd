@@ -44,6 +44,8 @@ type trigger_centre =
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
+  (* Show this cast on its skill card in place of the trigger marker. *)
+  ?card_combo: bool option;
   (* damage, heal or mana, resolved like a skill's Hit node (crit, mitigation, modifiers), drawing from the Trigger stream *)
   ?hit: hit_effect option;
   (* a status application (or a dispel) like a skill's Status node *)
