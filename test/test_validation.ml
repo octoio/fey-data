@@ -1574,7 +1574,7 @@ module ReviveHitValidationTests = struct
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
-      { skill_action_node_type = `Hit;
+      { skill_action_node_type = `Hit; zone = None; subdued_impact = None;
         name;
         hit_effect = effect [ scaler 50. ];
         along = None
@@ -2409,7 +2409,7 @@ module TriggerValidationTests = struct
     : Data.Trigger_t.trigger
     =
     { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; repeats;
-      max_range; terminal = None; effects }
+      max_range; label_skill = None; terminal = None; effects }
   ;;
 
   let test_validate_trigger_effect () =

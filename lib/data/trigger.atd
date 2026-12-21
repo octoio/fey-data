@@ -56,6 +56,8 @@ type trigger_effect = {
 } <ocaml valid="Validation.validate_trigger_effect">
 
 type trigger = {
+  (* Display this skill title in the combat log. Omit to name the owner. *)
+  ?label_skill: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
   (* unique among the triggers of one owner; shows up in the balance metrics *)
   key: string;
   (* the player sentence an item card prints for this trigger: what happens, in one line, no numbers. Required on
