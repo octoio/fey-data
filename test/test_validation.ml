@@ -8,6 +8,32 @@ let make_size width height = { width; height }
 let make_int_range (min : int) (max : int) : int_range = { min; max }
 let make_float_range (min : float) (max : float) : float_range = { min; max }
 
+let stage_lighting_tests =
+  let look = Data.Stage_j.stage_look_of_string
+    {|{"paint":"Grass","backdrop":"Grass","torches":[],"light":{
+      "moon":1,"ambient":0,"lamps":1,"moon_colour":[0,0,1],"ambient_colour":[0,1,0],
+      "sky":[1,1,1],"fog":[1,2],"sun":[-10,0],
+      "dark":false,"lantern":false,"outside":true,"indoor":false}}|}
+  in
+  let moon = look.light in
+  let ambient = { moon with moon = 0.; ambient = 1. } in
+  let valid look = Data.Stage_v.validate_stage [] { Test_fixtures.minimal_stage with look } = None in
+  let case name expected light =
+    name, `Quick, fun () -> check bool name expected (valid (Some { look with light }))
+  in
+  [ ("absent look", `Quick, fun () -> check bool "optional" true (valid None));
+    case "moon alone, negative elevation and zero rotation" true { moon with tone_reference = Some true };
+    case "ambient alone" true ambient;
+    case "zero elevation" false { moon with sun = 0., 10. };
+    case "daylight without moon" false { ambient with tone_reference = Some true };
+    case "daylight with negative moon" false { ambient with tone_reference = Some true; moon = -1. };
+    case "lamps alone" false { moon with moon = 0. };
+    case "moon intensity with only ambient colour" false { moon with moon_colour = 0., 0., 0. };
+    case "ambient intensity with no positive ambient channel" false
+      { ambient with ambient_colour = -1., 0., 0. }
+  ]
+;;
+
 let test_faction_relation_validation () =
   let open Data.Balance_t in
   let hostile = { a = `Adventurers; b = `Wilds; relation = `Hostile } in
@@ -2885,6 +2911,7 @@ let () =
       ("Vfx Key Validation", vfx_key_tests);
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
+      ("Stage lighting", stage_lighting_tests);
       ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
       ( "Balance tuning",
         [ ("the shipped numbers", `Quick, test_balance_tuning_accepts_the_shipped_numbers);
