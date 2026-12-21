@@ -198,13 +198,12 @@ type character =
     (* Player characters: the pool the offer of three personal quests draws from after the first one; absent or
        empty = no offer *)
     ?personal_quests: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `PersonalQuest">;
-    (* 3D look of a monster: the model family (its own skeleton and clips; the pack's model key is the family, or
-       "<family>-<variant>" when the first fixed layer is a "body_<variant>" colour) and the layers shown, usually a
-       single body layer. Absent: the client draws the character's default look. A weapon class is not needed, the
-       attack cue comes from the skill. *)
+    (* The family supplies the skeleton and clips. Fixed layers control visibility only. *)
     ?model_family: string option <ocaml valid="Validation.validate_model_family_if_some">;
     ?visual_layers: visual_layer list option;
     (* A prop the character carries or pulls (the merchant's hand cart), see [carried_prop]. Absent = nothing
        carried. *)
     ?carried_prop: carried_prop option <ocaml valid="Validation.validate_carried_prop">;
+    (* Full pack key, defaulting to the family. *)
+    ?model_key: string option <ocaml valid="Validation.validate_model_family_if_some">;
   } <ocaml valid="Validation.validate_character_body">
