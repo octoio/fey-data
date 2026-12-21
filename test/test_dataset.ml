@@ -1036,7 +1036,7 @@ let test_channel_names_its_anchors_and_spawns () =
 let test_nest_and_escalation_name_their_references () =
   let reference entity_type = { minimal_entity_reference with Data.Common_t.entity_type } in
   let nest : Data.Character_t.nest =
-    { burst_at = 0.5; burst = reference `Character; burst_count = 3 }
+    { spawn_radius = 3.; burst_at = 0.5; burst = reference `Character; burst_count = 3 }
   in
   let character nest : Data.Entity_t.entity_definition_internal =
     `Character
@@ -1057,6 +1057,7 @@ let test_nest_and_escalation_name_their_references () =
        (`StartEscalation
            { Data.Quest_t.action_type = `StartEscalation;
              nest = reference `Character;
+             roam_radius = 40.;
              spawn = reference `Character;
              interval = 60.;
              cap = 12;

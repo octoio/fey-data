@@ -323,6 +323,8 @@ type balance = {
   player_character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   starting_stage: entity_reference <ocaml valid="Validation.entity_reference_of_type `Stage">;
   metadata: metadata;
+  (* Increase in breeding speed per director level. *)
+  nest_speed_per_level: float <ocaml valid="Validation.float_nonnegative">;
   (* Maximum derived Health for a priority healer add. Absent = 100. *)
   ?priority_add_max_health: float option <ocaml valid="Validation.float_min_if_some 0.">;
   ?ward_factions: faction list option;

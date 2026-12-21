@@ -5,6 +5,7 @@ let int_max max x = (x : int) <= max
 let int_between min max (x : int) = int_min min x && int_max max x
 let float_min min (x : float) = min <= x
 let float_max max (x : float) = x <= max
+let float_nonnegative (x : float) = Float.is_finite x && x >= 0.
 let float_positive (x : float) = Float.is_finite x && x > 0.
 
 (* A share: above 0 and at most 1 *)
