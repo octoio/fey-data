@@ -997,10 +997,13 @@ module GateValidationTests = struct
       obstacle =
         { kind = `Wall; shape = `Box; x = 1.; z = 2.; radius = None; half_x = Some 2.; half_z = Some 0.5;
           yaw = None; blocks_sight = None; prop = None };
-      opening; open_prop = None }
+      opening; open_prop = None; opening_cue = None }
   ;;
 
   let test_validate_gates () =
+    check bool "gate rejects silk" false (validate_opening_cue (Some `SilkPuff));
+    check bool "gate rejects bell" false (validate_opening_cue (Some `YardBell));
+    check bool "zone rejects break" false (validate_completion_cue (Some `FenceBreak));
     check bool "absent" true (validate_gates None);
     check bool "quest gate" true (validate_gates (Some [ gate `Quest ]));
     check bool "ids are unique" false

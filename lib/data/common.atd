@@ -115,3 +115,5 @@ type icon_glyph =
   | Swap
   | Sword
   ]
+
+type place_cue = [ YardBell | SilkPuff | FenceBreak ]

@@ -1168,6 +1168,7 @@ let minimal_transform =
 
 let minimal_anchor_zone =
   { Data.Anchor_t.anchor_type = `Zone;
+    completion_cue = None;
     body = None;
     metadata = minimal_metadata;
     transform = minimal_transform;
