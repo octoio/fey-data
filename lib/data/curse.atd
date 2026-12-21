@@ -26,8 +26,11 @@ type curse_effect = {
   (* The gold the merchant asks for a piece and a commission is scaled by it; what she pays is not (fey-rs#591). *)
   ?price_multiplier: float option <ocaml valid="Validation.float_between_if_some 1. 3.">;
   (* Every monster (bosses, their adds and summons too; not nests or structures) spawns with this many shells, each
-     taking one whole direct hit (status HardShell, a HitShield). 0 = none; curses add theirs (fey-rs#664). *)
+     taking one whole direct hit (a [shell_status] application each). 0 = none; curses add theirs (fey-rs#664). *)
   ?shells: int option <ocaml valid="Validation.int_min_if_some 0">;
+  (* The status one shell is (a HitShield status). Required with [shells] above 0, refused without; curses that name the
+     same status add their shells to one count (fey-rs#791). *)
+  ?shell_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* Every monster the shells reach that dies leaves a bomb where it fell: a warning circle for one second, then a burst
      that hurts every party member (companions and summons too) still inside, for the monster's basic-attack damage
      times this. 0 = none; curses add theirs (fey-rs#664). *)

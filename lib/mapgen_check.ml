@@ -36,9 +36,50 @@ let farthest r = Option.value (placement r).farthest ~default:false
 let min_depth r = Option.value (placement r).min_depth ~default:0
 let chokepoint r = Option.value (placement r).chokepoint ~default:false
 
-(* [prefab_kind] resolves a RoomPrefab reference to the generator kind of the prefab, None when it does not exist *)
+(* The kinds of anchor every room of a role carries: fey-rs layout::role_anchors (role_slots), the reference *)
+let role_slots : room_role -> anchor_slot list = function
+  | `Entrance -> [ `PlayerSpawn; `EntryPortal ]
+  | `Combat | `Ambush -> [ `PackSpawn ]
+  | `Rest -> [ `Shrine ]
+  | `Treasure -> [ `Chest; `ChestGuard ]
+  | `Objective -> [ `ObjectiveZone ]
+  | `Boss -> [ `BossSpawn; `ExitPortal ]
+  | `Filler -> [ `Marker ]
+;;
+
+(* What a maze's centre (its boss room) holds beside its boss's anchors: fey-rs layout::chest_slot_kinds *)
+let maze_centre_slots : anchor_slot list = [ `Chest; `ChestGuard ]
+
+let slot_text (s : anchor_slot) =
+  let j = Data.Generator_j.string_of_anchor_slot s in
+  String.sub j 1 (String.length j - 2)
+;;
+
+(* Whether every room of [role] the spec's builder lays carries [slot] (fey-rs slot_in_every_room): the role's own
+   anchors; a maze's centre adds the chest; a Crypt or sewer room adds its prefab's slots, so the slot is there when
+   every requirement of the role names a prefab that has it (a demand raises the first of them). A pin puts its
+   prefab on one room only and guarantees nothing. *)
+let slot_in_every_room ~prefab (spec : generator_spec) slot role =
+  List.mem slot (role_slots role)
+  ||
+  if Option.is_some spec.maze
+  then role = `Boss && List.mem slot maze_centre_slots
+  else (
+    let of_role = List.filter (fun (r : room_requirement) -> r.role = role) spec.requirements in
+    spec.generator = `Crypt
+    && of_role <> []
+    && List.for_all
+         (fun (r : room_requirement) ->
+           match Option.bind r.prefab prefab with
+           | Some (_, slots) -> List.mem slot slots
+           | None -> false)
+         of_role)
+;;
+
+(* [prefab] resolves a RoomPrefab reference to the generator kind of the prefab and its slots, None when it does not
+   exist *)
 let spec_problems
-  ~(prefab_kind : Data.Common_t.entity_reference -> generator_kind option)
+  ~(prefab : Data.Common_t.entity_reference -> (generator_kind * anchor_slot list) option)
   (spec : generator_spec)
   : string list
   =
@@ -90,7 +131,7 @@ let spec_problems
       (match r.prefab with
        | None -> ()
        | Some p ->
-         (match prefab_kind p with
+         (match Option.map fst (prefab p) with
           | None -> pushf "%s: unknown prefab %s" n p.key
           | Some kind when kind <> spec.generator ->
             pushf "%s: prefab %s is not a %s prefab" n p.key (generator_name spec.generator)
@@ -137,7 +178,7 @@ let spec_problems
       inner;
   List.iter
     (fun (pin : pinned_prefab) ->
-      (match prefab_kind pin.prefab with
+      (match Option.map fst (prefab pin.prefab) with
        | None -> pushf "pinned: unknown prefab %s" pin.prefab.key
        | Some kind when kind <> spec.generator ->
          pushf
@@ -188,6 +229,39 @@ let spec_problems
   then push "only a Forest or a Swamp generator has water rules";
   if Option.is_some spec.wildlife && spec.generator <> `Forest
   then push "only a Forest generator has wildlife rules";
+  (* A builder limitation, not a theme rule: only the Forest builder has a place for a pack guarding a room
+     (fey-rs forest::guard_anchor, in the clearing on the side the party comes in from); the Crypt, maze, sewer
+     and Swamp builders place none, so a guarded room of theirs would be counted for packs and stand empty *)
+  let guarded (r : room_requirement) = Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true in
+  if List.exists guarded spec.requirements && spec.generator <> `Forest
+  then push "only a Forest generator places guard packs";
+  (* a role with a pack of its own would lay a second pack spawn of the same name *)
+  List.iter
+    (fun (r : room_requirement) ->
+      if guarded r && List.mem `PackSpawn (role_slots r.role)
+      then pushf "%s rooms have their own pack: guard is for a room without one" (role_name r.role))
+    spec.requirements;
+  let slot_rooms = Option.value spec.slot_rooms ~default:[] in
+  let rec twice = function
+    | [] -> false
+    | (a : slot_room) :: rest -> List.exists (fun (b : slot_room) -> b.slot = a.slot) rest || twice rest
+  in
+  if twice slot_rooms then push "slot_rooms names a slot twice";
+  (* The Swamp builder places the shrine on the boss island itself; no other builder places a slot itself *)
+  let swamp_shrine : slot_room = { slot = `Shrine; role = None } in
+  if spec.generator = `Swamp && not (List.mem swamp_shrine slot_rooms)
+  then push "a Swamp places its shrine itself: slot_rooms lists Shrine with no role";
+  if List.exists
+       (fun (a : slot_room) -> Option.is_none a.role && not (spec.generator = `Swamp && a = swamp_shrine))
+       slot_rooms
+  then push "only a Swamp's Shrine is a slot the builder places itself";
+  List.iter
+    (fun (a : slot_room) ->
+      match a.role with
+      | Some role when not (slot_in_every_room ~prefab spec a.slot role) ->
+        pushf "slot_rooms: not every %s room of this generator holds a %s" (role_name role) (slot_text a.slot)
+      | _ -> ())
+    slot_rooms;
   List.rev !out
 ;;
 
@@ -291,14 +365,12 @@ let demands (quest : Data.Quest_t.quest) (bindings : (string * anchor_binding) l
          (List.map (fun (slot, (count, optional)) -> { slot; count; optional }) !by_slot))
 ;;
 
-(* The room role a demanded slot asks for, as fey_core's [quest::role_of]: the swamp's shrine is on the boss island
-   (the builder makes it), so a swamp quest that names the shrine asks for no rest room; a maze's chest is in its
-   centre, the boss's room (fey-rs #541). *)
-let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = function
+(* The room role a demanded slot asks for when the spec's [slot_rooms] does not name it *)
+let default_role_of_slot : anchor_slot -> room_role option = function
   | `PackSpawn -> Some `Combat
   | `BossSpawn | `ExitPortal -> Some `Boss
-  | `Shrine -> if spec.generator = `Swamp then None else Some `Rest
-  | `Chest | `ChestGuard -> if Option.is_some spec.maze then Some `Boss else Some `Treasure
+  | `Shrine -> Some `Rest
+  | `Chest | `ChestGuard -> Some `Treasure
   | `ObjectiveZone -> Some `Objective
   | `PlayerSpawn
   | `EntryPortal
@@ -316,6 +388,14 @@ let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = fun
   | `CallSpawn
   | `ForestThicket
   | `ForestDeepThicket -> None
+;;
+
+(* The room role a demanded slot asks for, as fey_core's [quest::role_of]: the spec's [slot_rooms] first (the swamp's
+   shrine on the boss island, a maze's chest in its centre), else the slot's default (fey-rs #541, #791). *)
+let role_of_slot (spec : generator_spec) (slot : anchor_slot) : room_role option =
+  match List.find_opt (fun (a : slot_room) -> a.slot = slot) (Option.value spec.slot_rooms ~default:[]) with
+  | Some a -> a.role
+  | None -> default_role_of_slot slot
 ;;
 
 let new_requirement role n size : room_requirement =
@@ -343,13 +423,15 @@ let apply_demands (spec : generator_spec) (demands : slot_demand list) : generat
       let have =
         List.fold_left
           (fun acc (r : room_requirement) ->
+            (* pack spawns stand in combat, ambush and guarded rooms alike; any other slot only in the rooms of its
+               own role (a chest prefab in the combat rooms is in no ambush room) *)
             let counts =
-              if role = `Combat
+              if d.slot = `PackSpawn
               then
                 r.role = `Combat
                 || r.role = `Ambush
-                || (* a forest's nest has a pack guarding it *)
-                (spec.generator = `Forest && r.role = `Objective)
+                || (* a guarded room has a pack of its own (a forest's nest) *)
+                Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true
               else r.role = role
             in
             if hard r && counts then acc + r.min else acc)

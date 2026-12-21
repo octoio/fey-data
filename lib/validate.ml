@@ -948,6 +948,9 @@ let tier_error_messages definitions =
   duplicate_errors @ base_errors @ custom_errors @ tiered_quest_spawn_error_messages definitions
 ;;
 
+(* The most shells fey-rs counts (a u32, tier::Tier::shells) *)
+let max_shells = 4294967295
+
 (* Curses (fey-rs #591): orders are unique among curses *)
 let curse_error_messages definitions =
   let curses =
@@ -966,7 +969,100 @@ let curse_error_messages definitions =
         else None)
       curses
   in
-  duplicate_errors
+  (* A shell takes a whole direct hit only as a HitShield status (fey-rs StatusBook::absorb_hit), and every shell a
+     monster carries is a stack of its own: the most is each curse naming the status at its highest rank, summed, as
+     the run's tier adds them (fey-rs data/rule_status.rs shell_problem says the same at load) *)
+  let statuses =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Status { id; entity; _ } -> Some (id, entity)
+        | _ -> None)
+      definitions
+  in
+  (* fey-rs counts shells in a u32 (tier::Tier::shells): a rank's count and every status's sum stay within it. A rank
+     gives none (absent, or 0 with no status) or a count naming its status (fey-rs rule_status::rank_shells) *)
+  let rank_errors =
+    List.concat_map
+      (fun (_, key, (c : Data.Curse_t.curse)) ->
+        List.filter_map
+          (fun (r : Data.Curse_t.curse_effect) ->
+            let n = Option.value r.shells ~default:0 in
+            let problem =
+              if n < 0 || n > max_shells
+              then Some (Printf.sprintf "a rank's %d shells are out of range: 0 to %d" n max_shells)
+              else if n = 0 && Option.is_some r.shell_status
+              then Some "a rank with no shells names no shell status"
+              else if n > 0 && Option.is_none r.shell_status
+              then Some "a rank with shells names its shell status"
+              else None
+            in
+            Option.map (Printf.sprintf "Curse %s: %s" key) problem)
+          c.ranks)
+      curses
+  in
+  let most = Hashtbl.create 4 in
+  (* every status together (fey-rs tier::Tier::shell_count): one rank of each curse is taken, its highest; summed in
+     the lobby's order, the curse whose shells pass the count is named *)
+  let all = ref 0 in
+  let total_errors = ref [] in
+  List.iter
+    (fun (_, key, (c : Data.Curse_t.curse)) ->
+      let own = Hashtbl.create 4 in
+      List.iter
+        (fun (r : Data.Curse_t.curse_effect) ->
+          match r.shells, r.shell_status with
+          | Some n, Some (status : Data.Common_t.entity_reference) when n > 0 && n <= max_shells ->
+            let before = Option.value (Hashtbl.find_opt own status.id) ~default:(status, 0) |> snd in
+            Hashtbl.replace own status.id (status, max n before)
+          | _ -> ())
+        c.ranks;
+      let highest = Hashtbl.fold (fun _ (_, n) acc -> max n acc) own 0 in
+      if !all <= max_shells && !all + highest > max_shells
+      then
+        total_errors
+        := Printf.sprintf "Curse %s: the curses together give more than %d shells" key max_shells :: !total_errors;
+      all := !all + highest;
+      (* within [all], which counts at least this curse's rank of each status *)
+      Hashtbl.iter
+        (fun id (status, n) ->
+          let before = Option.value (Hashtbl.find_opt most id) ~default:(status, 0) |> snd in
+          Hashtbl.replace most id (status, before + n))
+        own)
+    (List.sort (fun (_, _, (a : Data.Curse_t.curse)) (_, _, (b : Data.Curse_t.curse)) -> compare a.order b.order) curses);
+  let shell_errors =
+    Hashtbl.fold
+      (fun id ((status : Data.Common_t.entity_reference), shells) acc ->
+        match List.assoc_opt id statuses with
+        | None -> acc (* a missing status is the reference check's *)
+        | Some _ when shells > max_shells -> acc (* the total's error says it *)
+        | Some (s : Data.Status_t.status) ->
+          let problem =
+            match s.mechanic with
+            | `HitShield _ when Option.is_some s.duration ->
+              (* a shell is never renewed: only a hit may spend it *)
+              Some "a shell lasts until a hit spends it: no `duration` of its own"
+            | `HitShield _ when Option.is_some s.break_burst -> Some "a shell lasts until a hit spends it: no `break_burst`"
+            | `HitShield _ ->
+              if s.stack.accumulate <> Some true && s.stack.size < shells
+              then
+                Some
+                  (Printf.sprintf
+                     "its stack holds %d but a monster carries %d shells: give it a size of %d or more"
+                     s.stack.size
+                     shells
+                     shells)
+              else None
+            | _ -> Some "a shell takes a whole direct hit: a HitShield status"
+          in
+          (match problem with
+           | Some p -> Printf.sprintf "Curse shell status %s: %s" status.key p :: acc
+           | None -> acc))
+      most
+      []
+    |> List.sort compare
+  in
+  duplicate_errors @ rank_errors @ List.rev !total_errors @ shell_errors
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
@@ -1363,6 +1459,72 @@ let delirium_error_messages definitions =
                 quest.key
                 stage.key))
       | _ -> None)
+    definitions
+;;
+
+(* fey-rs#791: the statuses the balance's rules give are ones those rules can give (fey-rs data/rule_status.rs says
+   the same at load). The shrine's toll is a share of maximum Health per stack for the rest of the run (the panel says
+   that share), the boon a stack for the rest of the run, the broken oath a share of maximum Health (its card says it)
+   for the grant's durations; a status death clears or a burst of damage breaks, one with a duration of its own for a run status, or one whose
+   stacks take no share, or different ones, would make those words false or the price free *)
+let rule_status_problem ~run ~health (s : Data.Status_t.status) =
+  if s.keeps_through_death <> Some true
+  then Some "it must keep through death (`keeps_through_death`): death would end it"
+  else if (match s.mechanic with `StatChange _ -> false | _ -> true)
+  then (* Validation.validate_keeps_through_death; a shield would also be spent by a hit *)
+    Some "a status kept through death is a stat change: a StatChange status"
+  else if Option.is_some s.break_burst
+  then Some "it ends only as its rule says: no `break_burst` (damage to its bearer, who gave it, would break it)"
+  else if run && Option.is_some s.duration
+  then Some "it lasts the run: it has no `duration` of its own"
+  else if not health
+  then None
+  else if s.stack.accumulate = Some true
+  then Some "its stacks are capped (no `accumulate`): more would take all of maximum Health"
+  else (
+    match s.mechanic with
+    | `StatChange { stat = `HealthModifier; _ } ->
+      (match Option.value s.stack.magnitudes ~default:[] with
+       | [] -> Some "its stack names its magnitude (`stack.magnitudes`): an application carries none"
+       | first :: rest when List.exists (fun m -> m <> first) rest ->
+         Some "every stack takes the same share (`stack.magnitudes` all equal)"
+       | first :: _ when not (first > -1. && first < 0.) ->
+         Some (Printf.sprintf "its magnitude %g is not a share of maximum Health lost (between -1 and 0)" first)
+       | first :: _ when first *. float_of_int s.stack.size <= -1. ->
+         (* every stack up to the cap takes some Health, or the last would be paid for nothing *)
+         Some
+           (Printf.sprintf
+              "its %d stacks of %g together take all of maximum Health: keep their sum above -1"
+              s.stack.size
+              first)
+       | _ -> None)
+    | _ -> Some "it takes maximum Health: a StatChange of HealthModifier")
+;;
+
+let rule_status_error_messages definitions =
+  let statuses =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Status { id; entity; _ } -> Some (id, entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Balance { entity; _ } ->
+        let shrine = entity.Data.Balance_t.delirium.shrine in
+        List.filter_map
+          (fun (name, (r : Data.Common_t.entity_reference), run, health) ->
+            (* a missing status is the reference check's *)
+            Option.bind (List.assoc_opt r.id statuses) (rule_status_problem ~run ~health)
+            |> Option.map (Printf.sprintf "Balance %s status %s: %s" name r.key))
+          [ "shrine toll", shrine.toll, true, true;
+            "shrine boon", shrine.boon, true, false;
+            "broken oath", entity.personal.oath_broken.status, false, true
+          ]
+      | _ -> [])
     definitions
 ;;
 
@@ -1825,9 +1987,10 @@ let generator_error_messages definitions =
         | _ -> None)
       definitions
   in
-  let prefab_kind reference =
+  let prefab reference =
     Option.map
-      (fun (p : Data.Room_prefab_t.room_prefab) -> p.generator)
+      (fun (p : Data.Room_prefab_t.room_prefab) ->
+        p.generator, List.map (fun (s : Data.Room_prefab_t.prefab_slot) -> s.slot) p.slots)
       (List.assoc_opt reference prefabs)
   in
   let character_defs =
@@ -1905,7 +2068,7 @@ let generator_error_messages definitions =
           let spec_errors =
             List.map
               (fun m -> Printf.sprintf "Stage %s generator: %s" stage_name m)
-              (Mapgen_check.spec_problems ~prefab_kind spec)
+              (Mapgen_check.spec_problems ~prefab spec)
           in
           let class_errors =
             match spec.corridor_body_class with
@@ -2160,7 +2323,7 @@ let generator_error_messages definitions =
                    | Ok demands ->
                      let raised = Mapgen_check.apply_demands spec demands in
                      (* only what the demands add: problems the spec has alone are reported once above *)
-                     let base = Mapgen_check.spec_problems ~prefab_kind spec in
+                     let base = Mapgen_check.spec_problems ~prefab spec in
                      List.filter_map
                        (fun m ->
                          if List.mem m base
@@ -2172,7 +2335,7 @@ let generator_error_messages definitions =
                                 quest_name
                                 stage_name
                                 m))
-                       (Mapgen_check.spec_problems ~prefab_kind raised))
+                       (Mapgen_check.spec_problems ~prefab raised))
                 | _ -> [])
               definitions
           in
@@ -2263,6 +2426,7 @@ let validate_entity_definitions dataset =
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
+  let rule_status_errors = rule_status_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -2305,7 +2469,8 @@ let validate_entity_definitions dataset =
        @ personal_pool_errors
        @ armour_errors
        @ cleanse_errors
-       @ delirium_errors)
+       @ delirium_errors
+       @ rule_status_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;

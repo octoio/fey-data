@@ -371,10 +371,15 @@ let curse_effect_changes (e : Curse_t.curse_effect) =
 (* A curse's description fits the one line of its lobby row: at most 80 characters (fey-rs #591) *)
 let curse_metadata (m : Common_t.metadata) = string_max_length 80 m.description
 
+(* A rank with shells names the status one shell is, and a rank without shells names none (fey-rs#791) *)
+let curse_shells_named (e : Curse_t.curse_effect) =
+  Option.value e.shells ~default:0 > 0 = Option.is_some e.shell_status
+;;
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
-  n >= 1 && n <= 4 && List.for_all curse_effect_changes ranks
+  n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
