@@ -15,6 +15,52 @@ type stage_theme =
   | Maze
   ]
 
+(* Presentation only. The client resolves these once per stage. *)
+type paint = [ Grass | Mire | Channel | Slab ]
+type backdrop = [ Grass | Stone | Mire ]
+type step_surface = [ Grass | Stone | SewerStone | Water | SewerWater ]
+type light_anchor = [ Portal | Board | Zone ]
+type torch_group = { anchor: light_anchor; offsets: (float * float) list }
+type brazier = { anchors: light_anchor list; offset: (float * float) }
+type vault = {
+  fill_intensity: float; fill_height: float; fill_reach: float;
+  rock_self_lit: float; stone: (float * float * float)
+}
+type stage_light = {
+  (* The daylight reference for comparing palette exposure across scenes. *)
+  ?tone_reference: bool option;
+  moon: float; ambient: float; lamps: float;
+  moon_colour: (float * float * float); ambient_colour: (float * float * float);
+  sky: (float * float * float); fog: (float * float); sun: (float * float);
+  dark: bool; lantern: bool; outside: bool; indoor: bool;
+  ?vault: vault option
+}
+type water_look = {
+  deep_a: (float * float * float); deep_b: (float * float * float);
+  sheen: (float * float * float); sheen_strength: float;
+  shallows: (float * float * float);
+  flow: (float * float); stretch: float; ripple_mix: float;
+  crest: float; trough: float; shore_strength: float
+}
+type stage_dress = {
+  rock_shell: bool; slab_floor: bool; door_frames: bool;
+  channel_dress: bool; growth: bool
+}
+type stage_look = {
+  paint: paint; backdrop: backdrop; light: stage_light;
+  ?grass: (float * float * float) list option;
+  ?water: water_look option;
+  ?dress: stage_dress option;
+  ?pack_parent: stage_theme option;
+  ?dry_step: step_surface option; ?water_step: step_surface option;
+  ?wade_depth: float option <ocaml valid="Validation.float_min_if_some 0.0">;
+  torches: torch_group list; ?brazier: brazier option
+}
+
+type deck = { group: string; deck_id: string }
+type bay = { group: string; deck_id: string; positive: bool; negative: bool }
+type span = [ River of string | Deck of deck | Bay of bay ]
+
 (* What an obstacle looks like on the client; the simulation never reads it. *)
 type obstacle_kind =
   [ Rock
@@ -96,6 +142,7 @@ type ground_zone = {
   ?half_z: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   ?yaw: float option;
   ?effects: ground_effect list option;
+  ?span: span option;
 }
 
 (* Data-defined gates can be opened by quest actions. *)
@@ -138,4 +185,5 @@ type stage = {
      within the sight radius, is not sent to the client and the fog clears only where a member can see (the maze,
      fey-rs #541). Absent = false: what the party sees is a distance only. *)
   ?walls_block_sight: bool option;
+  ?look: stage_look option <ocaml valid="Validation.validate_stage_look">;
 }
