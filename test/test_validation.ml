@@ -1062,8 +1062,6 @@ module PresentationValidationTests = struct
         { Test_fixtures.minimal_character with
           auto_attack = None;
           drop_table = reference `DropTable;
-          foot_step_sound = reference `Sound;
-          hit_sound = reference `Sound;
           model_key
         }
       = None
