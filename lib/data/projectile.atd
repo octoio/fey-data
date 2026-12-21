@@ -70,6 +70,8 @@ type projectile_straight = {
   lifetime: float <ocaml valid="Validation.float_min 0.1">;
   spawn_offset: vector3;
   max_hit_count: int <ocaml valid="Validation.int_min 1">;
+  (* One additional distinct target from this skill level at launch. *)
+  ?extra_hit_from_level: int option <ocaml valid="Validation.int_min_if_some 1">;
   on_impact: projectile_impact_internal list;
   on_end: projectile_impact_internal list;
   ?vfx: projectile_vfx option;

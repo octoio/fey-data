@@ -1165,6 +1165,7 @@ module ProjectileKindValidationTests = struct
       lifetime;
       spawn_offset = make_vector3 0. 0. 0.;
       max_hit_count = 1;
+      extra_hit_from_level = None;
       on_impact = [];
       on_end = [];
       vfx = None;
