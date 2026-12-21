@@ -1641,7 +1641,7 @@ module ReviveHitValidationTests = struct
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
-      { skill_action_node_type = `Hit; zone = None; subdued_impact = None;
+      { skill_action_node_type = `Hit; zone = None; subdued_impact = None; strike_cue = None;
         name;
         hit_effect = effect [ scaler 50. ];
         along = None

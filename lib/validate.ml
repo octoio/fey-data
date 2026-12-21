@@ -1129,10 +1129,10 @@ let basic_attack_swing_error_messages definitions =
       match definition with
       | `Weapon { key; entity = { basic_attack = Some attack; _ }; _ } ->
         (match List.assoc_opt attack.id skills with
-         | Some skill when Data.Validation.is_strike skill && skill.hit_delay = None ->
+         | Some skill when Data.Validation.basic_attack_missing_swing skill ->
            Some
              (Printf.sprintf
-                "Weapon %s: its basic attack %s strikes but has no hit_delay, so the client would cast instead of swinging"
+                "Weapon %s: its basic attack %s strikes but has no hit_delay paired with Strike timing"
                 key
                 attack.key)
          | _ -> None)

@@ -221,9 +221,80 @@ let rec has_hit p (node : Skill_t.skill_action_node_internal) =
 (* Whether a hit of the action tree revives *)
 let has_revive_hit = has_hit (fun n -> n.hit_effect.hit_type = `Revive)
 
-(* A skill that strikes in its own tree (a direct hit, not a projectile's) is a swing: the client plays the
-   weapon's attack clip only for a skill with a [hit_delay], else a cast *)
-let is_strike (skill : Skill_t.skill) = has_hit (fun _ -> true) (`Requirement skill.execution_root)
+(* Static timing check only. Sum sequence lengths, take the longest parallel
+   branch, and round each duration separately as in fey_core::time. *)
+let valid_attack_timing (skill : Skill_t.skill) =
+  let root = skill.execution_root.child in
+  let check first =
+    let exception Invalid in
+    (* Bound loop expansion by the scheduler's MAX_NODE_VISITS. *)
+    let budget = ref 10000 and earliest = ref infinity and beats = ref [] in
+    let f32 x = Int32.float_of_bits (Int32.bits_of_float x) in
+    let seconds tick = f32 (f32 tick /. 30.) in
+    let spend () = decr budget; if !budget < 0 then raise Invalid in
+    let ticks seconds =
+      if not (Float.is_finite seconds) || seconds < 0. then raise Invalid;
+      ceil ((seconds *. 30.) -. 1e-9)
+    in
+    let rec check_node repeated at (node : Skill_t.skill_action_node_internal) =
+      spend ();
+      let group parallel loops children =
+        let rec loop i start =
+          if i >= loops then start
+          else (
+            spend ();
+            let finish =
+              List.fold_left
+                (fun last child ->
+                  let stop = check_node (repeated || i > 0) (if parallel then start else last) child in
+                  max last stop)
+                start children
+            in
+            loop (i + 1) finish)
+        in
+        loop 0 at
+      in
+      match node with
+      | `Sequence n -> group false n.loop n.children
+      | `Parallel n -> group true n.loop n.children
+      | `Requirement _ -> raise Invalid
+      | `Delay n -> at +. ticks n.delay
+      | `Animation n -> at +. ticks n.duration
+      | `Sound _ -> at
+      | effect ->
+        earliest := min at !earliest;
+        (match effect with
+         | `Hit n when n.strike_cue = Some `Each || (repeated && n.strike_cue = Some `RepeatsOnly) ->
+           beats := seconds at :: !beats; at
+         | `Move n -> at +. ticks n.duration
+         | _ -> at)
+    in
+    try
+      ignore (check_node false 0. root);
+      let initial = match first with
+        | Some t -> f32 t
+        | None -> seconds !earliest
+      in
+      let rec increasing prev = function
+        | [] -> true
+        | t :: rest -> t > prev && increasing t rest
+      in
+      Float.is_finite initial && increasing initial (List.sort Float.compare !beats)
+    with Invalid -> false
+  in
+  match skill.attack_timing, skill.hit_delay with
+  | (None | Some (`Cast _)), None -> not (has_hit (fun n -> Option.is_some n.strike_cue) root)
+  | Some (`Strike _), Some t -> Float.is_finite t && t >= 0.05 && check (Some t)
+  | Some (`FirstEffectFor _), None -> check None
+  | _ -> false
+;;
+
+(* A direct hit in a basic attack requires swing timing. *)
+let basic_attack_missing_swing (skill : Skill_t.skill) =
+  match skill.attack_timing, skill.hit_delay with
+  | Some (`Strike _), Some _ -> false
+  | _ -> has_hit (fun _ -> true) skill.execution_root.child
+;;
 
 (* The projectile references of the Projectile nodes of an action tree *)
 let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
@@ -258,7 +329,8 @@ let charge_stages_ordered (charge : Skill_t.skill_charge) =
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  Option.fold ~none:true ~some:charge_stages_ordered skill.charge
+  valid_attack_timing skill
+  && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None
