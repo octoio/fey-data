@@ -2184,6 +2184,20 @@ let generator_error_messages definitions =
   prefab_errors @ stage_errors
 ;;
 
+let daylight_errors definitions =
+  let references =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) -> match definition with
+        | `Stage { id; entity = { look = Some { light = { tone_reference = Some true; _ }; _ }; _ }; _ } ->
+          Some id
+        | _ -> None)
+      definitions
+  in
+  match references with
+  | [] | [_] -> []
+  | _ -> [ "Multiple stage daylight references: " ^ String.concat ", " references ]
+;;
+
 let validate_entity_definitions dataset =
   let reachability_closed_errors = Dataset.unreached_set_closure_errors dataset in
   let unreached_entity_errors = Dataset.unreached_entity_errors dataset in
@@ -2262,6 +2276,7 @@ let validate_entity_definitions dataset =
        @ unreached_entity_errors
        @ escort_character_errors (take_definitions dataset)
        @ missing_code_key_root_errors
+       @ daylight_errors (take_definitions dataset)
        @ anchor_ownership_errors
        @ chest_errors
        @ quest_anchor_subset_errors
