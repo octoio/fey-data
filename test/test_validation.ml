@@ -1165,7 +1165,8 @@ module ProjectileKindValidationTests = struct
       lifetime;
       spawn_offset = make_vector3 0. 0. 0.;
       max_hit_count = 1;
-      extra_hit_from_level = None;
+      extra_hits_from_levels = [];
+      pair_shock = None;
       on_impact = [];
       on_end = [];
       vfx = None;
@@ -1226,6 +1227,12 @@ module ProjectileKindValidationTests = struct
   ;;
 
   let test_kinds () =
+    let shot = straight ~lifetime:1.5 ~speed:20. ~max_range:18. in
+    let valid levels = validate_projectile_straight { shot with extra_hits_from_levels = levels } in
+    check bool "increasing levels" true (valid [ 1; 3 ]);
+    check bool "decreasing levels" false (valid [ 5; 3 ]);
+    check bool "duplicate levels" false (valid [ 3; 3 ]);
+    check bool "level zero" false (valid [ 0 ]);
     check bool "skillshot covers its range in time" true
       (validate_projectile_straight (straight ~lifetime:1.5 ~speed:20. ~max_range:18.));
     check bool "skillshot too slow for its range" false

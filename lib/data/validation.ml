@@ -162,7 +162,11 @@ let validate_move_node (node : Skill_t.skill_action_move_node) =
 
 (* A skillshot must be able to cover its range within its lifetime *)
 let validate_projectile_straight (p : Projectile_t.projectile_straight) =
-  p.max_range /. p.speed <= p.lifetime +. 1e-9
+  let rec increasing previous = function
+    | [] -> true
+    | level :: rest -> level > previous && increasing level rest
+  in
+  increasing 0 p.extra_hits_from_levels && p.max_range /. p.speed <= p.lifetime +. 1e-9
 ;;
 
 (* A lob must land before its lifetime runs out *)
