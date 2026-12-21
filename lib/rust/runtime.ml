@@ -110,15 +110,19 @@ impl LenientInt {
 }
 
 /// Match Validation.vfx_key without depending on the client's recipe catalog.
-pub fn vfx_key<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
-    use serde::Deserialize as _;
-    let key = String::deserialize(deserializer)?;
-    if key.split('/').all(|part| {
+pub fn valid_vfx_key(key: &str) -> bool {
+    key.split('/').all(|part| {
         !part.is_empty()
             && part
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-    }) {
+    })
+}
+
+pub fn vfx_key<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    use serde::Deserialize as _;
+    let key = String::deserialize(deserializer)?;
+    if valid_vfx_key(&key) {
         Ok(key)
     } else {
         Err(D::Error::custom("invalid VFX key"))

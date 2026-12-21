@@ -2235,15 +2235,18 @@ module DamageKindValidationTests = struct
   let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
 
   let test_triggered_release () =
-    let valid duration_scale =
+    let valid ?(release = Some "physical/slash") duration_scale =
       let triggered_release = Some { Data.Vfx_t.mirror = None; duration_scale } in
-      let vfx = Some { (skill_vfx None) with release = Some "physical/slash"; triggered_release } in
+      let vfx = Some { (skill_vfx None) with release; triggered_release } in
       validate_skill { Test_fixtures.minimal_skill with vfx }
     in
     check bool "default duration" true (valid None);
-    check bool "longer" true (valid (Some 1.5));
+    check bool "missing release" false (valid ~release:None None);
+    check bool "empty release" false (valid ~release:(Some "") None);
+    List.iter (fun x -> check bool "valid duration" true (valid (Some x)))
+      [ 1.5; 1e-38; 1e38 ];
     List.iter (fun x -> check bool "invalid duration" false (valid (Some x)))
-      [ 0.; -1.; infinity; nan ]
+      [ 0.; -1.; infinity; nan; 1e-50; 1e-40; 1e50 ]
   ;;
 
   let test_absorption () =
