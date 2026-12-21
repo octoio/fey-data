@@ -109,6 +109,22 @@ impl LenientInt {
     }
 }
 
+/// Match Validation.vfx_key without depending on the client's recipe catalog.
+pub fn vfx_key<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    use serde::Deserialize as _;
+    let key = String::deserialize(deserializer)?;
+    if key.split('/').all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    }) {
+        Ok(key)
+    } else {
+        Err(D::Error::custom("invalid VFX key"))
+    }
+}
+
 /// `deserialize_with` for `i64` fields: accepts `1` and `"1"`, always serializes `1`.
 pub fn lenient_i64<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
     use serde::Deserialize as _;

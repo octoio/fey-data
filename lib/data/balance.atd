@@ -306,7 +306,8 @@ type combat = {
 type vfx_element <ocaml from="Vfx"> = abstract
 
 type absorption_fx = {
-  effect: string <ocaml valid="Validation.vfx_key">;
+  effect <rs attributes="#[serde(deserialize_with = \"super::runtime::vfx_key\")]">:
+    string <ocaml valid="Validation.vfx_key">;
   element: vfx_element;
 }
 
