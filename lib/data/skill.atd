@@ -115,6 +115,10 @@ type skill_action_sound_node = {
 }
 
 type skill_action_hit_effect_node = {
+  (* Pulses in the same zone share a single visual for the life of this cast. *)
+  ?zone: string option;
+  (* Show the small impact even on a local or critical hit. *)
+  ?subdued_impact: bool option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
