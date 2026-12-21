@@ -297,7 +297,7 @@ type skill_charge = {
 (* Party also counts for resting. RestOnly does not qualify for rescue or healer focus. *)
 type heal_role = [ RestOnly | Party ]
 
-type attack_timing_type = [ Cast | Strike | FirstEffectFor ]
+type attack_timing_type = [ Strike | FirstEffectFor ]
 type fixed_attack_timing = {
   attack_timing_type <json name="type">: attack_timing_type;
 }
@@ -306,13 +306,12 @@ type class_attack_timing = {
   weapon: weapon_category;
 }
 type attack_timing =
-  [ Cast of fixed_attack_timing
-  | Strike of fixed_attack_timing
+  [ Strike of fixed_attack_timing
   | FirstEffectFor of class_attack_timing
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 type skill = {
-  (* Default Cast. FirstEffectFor requires the displayed class attack clip. *)
+  (* Absent for a cast. FirstEffectFor requires the displayed class attack clip. *)
   ?attack_timing: attack_timing option;
   ?heal_role: heal_role option;
   ?revive_as_heal: bool option;

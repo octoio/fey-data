@@ -43,6 +43,3 @@ stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generat
 vfx.vfx_element.Fire: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
-
-skill.attack_timing.Cast: default: missing attack_timing plays a cast (#791)
-skill.attack_timing_type.Cast: default: discriminator of the default cast timing (#791)

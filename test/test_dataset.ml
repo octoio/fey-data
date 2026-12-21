@@ -2780,6 +2780,20 @@ let test_strike_cues () =
     in
     Data.Validation.valid_attack_timing { skill with execution_root = { root with child } }
   in
+  let sequence children =
+    `Sequence { Data.Skill_t.skill_action_node_type = `Sequence; name = "group"; loop = 1; children }
+  in
+  let delay delay = `Delay { Data.Skill_t.skill_action_node_type = `Delay; name = "wait"; delay } in
+  let rec nest n child = if n = 0 then child else nest (n - 1) (sequence [ child ]) in
+  let accepts child =
+    Data.Validation.valid_attack_timing { skill with execution_root = { root with child } }
+  in
+  check bool "depth 32" true (accepts (nest 31 root.child));
+  check bool "depth 33" false (accepts (nest 32 root.child));
+  check bool "positive delay takes a tick" true
+    (accepts (sequence [ delay 0.1; delay 1e-12; `Hit { hit with strike_cue = Some `Each } ]));
+  check bool "duration overflow" false (accepts (sequence [ delay max_float; root.child ]));
+  check bool "sum overflow" false (accepts (sequence [ delay 4e17; delay 4e17; root.child ]));
   check bool "repeats skip the first hit" true (valid `RepeatsOnly 0.1);
   check bool "each would duplicate the initial impact" false (valid `Each 0.1);
   check bool "zero-length loops cannot duplicate beats" false (valid `RepeatsOnly 0.);
