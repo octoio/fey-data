@@ -311,13 +311,45 @@ let rec spawns_and_repeaters (node : Data.Quest_t.quest_node_internal) =
   | `Action _ | `Objective _ | `Wait _ -> [], []
 ;;
 
-let rec quest_rehomes (node : Data.Quest_t.quest_node_internal) =
+let rec quest_actions (node : Data.Quest_t.quest_node_internal) =
   match node with
   | `Sequence { children; _ } | `Parallel { children; _ } ->
-    List.concat_map quest_rehomes children
-  | `Protect { child; _ } -> quest_rehomes child
-  | `Action { action = `Rehome { character; anchor; _ }; _ } -> [ character, anchor ]
-  | `Action _ | `Objective _ | `Wait _ -> []
+    List.concat_map quest_actions children
+  | `Protect { child; _ } -> quest_actions child
+  | `Action { action; _ } -> [ action ]
+  | `Objective _ | `Wait _ -> []
+;;
+
+let quest_rehomes node =
+  List.filter_map
+    (function `Rehome { Data.Quest_t.character; anchor; _ } -> Some (character, anchor) | _ -> None)
+    (quest_actions node)
+;;
+
+let escalation_error_messages definitions =
+  let nests =
+    List.filter_map
+      (fun (d : Data.Entity_t.entity_definition_internal) ->
+        match d with
+        | `Character { entity = { nest = Some _; _ }; _ } ->
+          Some (Dataset.entity_reference_of_entity_definition d)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Quest { entity; key; _ } ->
+        List.filter_map
+          (fun (action : Data.Quest_t.quest_action_internal) ->
+            match action with
+            | `StartEscalation a when not (List.mem a.nest nests) ->
+              Some (Printf.sprintf "Quest %s StartEscalation requires a character with a nest block: %s"
+                      key a.nest.id)
+            | _ -> None)
+          (quest_actions entity.root)
+      | _ -> [])
+    definitions
 ;;
 
 (* A Rehome sends an animal (a character with skittish) to the area of a SpawnPoint that has a radius *)
@@ -2481,6 +2513,7 @@ let validate_entity_definitions dataset =
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
+  let escalation_errors = escalation_error_messages (take_definitions dataset) in
   let aggro_spawn_errors = aggro_spawn_error_messages (take_definitions dataset) in
   let ambient_spawn_errors = ambient_spawn_error_messages (take_definitions dataset) in
   let animal_area_errors = animal_area_error_messages (take_definitions dataset) in
@@ -2527,6 +2560,7 @@ let validate_entity_definitions dataset =
        @ channel_errors
        @ run_ending_errors
        @ rehome_errors
+       @ escalation_errors
        @ aggro_spawn_errors
        @ ambient_spawn_errors
        @ animal_area_errors

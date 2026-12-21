@@ -1692,6 +1692,32 @@ let test_a_cleanse_aimed_at_enemies_is_refused () =
 ;;
 
 (* [action spawn] is the JSON of the action that makes the spawn record [spawn] *)
+let test_escalation_requires_a_nest () =
+  let errors key nest =
+    let character : Data.Entity_t.entity_definition_internal =
+      `Character
+        { owner = "ownr"; entity_type = `Character; key; version = 1;
+          id = "ownr:Character:" ^ key ^ ":1"; entity = { minimal_character with nest } }
+    in
+    let root =
+      Data.Quest_j.quest_node_internal_of_string
+        (Printf.sprintf
+           {|{"type":"Action","id":1,"name":"breed","action":{"type":"StartEscalation","nest":%s,"spawn":%s,"interval":60,"cap":4,"roam_radius":40,"rewards":false}}|}
+           (ref_json "Character" key) (ref_json "Character" "GreenSlime"))
+    in
+    let quest : Data.Entity_t.entity_definition_internal =
+      `Quest
+        { owner = "ownr"; entity_type = `Quest; key = "Q"; version = 1;
+          id = "ownr:Quest:Q:1"; entity = { minimal_quest with root } }
+    in
+    Validate.escalation_error_messages [ character; quest ]
+  in
+  let burst = Data.Common_j.entity_reference_of_string (ref_json "Character" "GreenSlime") in
+  let nest = Some { Data.Character_t.burst; burst_at = 0.72; burst_count = 2; spawn_radius = 3. } in
+  check int "another nest" 0 (List.length (errors "SpiderNest" nest));
+  check int "ordinary character" 1 (List.length (errors "GreenSlime" None))
+;;
+
 let aggro_spawn_errors ?(action = Printf.sprintf {|{"type":"Spawn","spawn":%s}|}) ~faction () =
   let character : Data.Entity_t.entity_definition_internal =
     `Character
@@ -3656,6 +3682,7 @@ let dataset_tests =
       "A cleanse aimed at enemies is refused"
       `Quick
       test_a_cleanse_aimed_at_enemies_is_refused;
+    test_case "Escalation requires a nest" `Quick test_escalation_requires_a_nest;
     test_case
       "Only a hostile spawn may be set on the party"
       `Quick
