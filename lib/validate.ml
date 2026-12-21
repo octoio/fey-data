@@ -948,6 +948,9 @@ let tier_error_messages definitions =
   duplicate_errors @ base_errors @ custom_errors @ tiered_quest_spawn_error_messages definitions
 ;;
 
+(* The most shells fey-rs counts (a u32, tier::Tier::shells) *)
+let max_shells = 4294967295
+
 (* Curses (fey-rs #591): orders are unique among curses *)
 let curse_error_messages definitions =
   let curses =
@@ -977,29 +980,62 @@ let curse_error_messages definitions =
         | _ -> None)
       definitions
   in
+  (* fey-rs counts shells in a u32 (tier::Tier::shells): a rank's count and every status's sum stay within it. A rank
+     gives none (absent, or 0 with no status) or a count naming its status (fey-rs rule_status::rank_shells) *)
+  let rank_errors =
+    List.concat_map
+      (fun (_, key, (c : Data.Curse_t.curse)) ->
+        List.filter_map
+          (fun (r : Data.Curse_t.curse_effect) ->
+            let n = Option.value r.shells ~default:0 in
+            let problem =
+              if n < 0 || n > max_shells
+              then Some (Printf.sprintf "a rank's %d shells are out of range: 0 to %d" n max_shells)
+              else if n = 0 && Option.is_some r.shell_status
+              then Some "a rank with no shells names no shell status"
+              else if n > 0 && Option.is_none r.shell_status
+              then Some "a rank with shells names its shell status"
+              else None
+            in
+            Option.map (Printf.sprintf "Curse %s: %s" key) problem)
+          c.ranks)
+      curses
+  in
   let most = Hashtbl.create 4 in
+  (* every status together (fey-rs tier::Tier::shell_count): one rank of each curse is taken, its highest; summed in
+     the lobby's order, the curse whose shells pass the count is named *)
+  let all = ref 0 in
+  let total_errors = ref [] in
   List.iter
-    (fun (_, _, (c : Data.Curse_t.curse)) ->
+    (fun (_, key, (c : Data.Curse_t.curse)) ->
       let own = Hashtbl.create 4 in
       List.iter
         (fun (r : Data.Curse_t.curse_effect) ->
           match r.shells, r.shell_status with
-          | Some n, Some (status : Data.Common_t.entity_reference) ->
+          | Some n, Some (status : Data.Common_t.entity_reference) when n > 0 && n <= max_shells ->
             let before = Option.value (Hashtbl.find_opt own status.id) ~default:(status, 0) |> snd in
             Hashtbl.replace own status.id (status, max n before)
           | _ -> ())
         c.ranks;
+      let highest = Hashtbl.fold (fun _ (_, n) acc -> max n acc) own 0 in
+      if !all <= max_shells && !all + highest > max_shells
+      then
+        total_errors
+        := Printf.sprintf "Curse %s: the curses together give more than %d shells" key max_shells :: !total_errors;
+      all := !all + highest;
+      (* within [all], which counts at least this curse's rank of each status *)
       Hashtbl.iter
         (fun id (status, n) ->
           let before = Option.value (Hashtbl.find_opt most id) ~default:(status, 0) |> snd in
           Hashtbl.replace most id (status, before + n))
         own)
-    curses;
+    (List.sort (fun (_, _, (a : Data.Curse_t.curse)) (_, _, (b : Data.Curse_t.curse)) -> compare a.order b.order) curses);
   let shell_errors =
     Hashtbl.fold
       (fun id ((status : Data.Common_t.entity_reference), shells) acc ->
         match List.assoc_opt id statuses with
         | None -> acc (* a missing status is the reference check's *)
+        | Some _ when shells > max_shells -> acc (* the total's error says it *)
         | Some (s : Data.Status_t.status) ->
           let problem =
             match s.mechanic with
@@ -1026,7 +1062,7 @@ let curse_error_messages definitions =
       []
     |> List.sort compare
   in
-  duplicate_errors @ shell_errors
+  duplicate_errors @ rank_errors @ List.rev !total_errors @ shell_errors
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
@@ -1434,6 +1470,9 @@ let delirium_error_messages definitions =
 let rule_status_problem ~run ~health (s : Data.Status_t.status) =
   if s.keeps_through_death <> Some true
   then Some "it must keep through death (`keeps_through_death`): death would end it"
+  else if (match s.mechanic with `StatChange _ -> false | _ -> true)
+  then (* Validation.validate_keeps_through_death; a shield would also be spent by a hit *)
+    Some "a status kept through death is a stat change: a StatChange status"
   else if Option.is_some s.break_burst
   then Some "it ends only as its rule says: no `break_burst` (damage to its bearer, who gave it, would break it)"
   else if run && Option.is_some s.duration

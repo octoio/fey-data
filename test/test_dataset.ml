@@ -450,6 +450,8 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
     Validate.rule_status_error_messages [ balance; status "Toll" toll; status "Boon" boon; status "Oath" oath ]
   in
   check (list string) "the shipped kind" [] (errors ());
+  check (list string) "a boon of another stat" []
+    (errors ~boon:{ boon with mechanic = `StatChange { mechanic_type = `StatChange; stat = `Armor } } ());
   check (list string) "another share and size, an oath with its own duration" []
     (errors
        ~toll:{ health_loss with stack = { health_loss.stack with size = 2; magnitudes = Some [ -0.3; -0.3 ] } }
@@ -476,6 +478,7 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
   refused "an oath that accumulates"
     ~oath:{ health_loss with stack = { health_loss.stack with accumulate = Some true } }
     "capped";
+  refused "a HitShield boon" ~boon:{ boon with mechanic = `HitShield { mechanic_type = `HitShield } } "StatChange";
   refused "a toll a burst breaks" ~toll:{ health_loss with break_burst = Some 0.3 } "break_burst";
   refused "a boon a burst breaks" ~boon:{ boon with break_burst = Some 0.3 } "break_burst";
   refused "an oath a burst breaks" ~oath:{ health_loss with break_burst = Some 0.3 } "break_burst"

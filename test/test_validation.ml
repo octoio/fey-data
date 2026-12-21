@@ -1974,6 +1974,59 @@ module CurseValidationTests = struct
          (messages
             [ shelled "Hard" ~order:0 2 "StoneShell";
               with_status "StoneShell" (fun s -> { s with Data.Status_t.break_burst = Some 0.2 }) ]));
+    let rank_curse key effects : Data.Entity_t.entity_definition_internal =
+      `Curse
+        { Data.Entity_t.owner = "ownr"; entity_type = `Curse; key; version = 1; id = "ownr:Curse:" ^ key ^ ":1";
+          entity = curse ~order:5 effects }
+    in
+    check (list string) "0 shells and no status are none" []
+      (errors [ rank_curse "Plain" [ effect ~rate:1.25 ~shells:0 () ] ]);
+    let has substring definitions = Base.String.is_substring ~substring (messages definitions) in
+    check bool "0 shells naming a status" true
+      (has "a rank with no shells names no shell status"
+         [ rank_curse "Plain" [ effect ~rate:1.25 ~shells:0 ~shell_status:(shell_ref "StoneShell") () ];
+           status "StoneShell" 2 hit_shield ]);
+    check bool "shells naming no status" true
+      (has "a rank with shells names its shell status" [ rank_curse "Plain" [ effect ~shells:1 () ] ]);
+    check bool "negative shells" true
+      (has "a rank's -1 shells are out of range"
+         [ rank_curse "Plain" [ effect ~shells:(-1) ~shell_status:(shell_ref "StoneShell") () ] ]);
+    check bool "more shells than fey-rs counts" true
+      (has "a rank's 4294967296 shells are out of range: 0 to 4294967295"
+         [ rank_curse "Plain" [ effect ~shells:4294967296 ~shell_status:(shell_ref "StoneShell") () ] ]);
+    let accumulating =
+      match status "StoneShell" 1 hit_shield with
+      | `Status d -> `Status { d with entity = { d.entity with stack = { d.entity.stack with accumulate = Some true } } }
+      | d -> d
+    in
+    let accumulating_as key =
+      match accumulating with
+      | `Status d ->
+        let r = shell_ref key in
+        `Status { d with key; id = r.id }
+      | d -> d
+    in
+    check bool "two curses of the most shells each" true
+      (has "Curse Harder: the curses together give more than 4294967295 shells"
+         [ shelled "Hard" ~order:0 4294967295 "StoneShell"; shelled "Harder" ~order:1 4294967295 "StoneShell";
+           accumulating ]);
+    check bool "the most shells of one status and one of another" true
+      (has "Curse Harder: the curses together give more than 4294967295 shells"
+         [ shelled "Hard" ~order:0 4294967295 "StoneShell"; shelled "Harder" ~order:1 1 "IronShell";
+           accumulating; accumulating_as "IronShell" ]);
+    check (list string) "one fewer, and one of another" []
+      (errors
+         [ shelled "Hard" ~order:0 4294967294 "StoneShell"; shelled "Harder" ~order:1 1 "IronShell";
+           accumulating; accumulating_as "IronShell" ]);
+    let two_ranks : Data.Entity_t.entity_definition_internal =
+      rank_curse "Hard"
+        [ effect ~shells:4294967295 ~shell_status:(shell_ref "StoneShell") ();
+          effect ~shells:4294967295 ~shell_status:(shell_ref "IronShell") () ]
+    in
+    check (list string) "two ranks of one curse: one is taken" []
+      (errors [ two_ranks; accumulating; accumulating_as "IronShell" ]);
+    check (list string) "one curse of the most shells" []
+      (errors [ shelled "Hard" ~order:0 4294967295 "StoneShell"; accumulating ]);
     check bool "the stack holds the shells of every curse" true
       (Base.String.is_substring ~substring:"its stack holds 2 but a monster carries 3 shells"
          (messages
