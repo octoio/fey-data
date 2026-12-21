@@ -224,6 +224,8 @@ let test_missing_code_key_root_names_key_and_reader () =
         Option.map Atdgen_runtime.Util.Validation.string_of_error error)
       validated.errors
   in
+  check bool "the dev monster command does not require Bleed in production data" false
+    (List.exists (fun error -> Base.String.is_substring error ~substring:"Bleed") errors);
   check bool "missing code key names SiphonBeam" true
     (List.exists
        (fun error -> Base.String.is_substring error ~substring:"Skill\" SiphonBeam is missing")
