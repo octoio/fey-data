@@ -1068,6 +1068,8 @@ let test_nest_and_escalation_name_their_references () =
     (refs
        (`StartDrains
            { Data.Quest_t.action_type = `StartDrains;
+             wake_radius = 12.; call_reach = 24.; flank_reach = 16.; flank_min_gap = 6.;
+             warning_ticks = 30; quiet_ticks = 300;
              anchor = reference `Anchor;
              call_anchor = Some (reference `Anchor);
              spawn = reference `Character;
@@ -3244,6 +3246,8 @@ let drains_action_node id =
     action =
       `StartDrains
         { Data.Quest_t.action_type = `StartDrains;
+          wake_radius = 12.; call_reach = 24.; flank_reach = 16.; flank_min_gap = 6.;
+          warning_ticks = 30; quiet_ticks = 300;
           anchor = minimal_spawn_anchor_reference;
           call_anchor = None;
           spawn = minimal_character_reference;
@@ -3273,6 +3277,34 @@ let test_a_kill_objective_may_lean_on_the_least_the_drains_pour () =
     "one more kill than the drains are sure to pour is an error"
     1
     (List.length (completability_errors (completability_dataset (kills 9))))
+;;
+
+let test_drain_tuning () =
+  let d = match (drains_action_node 1).action with
+    | `StartDrains d -> d
+    | _ -> assert false
+  in
+  let valid d = Option.is_none (Data.Quest_v.validate_quest_action_start_drains [] d) in
+  let start ticks =
+    let action = drains_action_node ticks in
+    `Action { action with action = `StartDrains { d with warning_ticks = ticks } }
+  in
+  let conflict = quest_definition_with_root (sequence_node 0 [ start 30; start 60 ]) in
+  check int "one tuning per stage" 1 (List.length (Validate.drain_errors [conflict]));
+  check bool "a warning needs time" false (valid { d with warning_ticks = 0 });
+  check bool "a positive reach" false (valid { d with call_reach = 0. });
+  let warning offsets : Data.Stage_t.drain_warning =
+    { sounds = [ { sound = { minimal_entity_reference with entity_type = `Sound };
+                   offset_ticks = offsets; gain = 1.2; pitched = true } ];
+      eye_rows = 4; eye_columns = 3; notice = "Warning"; notice_gap_ticks = 150 }
+  in
+  let ok = Data.Validation.validate_drain_warning in
+  let w = warning [0; 12; 25] in
+  check bool "ordered" true (ok w);
+  check bool "negative" false (ok (warning [-1]));
+  check bool "unordered" false (ok (warning [12; 0]));
+  check bool "empty grid" false (ok { w with eye_rows = 0 });
+  check bool "oversized grid" false (ok { w with eye_columns = 17 })
 ;;
 
 (* The flanker's arrival status is the flanker's: an arrival without a flanker is refused *)
@@ -3810,6 +3842,7 @@ let dataset_tests =
       "A kill objective may lean on the least the drains pour"
       `Quick
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
+    test_case "Drain tuning and warning cues" `Quick test_drain_tuning;
     test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
     test_case
       "Kill amount exceeding spawns is not completable"

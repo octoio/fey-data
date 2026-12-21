@@ -320,6 +320,40 @@ let rec quest_actions (node : Data.Quest_t.quest_node_internal) =
   | `Objective _ | `Wait _ -> []
 ;;
 
+(* Starts may replace the spawn and supply, but share the stage's timing and distances. *)
+let drain_errors (definitions : Data.Entity_t.entity_definition_internal list) =
+  let starts root =
+    List.filter_map (function `StartDrains d -> Some d | _ -> None) (quest_actions root)
+  in
+  let tuning (d : Data.Quest_t.quest_action_start_drains) =
+    d.warning_ticks, d.quiet_ticks, d.wake_radius, d.call_reach, d.flank_reach, d.flank_min_gap
+  in
+  let rules = Hashtbl.create 8 in
+  let conflicts = List.concat_map (fun (definition : Data.Entity_t.entity_definition_internal) -> match definition with
+    | `Quest { Data.Entity_t.entity = q; _ } ->
+      List.filter_map (fun d ->
+        let key = q.Data.Quest_t.stage.id in
+        match Hashtbl.find_opt rules key with
+        | None -> Hashtbl.add rules key d; None
+        | Some other when tuning other = tuning d -> None
+        | Some _ -> Some (key ^ ": conflicting StartDrains tuning")) (starts q.root)
+    | _ -> []) definitions
+  in
+  let offsets = List.filter_map (fun (definition : Data.Entity_t.entity_definition_internal) -> match definition with
+    | `Stage { Data.Entity_t.id; entity = { look = Some { drain_warning = Some w; _ }; _ }; _ } ->
+      (match Hashtbl.find_opt rules id with
+       | None -> Some (id ^ ": drain warning without StartDrains")
+       | Some d ->
+         let late (s : Data.Stage_t.drain_sound) =
+           List.exists (fun tick -> tick >= d.warning_ticks) s.offset_ticks
+         in
+         if List.exists late w.sounds then Some (id ^ ": drain sound must precede the pour")
+         else None)
+    | _ -> None) definitions
+  in
+  conflicts @ offsets
+;;
+
 let quest_rehomes node =
   List.filter_map
     (function `Rehome { Data.Quest_t.character; anchor; _ } -> Some (character, anchor) | _ -> None)
@@ -2545,6 +2579,7 @@ let validate_entity_definitions dataset =
        @ daylight_errors (take_definitions dataset)
        @ anchor_ownership_errors
        @ chest_errors
+       @ drain_errors (take_definitions dataset)
        @ quest_anchor_subset_errors
        @ quest_completability_errors
        @ interact_errors

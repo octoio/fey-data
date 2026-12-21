@@ -48,7 +48,23 @@ type stage_dress = {
   channel_dress: bool; growth: bool
 }
 type music_scene = [ Explore | Village ]
+type drain_sound = {
+  sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
+  offset_ticks: int list;
+  gain: float;
+  pitched: bool;
+}
+
+type drain_warning = {
+  sounds: drain_sound list;
+  eye_rows: int;
+  eye_columns: int;
+  notice: string;
+  notice_gap_ticks: int;
+}
+
 type stage_look = {
+  ?drain_warning: drain_warning option;
   (* Base music loop. Absent = Explore. *)
   ?music_scene: music_scene option;
   paint: paint; backdrop: backdrop; light: stage_light;

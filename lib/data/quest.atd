@@ -279,6 +279,12 @@ type quest_action_start_drains = {
   ?call_anchor: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Anchor">;
   spawn: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   ?flanker: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  wake_radius: float;
+  call_reach: float;
+  flank_reach: float;
+  flank_min_gap: float;
+  warning_ticks: int;
+  quiet_ticks: int;
   ?flanker_arrives_under: drain_arrival option;
   batch: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
   batches: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
