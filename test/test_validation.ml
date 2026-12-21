@@ -1641,7 +1641,7 @@ module ReviveHitValidationTests = struct
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
-      { skill_action_node_type = `Hit; zone = None; subdued_impact = None;
+      { skill_action_node_type = `Hit; zone = None; subdued_impact = None; combo_summary = None;
         name;
         hit_effect = effect [ scaler 50. ];
         along = None
@@ -2609,7 +2609,7 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share

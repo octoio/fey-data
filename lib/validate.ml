@@ -1581,6 +1581,48 @@ let channel_error_messages definitions =
       definitions
   ;;
 
+(* Only direct hits run in a trigger cast. A status-only cast needs no damage figure. *)
+let card_combo_error_messages definitions =
+  let skills, statuses =
+    List.fold_left
+      (fun (skills, statuses) (def : Data.Entity_t.entity_definition_internal) ->
+        match def with
+        | `Skill { id; key; entity; _ } ->
+          let hits = Data.Validation.hit_nodes entity.execution_root.child in
+          let summaries =
+            List.filter (fun (n : Data.Skill_t.skill_action_hit_effect_node) -> n.combo_summary = Some true) hits
+          in
+          (id, (key, entity, hits, summaries)) :: skills, statuses
+        | `Status s -> skills, s.id :: statuses
+        | _ -> skills, statuses)
+      ([], []) definitions
+  in
+  let check key (t : Data.Trigger_t.trigger) (e : Data.Trigger_t.trigger_effect) =
+    let error reason = Some (Printf.sprintf "Skill %s trigger %s: card_combo %s" key t.key reason) in
+    if e.card_combo <> Some true then None
+    else
+      match t.on, t.status, t.min_stacks, e.skill with
+      | `StatusApplied, Some marker, Some stacks, Some cast when stacks > 0 && List.mem marker.id statuses ->
+        (match List.assoc_opt cast.id skills with
+         | None -> error "needs a resolved skill"
+         | Some (_, _, _ :: _, []) -> error ("needs a combo_summary Hit in " ^ cast.key)
+         | Some _ -> None)
+      | _ -> error "needs a skill cast, a resolved StatusApplied marker and positive min_stacks"
+  in
+  List.concat_map
+    (fun (_, (key, (skill : Data.Skill_t.skill), _, summaries)) ->
+      let duplicates =
+        match summaries with
+        | _ :: _ :: _ -> [ Printf.sprintf "Skill %s: multiple combo_summary Hits" key ]
+        | _ -> []
+      in
+      duplicates
+      @ List.concat_map
+          (fun (t : Data.Trigger_t.trigger) -> List.filter_map (check key t) t.effects)
+          (Option.value skill.triggers ~default:[]))
+    skills
+;;
+
 (* A Cleanse node takes harm off allies or the caster (#49): one aimed at enemies is refused *)
 let cleanse_error_messages definitions =
   List.concat_map
@@ -2426,6 +2468,7 @@ let validate_entity_definitions dataset =
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let personal_pool_errors = personal_pool_error_messages (take_definitions dataset) in
   let armour_errors = armour_error_messages (take_definitions dataset) in
+  let combo_errors = card_combo_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
   let rule_status_errors = rule_status_error_messages (take_definitions dataset) in
@@ -2470,6 +2513,7 @@ let validate_entity_definitions dataset =
        @ free_skill_errors
        @ personal_pool_errors
        @ armour_errors
+       @ combo_errors
        @ cleanse_errors
        @ delirium_errors
        @ rule_status_errors)

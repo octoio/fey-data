@@ -208,15 +208,17 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Interrupt _ -> []
 ;;
 
-(* Whether a hit of the action tree satisfies [p] *)
-let rec has_hit p (node : Skill_t.skill_action_node_internal) =
+(* A loop contributes its authored nodes once, independent of its repeat count. *)
+let rec hit_nodes (node : Skill_t.skill_action_node_internal) =
   match node with
-  | `Hit n -> p n
-  | `Sequence n -> List.exists (has_hit p) n.children
-  | `Parallel n -> List.exists (has_hit p) n.children
-  | `Requirement n -> has_hit p n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> false
+  | `Hit n -> [ n ]
+  | `Sequence n -> List.concat_map hit_nodes n.children
+  | `Parallel n -> List.concat_map hit_nodes n.children
+  | `Requirement n -> hit_nodes n.child
+  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
+
+let has_hit p node = List.exists p (hit_nodes node)
 
 (* Whether a hit of the action tree revives *)
 let has_revive_hit = has_hit (fun n -> n.hit_effect.hit_type = `Revive)
@@ -401,10 +403,18 @@ let validate_keeps_through_death (s : Status_t.status) =
   | _ -> false
 ;;
 
+let without_card_combos (triggers : Trigger_t.trigger list option) =
+  List.for_all
+    (fun (t : Trigger_t.trigger) ->
+      List.for_all (fun (e : Trigger_t.trigger_effect) -> e.card_combo <> Some true) t.effects)
+    (Option.value ~default:[] triggers)
+;;
+
 (* A status: kept through death only as a stat change; a hit over time names the kind of its ticks, and a status
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && without_card_combos s.triggers
   && (s.fixed_strength <> Some true
       ||
       match s.mechanic with
@@ -527,7 +537,7 @@ let has_text (t : Trigger_t.trigger) = Option.fold ~none:false ~some:(fun s -> S
 
 (* The triggers of an item (weapon, equipment): unique keys, and each one has its card sentence *)
 let validate_item_triggers (triggers : Trigger_t.trigger list option) =
-  validate_triggers triggers && List.for_all has_text (Option.value ~default:[] triggers)
+  validate_triggers triggers && without_card_combos triggers && List.for_all has_text (Option.value ~default:[] triggers)
 ;;
 
 (* The triggers of a status, a skill or a prefix family: unique keys, and none has a card sentence (they have no
@@ -553,7 +563,7 @@ let validate_prefix (rules : Balance_t.prefix_rules) =
   && List.for_all
        (fun (f : Balance_t.prefix_family) ->
          let triggers = f.weapon_triggers @ f.step_triggers in
-         validate_textless_triggers (Some triggers)
+         validate_textless_triggers (Some triggers) && without_card_combos (Some triggers)
          && String.trim f.weapon_text <> ""
          && String.trim f.armour_text <> ""
          && List.for_all (fun (t : Trigger_t.trigger) -> t.on = `Hit || t.on = `Crit) triggers)
