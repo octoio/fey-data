@@ -868,10 +868,22 @@ let validate_ground_zones (zones : Stage_t.ground_zone list option) =
           Float.equal (Option.value other.yaw ~default:0.) (Option.value z.yaw ~default:0.)
         | _ -> false) zones) zones
 
+let validate_stage_light (light : Stage_t.stage_light) =
+  let lit intensity (r, g, b) =
+    float_positive intensity && (r > 0. || g > 0. || b > 0.)
+  in
+  let elevation, _ = light.sun in
+  fst light.fog < snd light.fog
+  (* A negative elevation crosses zero on the way to sunset (+18 degrees).
+     The client divides by the tangent of the interpolated elevation. *)
+  && float_positive elevation
+  && (light.tone_reference <> Some true || float_positive light.moon)
+  && (lit light.moon light.moon_colour || lit light.ambient light.ambient_colour)
+
 let validate_stage_look (look : Stage_t.stage_look option) =
   Option.fold ~none:true ~some:(fun (l : Stage_t.stage_look) ->
     Option.fold ~none:true ~some:(fun xs -> List.length xs = 3) l.grass
-    && fst l.light.fog < snd l.light.fog
+    && validate_stage_light l.light
     && Option.fold ~none:true ~some:(fun (b : Stage_t.brazier) -> b.anchors <> []) l.brazier
     && Option.fold ~none:true ~some:(fun (w : Stage_t.water_look) -> w.stretch > 0.) l.water) look
 
