@@ -46,7 +46,10 @@ type stage_dress = {
   rock_shell: bool; slab_floor: bool; door_frames: bool;
   channel_dress: bool; growth: bool
 }
+type music_scene = [ Explore | Village ]
 type stage_look = {
+  (* Base music loop. Absent = Explore. *)
+  ?music_scene: music_scene option;
   paint: paint; backdrop: backdrop; light: stage_light;
   ?grass: (float * float * float) list option;
   ?water: water_look option;
