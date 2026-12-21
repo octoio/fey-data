@@ -843,7 +843,32 @@ let validate_ground_zone (z : Stage_t.ground_zone) =
   | `Box -> pos z.half_x && pos z.half_z
 
 let validate_ground_zones (zones : Stage_t.ground_zone list option) =
-  Option.fold ~none:true ~some:(List.for_all validate_ground_zone) zones
+  let zones = Option.value ~default:[] zones in
+  let spans = List.filter_map (fun (z : Stage_t.ground_zone) -> z.span) zones in
+  let unique pred = List.length (List.filter pred spans) = 1 in
+  List.for_all (fun (z : Stage_t.ground_zone) ->
+    validate_ground_zone z &&
+    match z.span with
+    | None -> true
+    | Some (`River group) ->
+      group <> "" && z.kind = `Water && unique ((=) (`River group))
+    | Some (`Deck d) ->
+      z.kind = `Paved && z.shape = `Box && d.deck_id <> ""
+      && unique ((=) (`River d.group)) && unique ((=) (`Deck d))
+    | Some (`Bay b) -> (b.positive || b.negative) &&
+      z.kind = `Paved && z.shape = `Box &&
+      List.exists (fun (other : Stage_t.ground_zone) ->
+        match other.span with
+        | Some (`Deck d) -> d.group = b.group && d.deck_id = b.deck_id &&
+          Float.equal (Option.value other.yaw ~default:0.) (Option.value z.yaw ~default:0.)
+        | _ -> false) zones) zones
+
+let validate_stage_look (look : Stage_t.stage_look option) =
+  Option.fold ~none:true ~some:(fun (l : Stage_t.stage_look) ->
+    Option.fold ~none:true ~some:(fun xs -> List.length xs = 3) l.grass
+    && fst l.light.fog < snd l.light.fog
+    && Option.fold ~none:true ~some:(fun (b : Stage_t.brazier) -> b.anchors <> []) l.brazier
+    && Option.fold ~none:true ~some:(fun (w : Stage_t.water_look) -> w.stretch > 0.) l.water) look
 
 
 (* The id of a layer of a character's look: lower case letters, digits, '_' and '.', starting with a letter *)

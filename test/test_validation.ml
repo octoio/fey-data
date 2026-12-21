@@ -987,7 +987,7 @@ let gate_validation_tests = [ "validate_gates", `Quick, GateValidationTests.test
 
 module GroundValidationTests = struct
   let zone shape radius half_x half_z : Data.Stage_t.ground_zone =
-    { kind = `Water; shape; x = 1.; z = 2.; radius; half_x; half_z; yaw = None; effects = None }
+    { span = None; kind = `Water; shape; x = 1.; z = 2.; radius; half_x; half_z; yaw = None; effects = None }
   ;;
 
   let test_validate_ground_zones () =
@@ -995,6 +995,17 @@ module GroundValidationTests = struct
     check bool "circle" true (validate_ground_zones (Some [ zone `Circle (Some 1.) None None ]));
     check bool "circle needs a radius" false (validate_ground_zones (Some [ zone `Circle None None None ]));
     check bool "box" true (validate_ground_zones (Some [ zone `Box None (Some 2.) (Some 0.5) ]));
+    let box = zone `Box None (Some 2.) (Some 0.5) in
+    let river = { box with span = Some (`River "r") } in
+    let deck = { box with kind = `Paved; span = Some (`Deck {group="r"; deck_id="d"}) } in
+    let bay = { box with kind = `Paved; span = Some (`Bay {group="r"; deck_id="d"; positive=true; negative=true}) } in
+    check bool "linked span" true (validate_ground_zones (Some [bay; deck; river]));
+    check bool "orphan bay" false (validate_ground_zones (Some [bay; river]));
+    check bool "ambiguous deck" false (validate_ground_zones (Some [deck; deck; river]));
+    check bool "rotated together" true (validate_ground_zones (Some
+      [{deck with yaw = Some 45.}; {bay with yaw = Some 45.}; river]));
+    check bool "misaligned bay" false (validate_ground_zones (Some
+      [deck; {bay with yaw = Some 45.}; river]));
     check bool "box needs both half extents" false (validate_ground_zones (Some [ zone `Box None (Some 2.) None ]))
   ;;
 end
