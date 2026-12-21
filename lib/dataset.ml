@@ -386,12 +386,11 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ]
 ;;
 
-(* Literal keys used by non-test runtime code, with their reader. The statuses, book and tables the game rules give
+(* Literal keys required in production, with their reader. Dev commands handle missing keys locally.
+   The statuses, book and tables the game rules give
    are named by the balance and the curses (fey-rs#791), so they are reached through those references, not here. *)
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
-  [ `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
-  ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
-  ]
+  [ `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill" ]
 ;;
 
 let reachability_root_key_errors definitions =
