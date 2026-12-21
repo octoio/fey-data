@@ -133,7 +133,6 @@ type ground_kind =
    zone is not an obstacle: nothing is blocked. [effects] are what the zone does to the characters in it, see
    [ground_effect]; where zones overlap only the topmost one acts. *)
 type ground_zone = {
-  ?span: span option;
   kind: ground_kind;
   shape: obstacle_shape;
   x: float;
@@ -143,6 +142,7 @@ type ground_zone = {
   ?half_z: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   ?yaw: float option;
   ?effects: ground_effect list option;
+  ?span: span option;
 }
 
 (* Data-defined gates can be opened by quest actions. *)
@@ -164,7 +164,6 @@ type stage = {
   scene_name: string;
   (* The stage's look, see [stage_theme] *)
   theme: stage_theme;
-  ?look: stage_look option <ocaml valid="Validation.validate_stage_look">;
   (* The ambience bed the client loops on the stage (a Sound with a `pack_sample`, `ambience/longspan`); absent = the
      bed of the stage's [theme]. For a stage that keeps a theme's look but has its own sound (The Long Span, fey-rs#121) *)
   ?ambience: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
@@ -186,4 +185,5 @@ type stage = {
      within the sight radius, is not sent to the client and the fog clears only where a member can see (the maze,
      fey-rs #541). Absent = false: what the party sees is a distance only. *)
   ?walls_block_sight: bool option;
+  ?look: stage_look option <ocaml valid="Validation.validate_stage_look">;
 }
