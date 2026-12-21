@@ -243,11 +243,12 @@ let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
 ;;
 
 let charge_stages_ordered (charge : Skill_t.skill_charge) =
-  let rec ordered previous = function
+  let rec ordered after power = function
     | [] -> true
-    | (stage : Skill_t.charge_stage) :: rest -> stage.after > previous && ordered stage.after rest
+    | (stage : Skill_t.charge_stage) :: rest ->
+      stage.after > after && stage.power > power && ordered stage.after stage.power rest
   in
-  charge.stages <> [] && ordered 0. charge.stages
+  charge.stages <> [] && ordered 0. 1. charge.stages
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
