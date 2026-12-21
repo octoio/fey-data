@@ -874,8 +874,9 @@ let validate_stage_light (light : Stage_t.stage_light) =
   in
   let elevation, _ = light.sun in
   fst light.fog < snd light.fog
-  (* The client divides by the tangent of the elevation to place the light. *)
-  && elevation <> 0.
+  (* A negative elevation crosses zero on the way to sunset (+18 degrees).
+     The client divides by the tangent of the interpolated elevation. *)
+  && float_positive elevation
   && (light.tone_reference <> Some true || float_positive light.moon)
   && (lit light.moon light.moon_colour || lit light.ambient light.ambient_colour)
 

@@ -12,7 +12,7 @@ let stage_lighting_tests =
   let look = Data.Stage_j.stage_look_of_string
     {|{"paint":"Grass","backdrop":"Grass","torches":[],"light":{
       "moon":1,"ambient":0,"lamps":1,"moon_colour":[0,0,1],"ambient_colour":[0,1,0],
-      "sky":[1,1,1],"fog":[1,2],"sun":[-10,0],
+      "sky":[1,1,1],"fog":[1,2],"sun":[10,0],
       "dark":false,"lantern":false,"outside":true,"indoor":false}}|}
   in
   let moon = look.light in
@@ -22,8 +22,9 @@ let stage_lighting_tests =
     name, `Quick, fun () -> check bool name expected (valid (Some { look with light }))
   in
   [ ("absent look", `Quick, fun () -> check bool "optional" true (valid None));
-    case "moon alone, negative elevation and zero rotation" true { moon with tone_reference = Some true };
+    case "moon alone with zero rotation" true { moon with tone_reference = Some true };
     case "ambient alone" true ambient;
+    case "negative elevation crosses zero at sunset" false { moon with sun = -18., 0. };
     case "zero elevation" false { moon with sun = 0., 10. };
     case "daylight without moon" false { ambient with tone_reference = Some true };
     case "daylight with negative moon" false { ambient with tone_reference = Some true; moon = -1. };
