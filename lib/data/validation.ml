@@ -142,7 +142,10 @@ let validate_quest (quest : Quest_t.quest) =
 
 (* The flanker's arrival status is the flanker's: no arrival without a flanker *)
 let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
-  Option.is_some drains.flanker || Option.is_none drains.flanker_arrives_under
+  (Option.is_some drains.flanker || Option.is_none drains.flanker_arrives_under)
+  && drains.warning_ticks > 0 && drains.quiet_ticks > 0
+  && List.for_all (fun x -> Float.is_finite x && x > 0.)
+       [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
 (* A controlled summon is steered for its lifetime, so it needs one *)
@@ -990,9 +993,22 @@ let validate_stage_light (light : Stage_t.stage_light) =
   && (light.tone_reference <> Some true || float_positive light.moon)
   && (lit light.moon light.moon_colour || lit light.ambient light.ambient_colour)
 
+let validate_drain_warning (w : Stage_t.drain_warning) =
+  let dimension n = n > 0 && n <= 16 in
+  let rec ordered prev = function
+    | [] -> true
+    | t :: rest -> t > prev && ordered t rest
+  in
+  dimension w.eye_rows && dimension w.eye_columns && w.notice_gap_ticks >= 0
+  && List.for_all (fun (s : Stage_t.drain_sound) ->
+       Float.is_finite s.gain && s.gain >= 0. && s.offset_ticks <> []
+       && ordered (-1) s.offset_ticks) w.sounds
+;;
+
 let validate_stage_look (look : Stage_t.stage_look option) =
   Option.fold ~none:true ~some:(fun (l : Stage_t.stage_look) ->
     Option.fold ~none:true ~some:(fun xs -> List.length xs = 3) l.grass
+    && Option.fold ~none:true ~some:validate_drain_warning l.drain_warning
     && validate_stage_light l.light
     && Option.fold ~none:true ~some:(fun (b : Stage_t.brazier) -> b.anchors <> []) l.brazier
     && Option.fold ~none:true ~some:(fun (w : Stage_t.water_look) -> w.stretch > 0.) l.water) look
