@@ -255,10 +255,62 @@ let charge_stages_ordered (charge : Skill_t.skill_charge) =
   charge.stages <> [] && ordered 0. 1. charge.stages
 ;;
 
+let rec presentation_sources (node : Skill_t.skill_action_node_internal) =
+  let marked roles = List.map (fun role -> role, node) (Option.value ~default:[] roles) in
+  match node with
+  | `Sequence n -> List.concat_map presentation_sources n.children
+  | `Parallel n -> List.concat_map presentation_sources n.children
+  | `Requirement n -> presentation_sources n.child
+  | `Hit n -> marked n.presentation_roles
+  | `Status n -> marked n.presentation_roles
+  | `Interrupt n -> marked n.presentation_roles
+  | `Projectile n -> marked n.presentation_roles
+  | `Bubble n -> marked n.presentation_roles
+  | _ -> []
+;;
+
+let valid_presentation (skill : Skill_t.skill) =
+  let sources = presentation_sources skill.execution_root.child in
+  let roles = List.map fst sources in
+  let ground = skill.target_type = `Position in
+  let direction = skill.target_type = `None && Option.is_none skill.channel in
+  let radial (m : Effect_t.effect_target_mechanic_internal) =
+    match m with
+    | `Circle c -> c.radius > 0.
+    | `Cone c -> c.radius > 0. && c.angle >= 1. && c.angle <= 360.
+    | _ -> false
+  in
+  let line (m : Effect_t.effect_target_mechanic_internal) =
+    match m with
+    | `Rectangle r -> r.width > 0. && r.height > 0. && r.from_target <> Some true
+    | _ -> false
+  in
+  let preview m =
+    match m with
+    | `Circle _ -> ground && radial m
+    | _ -> (ground || direction) && (radial m || line m)
+  in
+  let compatible (role, (node : Skill_t.skill_action_node_internal)) =
+    match role, node with
+    | `Preview, `Hit n -> preview n.hit_effect.target_mechanic
+    | `Preview, `Interrupt n -> preview n.target_mechanic
+    | `Preview, `Bubble n -> ground && n.radius > 0.
+    | `Preview, `Projectile _ -> ground || (skill.target_type = `None && Option.is_some skill.channel)
+    | `ReleaseReach, `Hit n -> radial n.hit_effect.target_mechanic
+    | `ReleaseReach, `Status n -> radial n.status_effect.target_mechanic
+    | `FlightLine, `Hit n -> line n.hit_effect.target_mechanic
+    | _ -> false
+  in
+  (ground || skill.clamp_cursor <> Some true)
+  && List.length roles = List.length (List.sort_uniq compare roles)
+  && List.for_all compatible sources
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  Option.fold ~none:true ~some:charge_stages_ordered skill.charge
+  valid_presentation skill
+  && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None

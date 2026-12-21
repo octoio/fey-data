@@ -71,7 +71,7 @@ let applying skill_key status_key base =
   skill_with
     skill_key
     (`Status
-      { Data.Skill_t.skill_action_node_type = `Status;
+      { Data.Skill_t.skill_action_node_type = `Status; presentation_roles = None;
         name = "apply";
         status_effect = effect status_key base;
         along = None
