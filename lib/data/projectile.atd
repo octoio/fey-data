@@ -61,6 +61,11 @@ type projectile_homing = {
   rotation_speed: float <ocaml valid="Validation.float_min 0.1">;
 }
 
+type pair_shock = {
+  radius: float <ocaml valid="Validation.float_min 0.">;
+  impact: projectile_impact_internal list;
+}
+
 (* Flies the aimed line at [speed] until it meets a hostile body (the first [max_hit_count] of them) or has covered
    [max_range]; [radius] is the size of the shot for collisions *)
 type projectile_straight = {
@@ -70,8 +75,9 @@ type projectile_straight = {
   lifetime: float <ocaml valid="Validation.float_min 0.1">;
   spawn_offset: vector3;
   max_hit_count: int <ocaml valid="Validation.int_min 1">;
-  (* One additional distinct target from this skill level at launch. *)
-  ?extra_hit_from_level: int option <ocaml valid="Validation.int_min_if_some 1">;
+  (* Each threshold reached at launch adds one distinct target. *)
+  ~extra_hits_from_levels: int list;
+  ?pair_shock: pair_shock option;
   on_impact: projectile_impact_internal list;
   on_end: projectile_impact_internal list;
   ?vfx: projectile_vfx option;
