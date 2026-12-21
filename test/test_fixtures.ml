@@ -325,6 +325,7 @@ let minimal_loot : Data.Balance_t.loot =
     loot_range = 3.0;
     personal_book = minimal_ref `SkillBook "SkillBook";
     reward_table = minimal_ref `DropTable "DropTable";
+    gear_table = minimal_ref `DropTable "DropTable";
     reward_book_quality = `Rare
   }
 ;;

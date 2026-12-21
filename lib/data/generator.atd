@@ -103,7 +103,8 @@ type room_placement = {
 
 (* Hints for content and art. [max_enemies] caps what a quest spawns in the room, [torches] is decor, [min_exits] is the
    least number of connections the room has. [guard]: every room of this requirement gets one PackSpawn of its own, a
-   pack guarding it on the side the party comes in from (a Forest objective clearing, fey-rs#288, #791); absent = false. *)
+   pack guarding it on the side the party comes in from (a Forest objective clearing, fey-rs#288, #791); absent = false.
+   Forest only: no other builder has a place for it. *)
 type room_tags = {
   ?max_enemies: int option <ocaml valid="Validation.int_min_if_some 0">;
   ?torches: bool option;

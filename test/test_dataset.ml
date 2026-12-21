@@ -305,6 +305,51 @@ let test_extract_entity_reference_from_weapon () =
   check bool "Weapon has expected reference count" true (List.length weapon_refs >= 2)
 ;;
 
+(* fey-rs#791: the statuses, book and tables the game rules name in the balance and on a curse rank are references,
+   so a dangling one is a validation error like any other *)
+let test_extract_entity_reference_of_rule_facts () =
+  let ref_ = Test_fixtures.minimal_ref in
+  let loot =
+    { minimal_loot with
+      personal_book = ref_ `SkillBook "Book";
+      reward_table = ref_ `DropTable "Books";
+      gear_table = ref_ `DropTable "Gear"
+    }
+  in
+  let delirium =
+    { minimal_delirium with
+      shrine = { minimal_delirium.shrine with toll = ref_ `Status "Toll"; boon = ref_ `Status "Boon" }
+    }
+  in
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+        entity =
+          { minimal_balance with
+            loot;
+            delirium;
+            personal = { oath_broken = { status = ref_ `Status "Oath"; durations = [] } }
+          }
+      }
+  in
+  let keys refs = List.map (fun (r : Data.Common_t.entity_reference) -> r.key) refs in
+  let found = keys (Dataset.extract_entity_reference_from_entity_definition balance) in
+  List.iter
+    (fun k -> check bool ("balance names " ^ k) true (List.mem k found))
+    [ "MinimalBook"; "MinimalBooks"; "MinimalGear"; "MinimalToll"; "MinimalBoon"; "MinimalOath" ];
+  let rank shell_status : Data.Curse_t.curse_effect =
+    { rate = None; extra_adds = None; affixes = None; gold_multiplier = None; pack_traits = None;
+      healing_multiplier = None; price_multiplier = None; shells = Some 1; shell_status; volatile = None }
+  in
+  let curse : Data.Entity_t.entity_definition_internal =
+    `Curse
+      { Data.Entity_t.owner = "ownr"; entity_type = `Curse; key = "Shell"; version = 1; id = "ownr:Curse:Shell:1";
+        entity = { metadata = minimal_metadata; order = 0; ranks = [ rank (Some (ref_ `Status "Shell")) ] } }
+  in
+  check (list string) "a curse rank names its shell status" [ "MinimalShell" ]
+    (keys (Dataset.extract_entity_reference_from_entity_definition curse))
+;;
+
 let test_extract_entity_reference_from_character () =
   let character_refs =
     Dataset.extract_entity_reference_from_entity_definition
@@ -3212,6 +3257,10 @@ let dataset_tests =
       "Extract entity reference from weapon"
       `Quick
       test_extract_entity_reference_from_weapon;
+    test_case
+      "Extract the references of the rule facts"
+      `Quick
+      test_extract_entity_reference_of_rule_facts;
     test_case
       "Extract entity reference from character"
       `Quick

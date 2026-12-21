@@ -188,6 +188,9 @@ let spec_problems
   then push "only a Forest or a Swamp generator has water rules";
   if Option.is_some spec.wildlife && spec.generator <> `Forest
   then push "only a Forest generator has wildlife rules";
+  (* A builder limitation, not a theme rule: only the Forest builder has a place for a pack guarding a room
+     (fey-rs forest::guard_anchor, in the clearing on the side the party comes in from); the Crypt, maze, sewer
+     and Swamp builders place none, so a guarded room of theirs would be counted for packs and stand empty *)
   let guarded (r : room_requirement) = Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true in
   if List.exists guarded spec.requirements && spec.generator <> `Forest
   then push "only a Forest generator places guard packs";
