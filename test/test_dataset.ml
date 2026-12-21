@@ -475,7 +475,10 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
   refused "a toll whose stacks take all Health" ~toll:(with_magnitudes (Some [ -0.5 ])) "together take all";
   refused "an oath that accumulates"
     ~oath:{ health_loss with stack = { health_loss.stack with accumulate = Some true } }
-    "capped"
+    "capped";
+  refused "a toll a burst breaks" ~toll:{ health_loss with break_burst = Some 0.3 } "break_burst";
+  refused "a boon a burst breaks" ~boon:{ boon with break_burst = Some 0.3 } "break_burst";
+  refused "an oath a burst breaks" ~oath:{ health_loss with break_burst = Some 0.3 } "break_burst"
 ;;
 
 let test_extract_entity_reference_from_character () =

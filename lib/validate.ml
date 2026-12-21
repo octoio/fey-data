@@ -1003,6 +1003,10 @@ let curse_error_messages definitions =
         | Some (s : Data.Status_t.status) ->
           let problem =
             match s.mechanic with
+            | `HitShield _ when Option.is_some s.duration ->
+              (* a shell is never renewed: only a hit may spend it *)
+              Some "a shell lasts until a hit spends it: no `duration` of its own"
+            | `HitShield _ when Option.is_some s.break_burst -> Some "a shell lasts until a hit spends it: no `break_burst`"
             | `HitShield _ ->
               if s.stack.accumulate <> Some true && s.stack.size < shells
               then
@@ -1425,11 +1429,13 @@ let delirium_error_messages definitions =
 (* fey-rs#791: the statuses the balance's rules give are ones those rules can give (fey-rs data/rule_status.rs says
    the same at load). The shrine's toll is a share of maximum Health per stack for the rest of the run (the panel says
    that share), the boon a stack for the rest of the run, the broken oath a share of maximum Health (its card says it)
-   for the grant's durations; a status death clears, one with a duration of its own for a run status, or one whose
+   for the grant's durations; a status death clears or a burst of damage breaks, one with a duration of its own for a run status, or one whose
    stacks take no share, or different ones, would make those words false or the price free *)
 let rule_status_problem ~run ~health (s : Data.Status_t.status) =
   if s.keeps_through_death <> Some true
   then Some "it must keep through death (`keeps_through_death`): death would end it"
+  else if Option.is_some s.break_burst
+  then Some "it ends only as its rule says: no `break_burst` (damage to its bearer, who gave it, would break it)"
   else if run && Option.is_some s.duration
   then Some "it lasts the run: it has no `duration` of its own"
   else if not health

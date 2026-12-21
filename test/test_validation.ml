@@ -1959,6 +1959,21 @@ module CurseValidationTests = struct
       (Base.String.is_substring ~substring:"a HitShield status"
          (messages
             [ shelled "Hard" ~order:0 1 "StoneShell"; status "StoneShell" 1 Test_fixtures.minimal_status.mechanic ]));
+    let with_status key edit =
+      match status key 2 hit_shield with
+      | `Status d -> `Status { d with entity = edit d.entity }
+      | d -> d
+    in
+    check bool "a shell with a duration" true
+      (Base.String.is_substring ~substring:"no `duration`"
+         (messages
+            [ shelled "Hard" ~order:0 2 "StoneShell";
+              with_status "StoneShell" (fun s -> { s with Data.Status_t.duration = Some 5. }) ]));
+    check bool "a shell that breaks on a burst" true
+      (Base.String.is_substring ~substring:"no `break_burst`"
+         (messages
+            [ shelled "Hard" ~order:0 2 "StoneShell";
+              with_status "StoneShell" (fun s -> { s with Data.Status_t.break_burst = Some 0.2 }) ]));
     check bool "the stack holds the shells of every curse" true
       (Base.String.is_substring ~substring:"its stack holds 2 but a monster carries 3 shells"
          (messages
