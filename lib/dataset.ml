@@ -66,7 +66,7 @@ let extract_entity_reference_definition dataset : Data.Common_t.entity_reference
 ;;
 
 let extract_entity_reference_from_skill_entity
-  Data.Skill_t.{ icon_reference; execution_root; _ }
+  Data.Skill_t.{ icon_reference; execution_root; releases_status; _ }
   =
   let rec extract_entity_reference_from_skill_action_node
     (node : Data.Skill_t.skill_action_node_internal)
@@ -94,6 +94,7 @@ let extract_entity_reference_from_skill_entity
       @ Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
   in
   [ icon_reference ]
+  @ Option.to_list releases_status
   @ extract_entity_reference_from_skill_action_node execution_root.child
 ;;
 
@@ -388,7 +389,6 @@ let reachability_root_types : Data.Common_t.entity_type list =
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
   [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
   ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
-  ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
   ]

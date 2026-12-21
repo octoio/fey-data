@@ -141,6 +141,8 @@ type ai_value = {
 }
 
 type status = {
+    (* Show the enrage badge while this status is active. Absent = false. *)
+    ?enrage_badge: bool option;
     ?ai_value: ai_value option;
     metadata: metadata;
     mechanic: status_effect_mechanic_internal;

@@ -326,6 +326,8 @@ type skill = {
   ?breaks_on_hit: bool option;
   (* true: the caster grunts when this skill's swing starts (its character's `effort_sound`); absent = false *)
   ?effort: bool option;
+  (* The idle body's key for this skill releases this exact Dominate status. Absent = no shortcut. *)
+  ?releases_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* the caster must carry this status to cast the skill (a lunge that only follows a dive) *)
   ?needs_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* the caster may cast the skill only while its health is below this share of its maximum, in (0, 1] (a boss's
