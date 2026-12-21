@@ -371,6 +371,8 @@ let minimal_delirium : Data.Balance_t.delirium =
 
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    player_character = minimal_ref `Character "Character";
+    starting_stage = minimal_ref `Stage "Stage";
     priority_add_max_health = None;
     ward_factions = None;
     faction_relations = [];
@@ -1208,6 +1210,7 @@ let minimal_anchor_reference =
 (* Minimal valid stage owning the minimal anchor *)
 let minimal_stage =
   { Data.Stage_t.metadata = minimal_metadata;
+    opens_lobby = None;
     scene_name = "Scenes/Minimal/Minimal";
     theme = `Forest;
     look = None;
