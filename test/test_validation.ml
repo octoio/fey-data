@@ -1805,10 +1805,20 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?volatile ()
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ()
     : Data.Curse_t.curse_effect
     =
-    { rate; extra_adds; affixes; gold_multiplier; pack_traits; healing_multiplier; price_multiplier; shells; volatile }
+    { rate;
+      extra_adds;
+      affixes;
+      gold_multiplier;
+      pack_traits;
+      healing_multiplier;
+      price_multiplier;
+      shells;
+      shell_status;
+      volatile
+    }
   ;;
 
   let curse ?(order = 0) ranks : Data.Curse_t.curse =
@@ -1855,7 +1865,13 @@ module CurseValidationTests = struct
     check bool "gold" true (valid (curse [ effect ~gold_multiplier:0.75 () ]));
     check bool "healing" true (valid (curse [ effect ~healing_multiplier:0.7 () ]));
     check bool "price" true (valid (curse [ effect ~price_multiplier:1.5 () ]));
-    check bool "shells" true (valid (curse [ effect ~shells:1 () ]));
+    let shell = make_entity_reference ~entity_type:`Status ~key:"HardShell" () in
+    check bool "shells" true (valid (curse [ effect ~shells:1 ~shell_status:shell () ]));
+    check bool "shells without their status" false (valid (curse [ effect ~shells:1 () ]));
+    check bool "a shell status without shells" false
+      (valid (curse [ effect ~rate:1.25 ~shell_status:shell () ]));
+    check bool "a shell status of another type" false
+      (valid (curse [ effect ~shells:1 ~shell_status:(make_entity_reference ~entity_type:`Image ~key:"x" ()) () ]));
     check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))

@@ -188,6 +188,23 @@ let spec_problems
   then push "only a Forest or a Swamp generator has water rules";
   if Option.is_some spec.wildlife && spec.generator <> `Forest
   then push "only a Forest generator has wildlife rules";
+  let guarded (r : room_requirement) = Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true in
+  if List.exists guarded spec.requirements && spec.generator <> `Forest
+  then push "only a Forest generator places guard packs";
+  let slot_rooms = Option.value spec.slot_rooms ~default:[] in
+  let rec twice = function
+    | [] -> false
+    | (a : slot_room) :: rest -> List.exists (fun (b : slot_room) -> b.slot = a.slot) rest || twice rest
+  in
+  if twice slot_rooms then push "slot_rooms names a slot twice";
+  (* The Swamp builder places the shrine on the boss island itself; no other builder places a slot itself *)
+  let swamp_shrine : slot_room = { slot = `Shrine; role = None } in
+  if spec.generator = `Swamp && not (List.mem swamp_shrine slot_rooms)
+  then push "a Swamp places its shrine itself: slot_rooms lists Shrine with no role";
+  if List.exists
+       (fun (a : slot_room) -> Option.is_none a.role && not (spec.generator = `Swamp && a = swamp_shrine))
+       slot_rooms
+  then push "only a Swamp's Shrine is a slot the builder places itself";
   List.rev !out
 ;;
 
@@ -291,14 +308,12 @@ let demands (quest : Data.Quest_t.quest) (bindings : (string * anchor_binding) l
          (List.map (fun (slot, (count, optional)) -> { slot; count; optional }) !by_slot))
 ;;
 
-(* The room role a demanded slot asks for, as fey_core's [quest::role_of]: the swamp's shrine is on the boss island
-   (the builder makes it), so a swamp quest that names the shrine asks for no rest room; a maze's chest is in its
-   centre, the boss's room (fey-rs #541). *)
-let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = function
+(* The room role a demanded slot asks for when the spec's [slot_rooms] does not name it *)
+let default_role_of_slot : anchor_slot -> room_role option = function
   | `PackSpawn -> Some `Combat
   | `BossSpawn | `ExitPortal -> Some `Boss
-  | `Shrine -> if spec.generator = `Swamp then None else Some `Rest
-  | `Chest | `ChestGuard -> if Option.is_some spec.maze then Some `Boss else Some `Treasure
+  | `Shrine -> Some `Rest
+  | `Chest | `ChestGuard -> Some `Treasure
   | `ObjectiveZone -> Some `Objective
   | `PlayerSpawn
   | `EntryPortal
@@ -316,6 +331,14 @@ let role_of_slot (spec : generator_spec) : anchor_slot -> room_role option = fun
   | `CallSpawn
   | `ForestThicket
   | `ForestDeepThicket -> None
+;;
+
+(* The room role a demanded slot asks for, as fey_core's [quest::role_of]: the spec's [slot_rooms] first (the swamp's
+   shrine on the boss island, a maze's chest in its centre), else the slot's default (fey-rs #541, #791). *)
+let role_of_slot (spec : generator_spec) (slot : anchor_slot) : room_role option =
+  match List.find_opt (fun (a : slot_room) -> a.slot = slot) (Option.value spec.slot_rooms ~default:[]) with
+  | Some a -> a.role
+  | None -> default_role_of_slot slot
 ;;
 
 let new_requirement role n size : room_requirement =
@@ -348,8 +371,8 @@ let apply_demands (spec : generator_spec) (demands : slot_demand list) : generat
               then
                 r.role = `Combat
                 || r.role = `Ambush
-                || (* a forest's nest has a pack guarding it *)
-                (spec.generator = `Forest && r.role = `Objective)
+                || (* a guarded room has a pack of its own (a forest's nest) *)
+                Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true
               else r.role = role
             in
             if hard r && counts then acc + r.min else acc)

@@ -313,8 +313,20 @@ let minimal_threat : Data.Balance_t.threat =
   { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
 ;;
 
+(* A reference of [kind] to the minimal entity of that kind ("ownr:<Kind>:Minimal<Kind>:1") *)
+let minimal_ref (entity_type : Data.Common_t.entity_type) kind : Data.Common_t.entity_reference =
+  let key = "Minimal" ^ kind in
+  { owner = "ownr"; entity_type; key; version = 1; id = Printf.sprintf "ownr:%s:%s:1" kind key }
+;;
+
 let minimal_loot : Data.Balance_t.loot =
-  { skill_book_chance = 0.05; pick_options = 3; loot_range = 3.0 }
+  { skill_book_chance = 0.05;
+    pick_options = 3;
+    loot_range = 3.0;
+    personal_book = minimal_ref `SkillBook "SkillBook";
+    reward_table = minimal_ref `DropTable "DropTable";
+    reward_book_quality = `Rare
+  }
 ;;
 
 let minimal_survival : Data.Balance_t.survival =
@@ -346,7 +358,9 @@ let minimal_delirium : Data.Balance_t.delirium =
         delirium_chance = 0.3;
         delirium_points = 1;
         boon_chance = 0.5;
-        place_chance = 0.5
+        place_chance = 0.5;
+        toll = minimal_ref `Status "Status";
+        boon = minimal_ref `Status "Status"
       }
   }
 ;;
@@ -384,6 +398,7 @@ let minimal_balance =
     delirium = minimal_delirium;
     threat = minimal_threat;
     loot = minimal_loot;
+    personal = { oath_broken = { status = minimal_ref `Status "Status"; durations = [] } };
     survival = minimal_survival;
     combat = minimal_combat
   }
@@ -488,6 +503,7 @@ let minimal_curse =
           healing_multiplier = None;
           price_multiplier = None;
           shells = None;
+          shell_status = None;
           volatile = None
         }
       ]

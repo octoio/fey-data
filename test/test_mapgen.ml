@@ -24,7 +24,7 @@ let prefab_kind (r : Data.Common_t.entity_reference) =
   if r = nest || r = shrine then Some `Crypt else if r = forest_glade then Some `Forest else None
 ;;
 
-let requirement ?(hard = true) ?placement ?path ?min_spacing ?prefab role min max size
+let requirement ?(hard = true) ?placement ?path ?min_spacing ?prefab ?tags role min max size
   : G.room_requirement
   =
   { role;
@@ -36,10 +36,12 @@ let requirement ?(hard = true) ?placement ?path ?min_spacing ?prefab role min ma
     path;
     min_spacing;
     prefab;
-    tags = None;
+    tags;
     weight = None
   }
 ;;
+
+let guard_tags : G.room_tags = { max_enemies = None; torches = None; min_exits = None; guard = Some true }
 
 let placement ?(farthest = false) ?(min_depth = 0) ?(chokepoint = false) () : G.room_placement =
   { farthest = (if farthest then Some true else None);
@@ -90,13 +92,15 @@ let crypt : G.generator_spec =
         requirement `Combat 3 6 `Large ~path:`Any
       ];
     connections =
-      { main_path = range 8 10; loops = range 1 2; maze = None; dead_ends = true; branch_len = range 1 2 };
+      { main_path = range 8 10; loops = range 1 2; maze = None; dead_ends = true; branch_len = range 1 2; branch_slack = None };
     forbidden_adjacent = Some [ { a = `Rest; b = `Boss }; { a = `Entrance; b = `Ambush } ];
     pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
     corridor_body_class = None;
     fill = `Combat;
+    healing_shrines = 2;
+    slot_rooms = None;
     max_attempts = Some 64;
     candidates = Some 3;
     par = None;
@@ -346,21 +350,43 @@ let test_demands_raise_the_requirements () =
 ;;
 
 (* a forest's nest has a pack guarding it, so objective rooms count as pack places *)
-let test_a_forest_nest_guards_a_pack () =
-  let forest : G.generator_spec =
+let test_a_guarded_room_holds_a_pack () =
+  let forest guard : G.generator_spec =
     { crypt with
       generator = `Forest;
       requirements =
-        [ requirement `Combat 2 2 `Large; requirement `Objective 3 3 `Large ~path:`Branch ]
+        [ requirement `Combat 2 2 `Large;
+          requirement `Objective 3 3 `Large ~path:`Branch ?tags:(if guard then Some guard_tags else None)
+        ]
     }
   in
   let demand = [ { Mapgen_check.slot = `PackSpawn; count = 5; optional = false } ] in
-  let raised = Mapgen_check.apply_demands forest demand in
-  check bool "2 combat rooms + 3 nests hold 5 packs" true (raised.requirements = forest.requirements);
-  let crypt_like = { forest with generator = `Crypt } in
-  let raised = Mapgen_check.apply_demands crypt_like demand in
+  let guarded = forest true in
+  let raised = Mapgen_check.apply_demands guarded demand in
+  check bool "2 combat rooms + 3 guarded nests hold 5 packs" true (raised.requirements = guarded.requirements);
+  let raised = Mapgen_check.apply_demands (forest false) demand in
   let combat = List.find (fun (r : G.room_requirement) -> r.role = `Combat) raised.requirements in
-  check int "a crypt's objective rooms hold no pack: combat raised" 5 combat.min
+  check int "unguarded objective rooms hold no pack: combat raised" 5 combat.min
+;;
+
+let test_only_a_forest_places_guard_packs () =
+  let guarded = with_requirements (List.map (fun r -> { r with G.tags = Some guard_tags })) in
+  check bool "a crypt" true (has_problem ~substring:"only a Forest generator places guard packs" guarded);
+  check bool "a forest" false
+    (has_problem ~substring:"guard packs" { guarded with generator = `Forest })
+;;
+
+let test_slot_rooms_are_checked () =
+  let shrine_none : G.slot_room = { slot = `Shrine; role = None } in
+  let chest_boss : G.slot_room = { slot = `Chest; role = Some `Boss } in
+  check bool "a slot twice" true
+    (has_problem ~substring:"names a slot twice" { crypt with slot_rooms = Some [ chest_boss; chest_boss ] });
+  check bool "a crypt's builder places no slot" true
+    (has_problem ~substring:"only a Swamp's Shrine" { crypt with slot_rooms = Some [ shrine_none ] });
+  check bool "a swamp must list its shrine" true
+    (has_problem ~substring:"a Swamp places its shrine itself" { crypt with generator = `Swamp });
+  check bool "a swamp that lists it" false
+    (has_problem ~substring:"shrine" { crypt with generator = `Swamp; slot_rooms = Some [ shrine_none ] })
 ;;
 
 let test_a_trail_demand_asks_for_no_room () =
@@ -481,7 +507,8 @@ let maze_spec : G.generator_spec =
       [ requirement `Entrance 1 1 `Small; requirement `Boss 1 1 `Small; requirement `Combat 4 5 `Small ];
     gates = None;
     pinned = None;
-    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25; patrol_circuits = 2; traps = None }
+    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25; patrol_circuits = 2; traps = None };
+    slot_rooms = Some [ { slot = `Chest; role = Some `Boss }; { slot = `ChestGuard; role = Some `Boss } ]
   }
 ;;
 
@@ -533,14 +560,28 @@ let test_the_maze_quest_asks_for_no_treasure_room () =
     "no treasure room"
     false
     (List.exists (fun (r : G.room_requirement) -> r.role = `Treasure) raised.requirements);
-  check (list string) "still a maze" [] (problems raised)
+  check (list string) "still a maze" [] (problems raised);
+  let raised = Mapgen_check.apply_demands { maze_spec with slot_rooms = None } demands in
+  check
+    bool
+    "without its slot rooms the chest asks for a treasure room"
+    true
+    (List.exists (fun (r : G.room_requirement) -> r.role = `Treasure) raised.requirements)
 ;;
 
 (* a swamp's shrine stands on the boss island, so a swamp quest's shrine asks for no rest room *)
 let test_a_swamp_shrine_asks_for_no_rest_room () =
-  let swamp = { crypt with generator = `Swamp; requirements = [ requirement `Entrance 1 1 `Medium ] } in
-  let raised = Mapgen_check.apply_demands swamp [ { slot = `Shrine; count = 1; optional = false } ] in
-  check bool "no rest room" false (List.exists (fun (r : G.room_requirement) -> r.role = `Rest) raised.requirements)
+  let swamp =
+    { crypt with
+      generator = `Swamp;
+      requirements = [ requirement `Entrance 1 1 `Medium ];
+      slot_rooms = Some [ { slot = `Shrine; role = None } ]
+    }
+  in
+  let demand : Mapgen_check.slot_demand list = [ { slot = `Shrine; count = 1; optional = false } ] in
+  let rest (spec : G.generator_spec) = List.exists (fun (r : G.room_requirement) -> r.role = `Rest) spec.requirements in
+  check bool "no rest room" false (rest (Mapgen_check.apply_demands swamp demand));
+  check bool "the default asks for a rest room" true (rest (Mapgen_check.apply_demands { swamp with slot_rooms = None } demand))
 ;;
 
 let test_only_a_forest_or_a_swamp_has_water_rules () =
@@ -1242,14 +1283,16 @@ let () =
             test_a_maze_holds_only_its_entrance_centre_and_combat_rooms;
           test_case "Only a forest or a swamp has water rules" `Quick test_only_a_forest_or_a_swamp_has_water_rules;
           test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
-          test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates
+          test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates;
+          test_case "Only a forest places guard packs" `Quick test_only_a_forest_places_guard_packs;
+          test_case "Slot rooms are checked" `Quick test_slot_rooms_are_checked
         ] );
       ( "Quest demands",
         [ test_case "Demands count slots by ordinal" `Quick test_demands_count_slots_by_ordinal;
           test_case "Unbound anchors are reported" `Quick test_unbound_anchors_are_reported;
           test_case "LitAtLeast anchors are reported when unbound" `Quick test_lit_at_least_anchors_are_reported_when_unbound;
           test_case "Demands raise the requirements" `Quick test_demands_raise_the_requirements;
-          test_case "A forest nest guards a pack" `Quick test_a_forest_nest_guards_a_pack;
+          test_case "A guarded room holds a pack" `Quick test_a_guarded_room_holds_a_pack;
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;
           test_case "Water and cocoon demands ask for no room" `Quick test_water_and_cocoon_demands_ask_for_no_room;
           test_case "A chest guard demand asks for a treasure room" `Quick test_a_chest_guard_demand_asks_for_a_treasure_room;

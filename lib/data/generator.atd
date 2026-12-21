@@ -102,11 +102,13 @@ type room_placement = {
 }
 
 (* Hints for content and art. [max_enemies] caps what a quest spawns in the room, [torches] is decor, [min_exits] is the
-   least number of connections the room has. *)
+   least number of connections the room has. [guard]: every room of this requirement gets one PackSpawn of its own, a
+   pack guarding it on the side the party comes in from (a Forest objective clearing, fey-rs#288, #791); absent = false. *)
 type room_tags = {
   ?max_enemies: int option <ocaml valid="Validation.int_min_if_some 0">;
   ?torches: bool option;
   ?min_exits: int option <ocaml valid="Validation.int_min_if_some 0">;
+  ?guard: bool option;
 }
 
 (* One kind of room the stage must ([hard], the default) or should have. Soft: missing rooms only lower the score by
@@ -129,13 +131,22 @@ type room_requirement = {
 (* [main_path]: rooms on the main path, entrance and farthest room included. [loops]: extra connections that close a
    cycle (never through the entrance or the boss arena). [maze]: loops may end in the entrance and the boss arena, which
    each get a second way in, and join main-path rooms only so the side branches stay dead ends. [dead_ends]: whether a
-   side room may have one connection. [branch_len]: rooms in a side branch. *)
+   side room may have one connection. [branch_len]: rooms in a side branch. [branch_slack]: how many rooms shallower than
+   the farthest room the end of a side branch stays (absent = 1; 0 lets a branch end as deep as the boss, fey-rs#791). *)
 type connection_rules = {
   main_path: int_range;
   loops: int_range;
   ?maze: bool option;
   dead_ends: bool;
   branch_len: int_range;
+  ?branch_slack: int option <ocaml valid="Validation.int_min_if_some 0">;
+}
+
+(* The room a demanded anchor slot asks for, in place of the generator's default for that slot (fey-rs#791). [role]
+   absent: the slot asks for no room, the builder places it itself (the Swamp's shrine on the boss island). *)
+type slot_room = {
+  slot: anchor_slot;
+  ?role: room_role option;
 }
 
 (* Two roles never directly connected *)
@@ -251,6 +262,11 @@ type generator_spec = {
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
   ?corridor_body_class: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   fill: room_role;
+  (* The healing shrines the layout carries, a third and two thirds of the way along its clearings; at least 2, a
+     sacrifice shrine stands between the first and the last (fey-rs#293, #791). *)
+  healing_shrines: int <ocaml valid="Validation.int_min 2">;
+  (* The rooms demanded slots ask for where the default does not hold (fey-rs#791). *)
+  ?slot_rooms: slot_room list option;
   ?max_attempts: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?candidates: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?par: par_rule option;
