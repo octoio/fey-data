@@ -178,6 +178,7 @@ let minimal_skill =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    charge = None;
     quality = `Common;
     icon_reference = minimal_entity_reference;
     categories = [ `Offense ];
@@ -933,6 +934,7 @@ let skill_with_projectile =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    charge = None;
     quality = `Common;
     icon_reference = minimal_entity_reference;
     categories = [ `Offense ];

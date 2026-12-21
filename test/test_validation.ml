@@ -1266,6 +1266,20 @@ module ChannelValidationTests = struct
         channel = Some (channel ())
       }
     in
+    let charge pairs =
+      let stages = List.map (fun (after, power) -> { Data.Skill_t.after; power }) pairs in
+      { Test_fixtures.minimal_skill with
+        charge = Some { stages; overhold = { every = 0.5; health = 0.05 } }
+      }
+    in
+    check bool "ordered charge stages" true (validate_skill (charge [ 0.6, 1.5; 1.2, 2.2 ]));
+    check bool "tap power" false (validate_skill (charge [ 0.6, 1. ]));
+    check bool "below tap" false (validate_skill (charge [ 0.6, 0.9 ]));
+    check bool "equal power" false (validate_skill (charge [ 0.6, 1.5; 1.2, 1.5 ]));
+    check bool "decreasing power" false (validate_skill (charge [ 0.6, 1.5; 1.2, 1.4 ]));
+    check bool "empty charge" false (validate_skill (charge []));
+    check bool "duplicate charge thresholds" false (validate_skill (charge [ 0.6, 1.5; 0.6, 2.2 ]));
+    check bool "reversed charge thresholds" false (validate_skill (charge [ 1.2, 1.5; 0.6, 2.2 ]));
     check bool "an aimed channel" true (validate_skill (skill `None None));
     check bool "a channel on a target" false (validate_skill (skill `Enemy None));
     check bool "a channel that walks" false (validate_skill (skill `None (Some true)))

@@ -242,10 +242,20 @@ let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
     v.element
 ;;
 
+let charge_stages_ordered (charge : Skill_t.skill_charge) =
+  let rec ordered after power = function
+    | [] -> true
+    | (stage : Skill_t.charge_stage) :: rest ->
+      stage.after > after && stage.power > power && ordered stage.after stage.power rest
+  in
+  charge.stages <> [] && ordered 0. 1. charge.stages
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
+  Option.fold ~none:true ~some:charge_stages_ordered skill.charge
+  && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
