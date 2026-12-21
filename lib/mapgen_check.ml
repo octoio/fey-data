@@ -36,9 +36,50 @@ let farthest r = Option.value (placement r).farthest ~default:false
 let min_depth r = Option.value (placement r).min_depth ~default:0
 let chokepoint r = Option.value (placement r).chokepoint ~default:false
 
-(* [prefab_kind] resolves a RoomPrefab reference to the generator kind of the prefab, None when it does not exist *)
+(* The kinds of anchor every room of a role carries: fey-rs layout::role_anchors (role_slots), the reference *)
+let role_slots : room_role -> anchor_slot list = function
+  | `Entrance -> [ `PlayerSpawn; `EntryPortal ]
+  | `Combat | `Ambush -> [ `PackSpawn ]
+  | `Rest -> [ `Shrine ]
+  | `Treasure -> [ `Chest; `ChestGuard ]
+  | `Objective -> [ `ObjectiveZone ]
+  | `Boss -> [ `BossSpawn; `ExitPortal ]
+  | `Filler -> [ `Marker ]
+;;
+
+(* What a maze's centre (its boss room) holds beside its boss's anchors: fey-rs layout::chest_slot_kinds *)
+let maze_centre_slots : anchor_slot list = [ `Chest; `ChestGuard ]
+
+let slot_text (s : anchor_slot) =
+  let j = Data.Generator_j.string_of_anchor_slot s in
+  String.sub j 1 (String.length j - 2)
+;;
+
+(* Whether every room of [role] the spec's builder lays carries [slot] (fey-rs slot_in_every_room): the role's own
+   anchors; a maze's centre adds the chest; a Crypt or sewer room adds its prefab's slots, so the slot is there when
+   every requirement of the role names a prefab that has it (a demand raises the first of them). A pin puts its
+   prefab on one room only and guarantees nothing. *)
+let slot_in_every_room ~prefab (spec : generator_spec) slot role =
+  List.mem slot (role_slots role)
+  ||
+  if Option.is_some spec.maze
+  then role = `Boss && List.mem slot maze_centre_slots
+  else (
+    let of_role = List.filter (fun (r : room_requirement) -> r.role = role) spec.requirements in
+    spec.generator = `Crypt
+    && of_role <> []
+    && List.for_all
+         (fun (r : room_requirement) ->
+           match Option.bind r.prefab prefab with
+           | Some (_, slots) -> List.mem slot slots
+           | None -> false)
+         of_role)
+;;
+
+(* [prefab] resolves a RoomPrefab reference to the generator kind of the prefab and its slots, None when it does not
+   exist *)
 let spec_problems
-  ~(prefab_kind : Data.Common_t.entity_reference -> generator_kind option)
+  ~(prefab : Data.Common_t.entity_reference -> (generator_kind * anchor_slot list) option)
   (spec : generator_spec)
   : string list
   =
@@ -90,7 +131,7 @@ let spec_problems
       (match r.prefab with
        | None -> ()
        | Some p ->
-         (match prefab_kind p with
+         (match Option.map fst (prefab p) with
           | None -> pushf "%s: unknown prefab %s" n p.key
           | Some kind when kind <> spec.generator ->
             pushf "%s: prefab %s is not a %s prefab" n p.key (generator_name spec.generator)
@@ -137,7 +178,7 @@ let spec_problems
       inner;
   List.iter
     (fun (pin : pinned_prefab) ->
-      (match prefab_kind pin.prefab with
+      (match Option.map fst (prefab pin.prefab) with
        | None -> pushf "pinned: unknown prefab %s" pin.prefab.key
        | Some kind when kind <> spec.generator ->
          pushf
@@ -194,6 +235,12 @@ let spec_problems
   let guarded (r : room_requirement) = Option.bind r.tags (fun (t : room_tags) -> t.guard) = Some true in
   if List.exists guarded spec.requirements && spec.generator <> `Forest
   then push "only a Forest generator places guard packs";
+  (* a role with a pack of its own would lay a second pack spawn of the same name *)
+  List.iter
+    (fun (r : room_requirement) ->
+      if guarded r && List.mem `PackSpawn (role_slots r.role)
+      then pushf "%s rooms have their own pack: guard is for a room without one" (role_name r.role))
+    spec.requirements;
   let slot_rooms = Option.value spec.slot_rooms ~default:[] in
   let rec twice = function
     | [] -> false
@@ -208,6 +255,13 @@ let spec_problems
        (fun (a : slot_room) -> Option.is_none a.role && not (spec.generator = `Swamp && a = swamp_shrine))
        slot_rooms
   then push "only a Swamp's Shrine is a slot the builder places itself";
+  List.iter
+    (fun (a : slot_room) ->
+      match a.role with
+      | Some role when not (slot_in_every_room ~prefab spec a.slot role) ->
+        pushf "slot_rooms: not every %s room of this generator holds a %s" (role_name role) (slot_text a.slot)
+      | _ -> ())
+    slot_rooms;
   List.rev !out
 ;;
 

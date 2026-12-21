@@ -20,8 +20,18 @@ let nest = reference `RoomPrefab "CryptHollowNest"
 let shrine = reference `RoomPrefab "CryptOssuaryShrine"
 let forest_glade = reference `RoomPrefab "ForestGlade"
 
-let prefab_kind (r : Data.Common_t.entity_reference) =
-  if r = nest || r = shrine then Some `Crypt else if r = forest_glade then Some `Forest else None
+let chest_nest = reference `RoomPrefab "CryptChestNest"
+
+let prefab (r : Data.Common_t.entity_reference) : (G.generator_kind * G.anchor_slot list) option =
+  if r = nest
+  then Some (`Crypt, [ `BossSpawn ])
+  else if r = shrine
+  then Some (`Crypt, [ `Shrine ])
+  else if r = chest_nest
+  then Some (`Crypt, [ `BossSpawn; `Chest ])
+  else if r = forest_glade
+  then Some (`Forest, [])
+  else None
 ;;
 
 let requirement ?(hard = true) ?placement ?path ?min_spacing ?prefab ?tags role min max size
@@ -112,7 +122,7 @@ let crypt : G.generator_spec =
   }
 ;;
 
-let problems spec = Mapgen_check.spec_problems ~prefab_kind spec
+let problems spec = Mapgen_check.spec_problems ~prefab spec
 
 let has_problem ~substring spec =
   List.exists (fun m -> Base.String.is_substring m ~substring) (problems spec)
@@ -567,6 +577,53 @@ let test_the_maze_quest_asks_for_no_treasure_room () =
     "without its slot rooms the chest asks for a treasure room"
     true
     (List.exists (fun (r : G.room_requirement) -> r.role = `Treasure) raised.requirements)
+;;
+
+(* fey-rs#791: a guard is for a room whose role has no pack of its own (a forest's combat or ambush room would lay
+   a second pack spawn of the same name); a guarded objective is the one pack of its room *)
+let test_a_guard_on_a_room_with_its_own_pack_is_refused () =
+  let forest role : G.generator_spec =
+    { crypt with
+      generator = `Forest;
+      pinned = None;
+      requirements =
+        [ requirement `Entrance 1 1 `Medium;
+          requirement `Boss 1 1 `Huge ~path:`MainPath ~placement:(placement ~farthest:true ());
+          requirement role 1 1 `Large ~tags:guard_tags
+        ]
+    }
+  in
+  check (list string) "a guarded objective" [] (problems (forest `Objective));
+  check bool "a guarded combat room" true
+    (List.mem "combat rooms have their own pack: guard is for a room without one" (problems (forest `Combat)));
+  check bool "a guarded ambush room" true
+    (List.mem "ambush rooms have their own pack: guard is for a room without one" (problems (forest `Ambush)))
+;;
+
+(* fey-rs#791: a slot_rooms entry holds only where every room of its role holds the slot *)
+let test_slot_rooms_name_a_role_whose_every_room_holds_the_slot () =
+  let chest_boss : G.slot_room = { slot = `Chest; role = Some `Boss } in
+  let refused = "slot_rooms: not every boss room of this generator holds a Chest" in
+  let plain = { crypt with slot_rooms = Some [ chest_boss ] } in
+  check bool "a plain crypt's boss room has no chest" true (List.mem refused (problems plain));
+  let prefabbed =
+    { plain with
+      requirements =
+        List.map
+          (fun (r : G.room_requirement) -> if r.role = `Boss then { r with prefab = Some chest_nest } else r)
+          plain.requirements
+    }
+  in
+  check (list string) "every boss requirement names a prefab with a chest" [] (problems prefabbed);
+  let pinned = { plain with pinned = Some [ { prefab = chest_nest; role = `Boss } ] } in
+  check bool "a pin puts the chest on one room only" true (List.mem refused (problems pinned));
+  check bool "a shrine in a combat room" true
+    (List.mem
+       "slot_rooms: not every combat room of this generator holds a Shrine"
+       (problems { crypt with slot_rooms = Some [ { slot = `Shrine; role = Some `Combat } ] }));
+  check (list string) "a maze's centre holds its chest" [] (problems maze_spec);
+  check bool "a crypt's treasure room holds its chest" false
+    (has_problem ~substring:"slot_rooms" { crypt with slot_rooms = Some [ { slot = `Chest; role = Some `Treasure } ] })
 ;;
 
 (* a swamp's shrine stands on the boss island, so a swamp quest's shrine asks for no rest room *)
@@ -1285,7 +1342,10 @@ let () =
           test_case "Only a forest has wildlife rules" `Quick test_only_a_forest_has_wildlife_rules;
           test_case "Only a crypt places gates" `Quick test_only_a_crypt_places_gates;
           test_case "Only a forest places guard packs" `Quick test_only_a_forest_places_guard_packs;
-          test_case "Slot rooms are checked" `Quick test_slot_rooms_are_checked
+          test_case "Slot rooms are checked" `Quick test_slot_rooms_are_checked;
+          test_case "A guard on a room with its own pack is refused" `Quick test_a_guard_on_a_room_with_its_own_pack_is_refused;
+          test_case "Slot rooms name a role whose every room holds the slot" `Quick
+            test_slot_rooms_name_a_role_whose_every_room_holds_the_slot
         ] );
       ( "Quest demands",
         [ test_case "Demands count slots by ordinal" `Quick test_demands_count_slots_by_ordinal;

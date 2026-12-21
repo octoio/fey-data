@@ -350,6 +350,68 @@ let test_extract_entity_reference_of_rule_facts () =
     (keys (Dataset.extract_entity_reference_from_entity_definition curse))
 ;;
 
+(* fey-rs#791: the statuses the balance's rules give are ones those rules can give *)
+let test_rule_statuses_are_ones_their_rules_can_give () =
+  let ref_ = Test_fixtures.minimal_ref in
+  let health_loss =
+    { minimal_status with
+      mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `HealthModifier };
+      stack = { minimal_status.stack with size = 3; magnitudes = Some [ -0.2 ] };
+      keeps_through_death = Some true
+    }
+  in
+  let boon =
+    { health_loss with
+      mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `DamageModifier };
+      stack = { health_loss.stack with magnitudes = Some [ 0.08 ] }
+    }
+  in
+  let status key entity : Data.Entity_t.entity_definition_internal =
+    `Status
+      { Data.Entity_t.owner = "ownr"; entity_type = `Status; key = "Minimal" ^ key; version = 1;
+        id = (ref_ `Status key).id; entity }
+  in
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+        entity =
+          { minimal_balance with
+            delirium =
+              { minimal_delirium with
+                shrine = { minimal_delirium.shrine with toll = ref_ `Status "Toll"; boon = ref_ `Status "Boon" }
+              };
+            personal = { oath_broken = { status = ref_ `Status "Oath"; durations = [] } }
+          }
+      }
+  in
+  let errors ?(toll = health_loss) ?(boon = boon) ?(oath = health_loss) () =
+    Validate.rule_status_error_messages [ balance; status "Toll" toll; status "Boon" boon; status "Oath" oath ]
+  in
+  check (list string) "the shipped kind" [] (errors ());
+  check (list string) "another share and size, an oath with its own duration" []
+    (errors
+       ~toll:{ health_loss with stack = { health_loss.stack with size = 2; magnitudes = Some [ -0.3; -0.3 ] } }
+       ~oath:{ health_loss with duration = Some 60. }
+       ());
+  let refused name ?toll ?boon ?oath why =
+    let found = errors ?toll ?boon ?oath () in
+    check bool (name ^ ": " ^ String.concat "; " found) true
+      (List.exists (fun m -> Base.String.is_substring m ~substring:why) found)
+  in
+  let with_magnitudes m = { health_loss with stack = { health_loss.stack with magnitudes = m } } in
+  refused "a toll of damage" ~toll:boon "HealthModifier";
+  refused "a toll without magnitudes" ~toll:(with_magnitudes None) "magnitudes";
+  refused "a toll of two shares" ~toll:(with_magnitudes (Some [ -0.2; -0.1 ])) "same share";
+  refused "a toll that heals" ~toll:(with_magnitudes (Some [ 0.2 ])) "between -1 and 0";
+  refused "a toll death ends" ~toll:{ health_loss with keeps_through_death = None } "keep through death";
+  refused "a toll with a duration" ~toll:{ health_loss with duration = Some 30. } "lasts the run";
+  refused "a boon with a duration" ~boon:{ boon with duration = Some 30. } "lasts the run";
+  refused "a boon death ends" ~boon:{ boon with keeps_through_death = None } "keep through death";
+  refused "an oath without magnitudes" ~oath:(with_magnitudes None) "magnitudes";
+  refused "an oath death ends" ~oath:{ health_loss with keeps_through_death = None } "keep through death";
+  refused "an oath of damage" ~oath:boon "HealthModifier"
+;;
+
 let test_extract_entity_reference_from_character () =
   let character_refs =
     Dataset.extract_entity_reference_from_entity_definition
@@ -3257,6 +3319,10 @@ let dataset_tests =
       "Extract entity reference from weapon"
       `Quick
       test_extract_entity_reference_from_weapon;
+    test_case
+      "Rule statuses are ones their rules can give"
+      `Quick
+      test_rule_statuses_are_ones_their_rules_can_give;
     test_case
       "Extract the references of the rule facts"
       `Quick

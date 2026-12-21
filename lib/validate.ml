@@ -1366,6 +1366,58 @@ let delirium_error_messages definitions =
     definitions
 ;;
 
+(* fey-rs#791: the statuses the balance's rules give are ones those rules can give (fey-rs data/rule_status.rs says
+   the same at load). The shrine's toll is a share of maximum Health per stack for the rest of the run (the panel says
+   that share), the boon a stack for the rest of the run, the broken oath a share of maximum Health (its card says it)
+   for the grant's durations; a status death clears, one with a duration of its own for a run status, or one whose
+   stacks take no share, or different ones, would make those words false or the price free *)
+let rule_status_problem ~run ~health (s : Data.Status_t.status) =
+  if s.keeps_through_death <> Some true
+  then Some "it must keep through death (`keeps_through_death`): death would end it"
+  else if run && Option.is_some s.duration
+  then Some "it lasts the run: it has no `duration` of its own"
+  else if not health
+  then None
+  else (
+    match s.mechanic with
+    | `StatChange { stat = `HealthModifier; _ } ->
+      (match Option.value s.stack.magnitudes ~default:[] with
+       | [] -> Some "its stack names its magnitude (`stack.magnitudes`): an application carries none"
+       | first :: rest when List.exists (fun m -> m <> first) rest ->
+         Some "every stack takes the same share (`stack.magnitudes` all equal)"
+       | first :: _ when not (first > -1. && first < 0.) ->
+         Some (Printf.sprintf "its magnitude %g is not a share of maximum Health lost (between -1 and 0)" first)
+       | _ -> None)
+    | _ -> Some "it takes maximum Health: a StatChange of HealthModifier")
+;;
+
+let rule_status_error_messages definitions =
+  let statuses =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Status { id; entity; _ } -> Some (id, entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Balance { entity; _ } ->
+        let shrine = entity.Data.Balance_t.delirium.shrine in
+        List.filter_map
+          (fun (name, (r : Data.Common_t.entity_reference), run, health) ->
+            (* a missing status is the reference check's *)
+            Option.bind (List.assoc_opt r.id statuses) (rule_status_problem ~run ~health)
+            |> Option.map (Printf.sprintf "Balance %s status %s: %s" name r.key))
+          [ "shrine toll", shrine.toll, true, true;
+            "shrine boon", shrine.boon, true, false;
+            "broken oath", entity.personal.oath_broken.status, false, true
+          ]
+      | _ -> [])
+    definitions
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -1825,9 +1877,10 @@ let generator_error_messages definitions =
         | _ -> None)
       definitions
   in
-  let prefab_kind reference =
+  let prefab reference =
     Option.map
-      (fun (p : Data.Room_prefab_t.room_prefab) -> p.generator)
+      (fun (p : Data.Room_prefab_t.room_prefab) ->
+        p.generator, List.map (fun (s : Data.Room_prefab_t.prefab_slot) -> s.slot) p.slots)
       (List.assoc_opt reference prefabs)
   in
   let character_defs =
@@ -1905,7 +1958,7 @@ let generator_error_messages definitions =
           let spec_errors =
             List.map
               (fun m -> Printf.sprintf "Stage %s generator: %s" stage_name m)
-              (Mapgen_check.spec_problems ~prefab_kind spec)
+              (Mapgen_check.spec_problems ~prefab spec)
           in
           let class_errors =
             match spec.corridor_body_class with
@@ -2160,7 +2213,7 @@ let generator_error_messages definitions =
                    | Ok demands ->
                      let raised = Mapgen_check.apply_demands spec demands in
                      (* only what the demands add: problems the spec has alone are reported once above *)
-                     let base = Mapgen_check.spec_problems ~prefab_kind spec in
+                     let base = Mapgen_check.spec_problems ~prefab spec in
                      List.filter_map
                        (fun m ->
                          if List.mem m base
@@ -2172,7 +2225,7 @@ let generator_error_messages definitions =
                                 quest_name
                                 stage_name
                                 m))
-                       (Mapgen_check.spec_problems ~prefab_kind raised))
+                       (Mapgen_check.spec_problems ~prefab raised))
                 | _ -> [])
               definitions
           in
@@ -2249,6 +2302,7 @@ let validate_entity_definitions dataset =
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
+  let rule_status_errors = rule_status_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -2290,7 +2344,8 @@ let validate_entity_definitions dataset =
        @ personal_pool_errors
        @ armour_errors
        @ cleanse_errors
-       @ delirium_errors)
+       @ delirium_errors
+       @ rule_status_errors)
   in
   { dataset with errors = errors @ dataset.errors }
 ;;
