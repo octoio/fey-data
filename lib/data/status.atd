@@ -1,3 +1,4 @@
+type icon_glyph <ocaml from="Common"> = abstract
 type metadata <ocaml from="Common"> = abstract
 type hit_type <ocaml from="Common"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
@@ -172,4 +173,7 @@ type status = {
      rejects one) and only sets its strength. Absent: each application carries its own Chrono duration (a control
      effect's length is the source's). *)
   ?duration: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  (* Icon only. Defaults to the mechanic glyph. Harm adds to mechanic and stack harm. *)
+  ?icon_glyph: icon_glyph option;
+  ?icon_harmful: bool option;
 } <ocaml valid="Validation.validate_status">

@@ -178,6 +178,9 @@ let minimal_skill =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    icon_glyph = None;
+    icon_element = None;
+    icon_weapon = None;
     heal_role = None;
     revive_as_heal = None;
     fizzle_on_move_failure = None;
@@ -584,6 +587,8 @@ let minimal_achievement_entity_definition : Data.Entity_t.entity_definition_inte
 (* Minimal valid status *)
 let minimal_status =
   { Data.Status_t.metadata = minimal_metadata;
+    icon_glyph = None;
+    icon_harmful = None;
     ai_value = None;
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
@@ -961,6 +966,9 @@ let skill_with_projectile =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    icon_glyph = None;
+    icon_element = None;
+    icon_weapon = None;
     heal_role = None;
     revive_as_heal = None;
     fizzle_on_move_failure = None;

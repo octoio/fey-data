@@ -88,3 +88,30 @@ type hit_type =
   | Mana
   | Revive  (* stands a dead ally up; the first scaler's base is the percent of its maximum health and mana it returns with *)
   ]
+
+(* Standalone icon marks shared by skills and statuses. Damage ticks use their kind. *)
+type icon_glyph =
+  [ Arrow
+  | Axe
+  | Bolt
+  | Boot
+  | Burst
+  | CrackedShield
+  | Cross
+  | Drop
+  | Eye
+  | EyeClosing
+  | Fist
+  | Flame
+  | Hammer
+  | Heart
+  | Mute
+  | Orb
+  | Ring
+  | Shield
+  | Skull
+  | Spiral
+  | Star
+  | Swap
+  | Sword
+  ]

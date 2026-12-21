@@ -1,3 +1,6 @@
+type icon_glyph <ocaml from="Common"> = abstract
+type vfx_element <ocaml from="Vfx"> = abstract
+type weapon_category <ocaml from="Weapon"> = abstract
 type metadata <ocaml from="Common"> = abstract
 type vector3 <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
@@ -341,4 +344,8 @@ type skill = {
   ?hit_delay: float option <ocaml valid="Validation.float_min_if_some 0.05">;
   (* visual effects by phase (see vfx.atd); presentation only *)
   ?vfx: skill_vfx option;
+  (* Icon only. Defaults to the skill look and the sole distinct root weapon category. *)
+  ?icon_glyph: icon_glyph option;
+  ?icon_element: vfx_element option;
+  ?icon_weapon: weapon_category option;
 } <ocaml valid="Validation.validate_skill">
