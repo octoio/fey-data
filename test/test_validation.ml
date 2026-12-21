@@ -2226,7 +2226,17 @@ module DamageKindValidationTests = struct
   ;;
 
   let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
-  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison" }
+  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
+
+  let test_absorption () =
+    let valid effect =
+      let projectile_absorbed_fx = Some { Data.Balance_t.effect; element = `Frost } in
+      balance_ok { Test_fixtures.minimal_balance with projectile_absorbed_fx }
+    in
+    check bool "optional" true (balance_ok Test_fixtures.minimal_balance);
+    check bool "valid key" true (valid "arcane/hit");
+    check bool "invalid key" false (valid "bad//key")
+  ;;
 
   let hit_over_time : Data.Status_t.status_effect_mechanic_internal =
     `HitOverTime { mechanic_type = `HitOverTime; hit = `Damage; tick_rate = 1. }
@@ -2259,7 +2269,8 @@ module DamageKindValidationTests = struct
 end
 
 let damage_kind_validation_tests =
-  [ "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
+  [ "absorption cue", `Quick, DamageKindValidationTests.test_absorption;
+    "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
     "a hit over time names its kind", `Quick, DamageKindValidationTests.test_hit_over_time_names_its_kind;
     "a status's effect takes the colour of its kind", `Quick, DamageKindValidationTests.test_a_status_effect_takes_the_colour_of_its_kind
   ]

@@ -303,6 +303,13 @@ type combat = {
   diminishing: diminishing;
 }
 
+type vfx_element <ocaml from="Vfx"> = abstract
+
+type absorption_fx = {
+  effect: string <ocaml valid="Validation.vfx_key">;
+  element: vfx_element;
+}
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -310,6 +317,8 @@ type combat = {
    the factor is 1 + growth * (curve - 1) before the base multiplier (1.0 = the curve as it is, 0.0 = no growth
    with the level). *)
 type balance = {
+  (* At the point where a bubble absorbs a projectile. Absent = silent. *)
+  ?projectile_absorbed_fx: absorption_fx option;
   player_character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   starting_stage: entity_reference <ocaml valid="Validation.entity_reference_of_type `Stage">;
   metadata: metadata;

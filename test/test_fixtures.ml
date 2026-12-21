@@ -376,6 +376,7 @@ let minimal_delirium : Data.Balance_t.delirium =
 
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    projectile_absorbed_fx = None;
     player_character = minimal_ref `Character "Character";
     starting_stage = minimal_ref `Stage "Stage";
     priority_add_max_health = None;

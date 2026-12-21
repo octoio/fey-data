@@ -43,5 +43,7 @@ type projectile_vfx = {
 (* The effect on a character while it has the status (from StatusApplied until StatusEnded), in the colour of the
    status's kind (a status with an effect names its kind). *)
 type status_vfx = {
+  (* A positive stack hides the borrowed-body ring. Absent = false. *)
+  ?replaces_borrowed_ring: bool option;
   effect: string <ocaml valid="Validation.vfx_key">;
 }
