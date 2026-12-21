@@ -2847,6 +2847,9 @@ let test_preview_projectile () =
          let entity = { s.entity with execution_root = { root with child }; target_type; channel } in
          Validate.preview_projectile_error_messages [ beam; `Skill { s with entity } ]
        in
+       check bool "a channel cannot preview a Position launch" false
+         (Data.Validation.valid_presentation
+            { s.entity with target_type = `Position; execution_root = { root with child } });
        check int "channel previews its beam" 0 (List.length (errors `None s.entity.channel));
        check int "no beam as a ground preview" 1 (List.length (errors `Position None))
      | _ -> fail "expected a launch")

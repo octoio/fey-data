@@ -255,24 +255,55 @@ let charge_stages_ordered (charge : Skill_t.skill_charge) =
   charge.stages <> [] && ordered 0. 1. charge.stages
 ;;
 
-let rec presentation_sources (node : Skill_t.skill_action_node_internal) =
-  let marked roles = List.map (fun role -> role, node) (Option.value ~default:[] roles) in
+let rec action_leaves (node : Skill_t.skill_action_node_internal) =
   match node with
-  | `Sequence n -> List.concat_map presentation_sources n.children
-  | `Parallel n -> List.concat_map presentation_sources n.children
-  | `Requirement n -> presentation_sources n.child
-  | `Hit n -> marked n.presentation_roles
-  | `Status n -> marked n.presentation_roles
-  | `Interrupt n -> marked n.presentation_roles
-  | `Projectile n -> marked n.presentation_roles
-  | `Bubble n -> marked n.presentation_roles
-  | _ -> []
+  | `Sequence n -> List.concat_map action_leaves n.children
+  | `Parallel n -> List.concat_map action_leaves n.children
+  | `Requirement n -> action_leaves n.child
+  | _ -> [ node ]
+;;
+
+let presentation_sources root =
+  List.concat_map
+    (fun (node : Skill_t.skill_action_node_internal) ->
+      let marked roles = List.map (fun role -> role, node) (Option.value ~default:[] roles) in
+      match node with
+      | `Hit n -> marked n.presentation_roles
+      | `Status n -> marked n.presentation_roles
+      | `Interrupt n -> marked n.presentation_roles
+      | `Projectile n -> marked n.presentation_roles
+      | `Bubble n -> marked n.presentation_roles
+      | _ -> [])
+    (action_leaves root)
+;;
+
+(* Match fey_core::skill::aim::aimed_by_direction for a non-channel cast without a target.
+   The first largest positive extent decides whether a direction can be supplied at all.
+   The preview itself always comes from the marked node. *)
+let cast_accepts_direction root =
+  let consider ((extent, _) as best) (m : Effect_t.effect_target_mechanic_internal) =
+    match m with
+    | `Circle c when c.radius > extent -> c.radius, false
+    | `Cone c when c.radius > extent -> c.radius, true
+    | `Rectangle r when r.height > extent -> r.height, true
+    | _ -> best
+  in
+  List.fold_left
+    (fun best (node : Skill_t.skill_action_node_internal) ->
+      match node with
+      | `Hit n -> consider best n.hit_effect.target_mechanic
+      | `Cleanse n -> consider best n.target_mechanic
+      | `Interrupt n -> consider best n.target_mechanic
+      | _ -> best)
+    (0., false)
+    (action_leaves root)
+  |> snd
 ;;
 
 let valid_presentation (skill : Skill_t.skill) =
   let sources = presentation_sources skill.execution_root.child in
   let roles = List.map fst sources in
-  let ground = skill.target_type = `Position in
+  let ground = skill.target_type = `Position && Option.is_none skill.channel in
   let direction = skill.target_type = `None && Option.is_none skill.channel in
   let radial (m : Effect_t.effect_target_mechanic_internal) =
     match m with
@@ -288,7 +319,7 @@ let valid_presentation (skill : Skill_t.skill) =
   let preview m =
     match m with
     | `Circle _ -> ground && radial m
-    | _ -> (ground || direction) && (radial m || line m)
+    | _ -> (ground || (direction && cast_accepts_direction skill.execution_root.child)) && (radial m || line m)
   in
   let compatible (role, (node : Skill_t.skill_action_node_internal)) =
     match role, node with

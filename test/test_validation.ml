@@ -1082,6 +1082,33 @@ module PresentationValidationTests = struct
       (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
   ;;
 
+  let test_directional_preview () =
+    let open Data.Skill_t in
+    let cone : skill_action_node_internal =
+      `Interrupt
+        { skill_action_node_type = `Interrupt; name = "arc"; target = `Enemy;
+          presentation_roles = Some [ `Preview ]; on_interrupt = None; blocked_by = None;
+          target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; behind = None }
+        }
+    in
+    let circle radius : skill_action_node_internal =
+      `Cleanse
+        { skill_action_node_type = `Cleanse; name = "field"; target = `Ally;
+          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }
+        }
+    in
+    let valid children =
+      let base = Test_fixtures.minimal_skill in
+      let child : skill_action_node_internal =
+        `Parallel { skill_action_node_type = `Parallel; name = "group"; children; loop = 1 }
+      in
+      validate_skill { base with target_type = `None; execution_root = { base.execution_root with child } }
+    in
+    check bool "larger circle removes direction" false (valid [ cone; circle 4. ]);
+    check bool "first circle wins tie" false (valid [ circle 3.; cone ]);
+    check bool "first cone wins tie" true (valid [ cone; circle 3. ])
+  ;;
+
   let test_presentation_keys () =
     let reference entity_type = make_entity_reference ~entity_type () in
     let model ?body_rig ?model_family model_key =
@@ -1229,6 +1256,7 @@ end
 
 let presentation_validation_tests =
   [ "validate_layer_id", `Quick, PresentationValidationTests.test_layer_id;
+    "directional preview", `Quick, PresentationValidationTests.test_directional_preview;
     "presentation sources", `Quick, PresentationValidationTests.test_presentation;
     "presentation keys", `Quick, PresentationValidationTests.test_presentation_keys;
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
