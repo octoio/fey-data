@@ -1211,3 +1211,13 @@ let achievement_unlock_ok (u : Achievement_t.unlock) =
 let validate_achievement (a : Achievement_t.achievement_def) =
   achievement_condition_ok a.condition && List.for_all achievement_unlock_ok a.rewards
 ;;
+
+let validate_completion_cue = function
+  | None | Some (`YardBell | `SilkPuff) -> true
+  | Some `FenceBreak -> false
+;;
+
+let validate_opening_cue = function
+  | None | Some `FenceBreak -> true
+  | Some (`YardBell | `SilkPuff) -> false
+;;
