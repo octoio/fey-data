@@ -359,6 +359,19 @@ let test_demands_raise_the_requirements () =
   check bool "objective room added" true (added.role = `Objective && added.path = Some `Branch)
 ;;
 
+(* a chest a prefab puts in the combat rooms is counted in the combat rooms only; packs count every pack room *)
+let test_a_prefab_chest_demand_counts_its_role_only () =
+  let spec = { crypt with slot_rooms = Some [ { G.slot = `Chest; role = Some `Combat } ] } in
+  let find (s : G.generator_spec) role =
+    List.find (fun (r : G.room_requirement) -> r.role = role) s.requirements
+  in
+  check (pair int int) "3 combat and 2 ambush rooms" (3, 2) ((find spec `Combat).min, (find spec `Ambush).min);
+  let chests = Mapgen_check.apply_demands spec [ { slot = `Chest; count = 4; optional = false } ] in
+  check int "three combat rooms hold three chests: one more" 4 (find chests `Combat).min;
+  let packs = Mapgen_check.apply_demands spec [ { slot = `PackSpawn; count = 5; optional = false } ] in
+  check bool "3 combat + 2 ambush rooms hold 5 packs" true (packs.requirements = spec.requirements)
+;;
+
 (* a forest's nest has a pack guarding it, so objective rooms count as pack places *)
 let test_a_guarded_room_holds_a_pack () =
   let forest guard : G.generator_spec =
@@ -1352,6 +1365,7 @@ let () =
           test_case "Unbound anchors are reported" `Quick test_unbound_anchors_are_reported;
           test_case "LitAtLeast anchors are reported when unbound" `Quick test_lit_at_least_anchors_are_reported_when_unbound;
           test_case "Demands raise the requirements" `Quick test_demands_raise_the_requirements;
+          test_case "A prefab chest demand counts its role only" `Quick test_a_prefab_chest_demand_counts_its_role_only;
           test_case "A guarded room holds a pack" `Quick test_a_guarded_room_holds_a_pack;
           test_case "A trail demand asks for no room" `Quick test_a_trail_demand_asks_for_no_room;
           test_case "Water and cocoon demands ask for no room" `Quick test_water_and_cocoon_demands_ask_for_no_room;

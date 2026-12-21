@@ -966,7 +966,63 @@ let curse_error_messages definitions =
         else None)
       curses
   in
-  duplicate_errors
+  (* A shell takes a whole direct hit only as a HitShield status (fey-rs StatusBook::absorb_hit), and every shell a
+     monster carries is a stack of its own: the most is each curse naming the status at its highest rank, summed, as
+     the run's tier adds them (fey-rs data/rule_status.rs shell_problem says the same at load) *)
+  let statuses =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Status { id; entity; _ } -> Some (id, entity)
+        | _ -> None)
+      definitions
+  in
+  let most = Hashtbl.create 4 in
+  List.iter
+    (fun (_, _, (c : Data.Curse_t.curse)) ->
+      let own = Hashtbl.create 4 in
+      List.iter
+        (fun (r : Data.Curse_t.curse_effect) ->
+          match r.shells, r.shell_status with
+          | Some n, Some (status : Data.Common_t.entity_reference) ->
+            let before = Option.value (Hashtbl.find_opt own status.id) ~default:(status, 0) |> snd in
+            Hashtbl.replace own status.id (status, max n before)
+          | _ -> ())
+        c.ranks;
+      Hashtbl.iter
+        (fun id (status, n) ->
+          let before = Option.value (Hashtbl.find_opt most id) ~default:(status, 0) |> snd in
+          Hashtbl.replace most id (status, before + n))
+        own)
+    curses;
+  let shell_errors =
+    Hashtbl.fold
+      (fun id ((status : Data.Common_t.entity_reference), shells) acc ->
+        match List.assoc_opt id statuses with
+        | None -> acc (* a missing status is the reference check's *)
+        | Some (s : Data.Status_t.status) ->
+          let problem =
+            match s.mechanic with
+            | `HitShield _ ->
+              if s.stack.accumulate <> Some true && s.stack.size < shells
+              then
+                Some
+                  (Printf.sprintf
+                     "its stack holds %d but a monster carries %d shells: give it a size of %d or more"
+                     s.stack.size
+                     shells
+                     shells)
+              else None
+            | _ -> Some "a shell takes a whole direct hit: a HitShield status"
+          in
+          (match problem with
+           | Some p -> Printf.sprintf "Curse shell status %s: %s" status.key p :: acc
+           | None -> acc))
+      most
+      []
+    |> List.sort compare
+  in
+  duplicate_errors @ shell_errors
 ;;
 
 (* The run ending (fey-rs docs/design/runs.md): a board with quests must have a way to finish a run, so at least one
@@ -1378,6 +1434,8 @@ let rule_status_problem ~run ~health (s : Data.Status_t.status) =
   then Some "it lasts the run: it has no `duration` of its own"
   else if not health
   then None
+  else if s.stack.accumulate = Some true
+  then Some "its stacks are capped (no `accumulate`): more would take all of maximum Health"
   else (
     match s.mechanic with
     | `StatChange { stat = `HealthModifier; _ } ->
@@ -1387,6 +1445,13 @@ let rule_status_problem ~run ~health (s : Data.Status_t.status) =
          Some "every stack takes the same share (`stack.magnitudes` all equal)"
        | first :: _ when not (first > -1. && first < 0.) ->
          Some (Printf.sprintf "its magnitude %g is not a share of maximum Health lost (between -1 and 0)" first)
+       | first :: _ when first *. float_of_int s.stack.size <= -1. ->
+         (* every stack up to the cap takes some Health, or the last would be paid for nothing *)
+         Some
+           (Printf.sprintf
+              "its %d stacks of %g together take all of maximum Health: keep their sum above -1"
+              s.stack.size
+              first)
        | _ -> None)
     | _ -> Some "it takes maximum Health: a StatChange of HealthModifier")
 ;;

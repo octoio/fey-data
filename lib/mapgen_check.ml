@@ -423,8 +423,10 @@ let apply_demands (spec : generator_spec) (demands : slot_demand list) : generat
       let have =
         List.fold_left
           (fun acc (r : room_requirement) ->
+            (* pack spawns stand in combat, ambush and guarded rooms alike; any other slot only in the rooms of its
+               own role (a chest prefab in the combat rooms is in no ambush room) *)
             let counts =
-              if role = `Combat
+              if d.slot = `PackSpawn
               then
                 r.role = `Combat
                 || r.role = `Ambush

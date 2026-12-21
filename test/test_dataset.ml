@@ -138,18 +138,64 @@ let test_starting_character_is_a_key_root () =
     | `Character d -> `Character { d with key = "Adventurer"; id = "ownr:Character:Adventurer:1" }
     | _ -> assert false
   in
-  let oathbreaker =
-    match minimal_status_entity_definition with
-    | `Status d -> `Status { d with key = "Oathbreaker"; id = "ownr:Status:Oathbreaker:1" }
-    | _ -> assert false
-  in
-  let dataset = TestFixtures.create_dataset_with_definitions
-      [ "data/json/character.json", adventurer; "data/json/status.json", oathbreaker ] in
+  let dataset = TestFixtures.create_dataset_with_definitions [ "data/json/character.json", adventurer ] in
   let unreached = Dataset.unreached_entities dataset in
   check bool "the code named starting character is a root" false
-    (List.exists (fun r -> r.Data.Common_t.entity_type = `Character) unreached);
-  check bool "the code named status is a root" false
-    (List.exists (fun r -> r.Data.Common_t.entity_type = `Status) unreached)
+    (List.exists (fun r -> r.Data.Common_t.entity_type = `Character) unreached)
+;;
+
+(* fey-rs#791: the statuses, book and tables the game rules give are named by the balance and the curses, not by a
+   key in the code: renamed (no entity keeps an old key) and named by the balance, they are reached through it, and no
+   code-key root asks for the old names *)
+let test_rule_entities_are_reached_through_the_balance () =
+  let ref_ = Test_fixtures.minimal_ref in
+  let toll = ref_ `Status "PriceOfFlesh"
+  and boon = ref_ `Status "Favour"
+  and oath = ref_ `Status "Forsworn"
+  and book = ref_ `SkillBook "Tome"
+  and books = ref_ `DropTable "Hoard"
+  and gear = ref_ `DropTable "Armoury" in
+  let named (r : Data.Common_t.entity_reference) : Data.Entity_t.entity_definition_internal -> _ = function
+    | `Status d -> `Status { d with key = r.key; id = r.id }
+    | `SkillBook d -> `SkillBook { d with key = r.key; id = r.id }
+    | `DropTable d -> `DropTable { d with key = r.key; id = r.id }
+    | other -> other
+  in
+  let balance : Data.Entity_t.entity_definition_internal =
+    `Balance
+      { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+        entity =
+          { minimal_balance with
+            delirium = { minimal_delirium with shrine = { minimal_delirium.shrine with toll; boon } };
+            loot = { minimal_loot with personal_book = book; reward_table = books; gear_table = gear };
+            personal = { oath_broken = { status = oath; durations = [] } }
+          }
+      }
+  in
+  let rule_entities =
+    [ named toll minimal_status_entity_definition;
+      named boon minimal_status_entity_definition;
+      named oath minimal_status_entity_definition;
+      named book minimal_skill_book_entity_definition;
+      named books minimal_drop_table_entity_definition;
+      named gear minimal_drop_table_entity_definition
+    ]
+  in
+  let definitions = balance :: rule_entities in
+  let dataset =
+    TestFixtures.create_dataset_with_definitions (List.map (fun d -> "data/json/x.json", d) definitions)
+  in
+  let unreached = Dataset.unreached_entities dataset in
+  List.iter
+    (fun (r : Data.Common_t.entity_reference) ->
+      check bool (r.key ^ " is reached through the balance") false (List.mem r.key (List.map (fun (u : Data.Common_t.entity_reference) -> u.key) unreached)))
+    [ toll; boon; oath; book; books; gear ];
+  let root_keys = List.map (fun (_, key, _) -> key) Dataset.reachability_root_keys in
+  List.iter
+    (fun old -> check bool ("no root asks for " ^ old) false (List.mem old root_keys))
+    [ "Oathbreaker"; "ShrineToll"; "ShrineBoon"; "HardShell"; "SkillBook"; "Monster" ];
+  check bool "the roots the balance does not reach are still asked for" true
+    (List.length (Dataset.reachability_root_key_errors definitions) = List.length root_keys)
 ;;
 
 let test_missing_code_key_root_names_key_and_reader () =
@@ -245,9 +291,25 @@ let test_equipment_icon_reference_is_followed_by_reachability () =
         }
     | _ -> assert false
   in
+  (* The drop table is reached as content reaches it: through a character's `drop_table`. *)
+  let adventurer =
+    match minimal_character_entity_definition with
+    | `Character d ->
+      `Character
+        { d with
+          key = "Adventurer";
+          id = "ownr:Character:Adventurer:1";
+          entity =
+            { d.entity with
+              drop_table = { owner = "ownr"; entity_type = `DropTable; key = "Monster"; version = 1; id = "ownr:DropTable:Monster:1" }
+            }
+        }
+    | _ -> assert false
+  in
   let dataset =
     TestFixtures.create_dataset_with_definitions
-      [ "data/json/drop-table.json", drop_table;
+      [ "data/json/character.json", adventurer;
+        "data/json/drop-table.json", drop_table;
         "data/json/equipment.json", equipment;
         "data/json/image.json", minimal_image_entity_definition ]
   in
@@ -409,7 +471,11 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
   refused "a boon death ends" ~boon:{ boon with keeps_through_death = None } "keep through death";
   refused "an oath without magnitudes" ~oath:(with_magnitudes None) "magnitudes";
   refused "an oath death ends" ~oath:{ health_loss with keeps_through_death = None } "keep through death";
-  refused "an oath of damage" ~oath:boon "HealthModifier"
+  refused "an oath of damage" ~oath:boon "HealthModifier";
+  refused "a toll whose stacks take all Health" ~toll:(with_magnitudes (Some [ -0.5 ])) "together take all";
+  refused "an oath that accumulates"
+    ~oath:{ health_loss with stack = { health_loss.stack with accumulate = Some true } }
+    "capped"
 ;;
 
 let test_extract_entity_reference_from_character () =
@@ -3319,6 +3385,10 @@ let dataset_tests =
       "Extract entity reference from weapon"
       `Quick
       test_extract_entity_reference_from_weapon;
+    test_case
+      "Rule entities are reached through the balance"
+      `Quick
+      test_rule_entities_are_reached_through_the_balance;
     test_case
       "Rule statuses are ones their rules can give"
       `Quick

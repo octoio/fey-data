@@ -383,19 +383,14 @@ let reachability_root_types : Data.Common_t.entity_type list =
   ]
 ;;
 
-(* Literal keys used by non-test runtime code, with their reader. *)
+(* Literal keys used by non-test runtime code, with their reader. The statuses, book and tables the game rules give
+   are named by the balance and the curses (fey-rs#791), so they are reached through those references, not here. *)
 let reachability_root_keys : (Data.Common_t.entity_type * string * string) list =
   [ `Character, "Adventurer", "fey-rs/crates/fey_server/src/net.rs:NetSettings::default"
   ; `Stage, "TheVillage", "fey-rs/crates/fey_core/src/botrun.rs:run"
-  ; `Status, "Oathbreaker", "fey-rs/crates/fey_core/src/sim/personal.rs:Sim::give_oathbreaker"
-  ; `Status, "ShrineToll", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::pay_sacrifice"
-  ; `Status, "ShrineBoon", "fey-rs/crates/fey_core/src/sim/sacrifice.rs:Sim::answer_sacrifice"
   ; `Status, "SoulShuffle", "fey-rs/crates/fey_client/src/render_edge.rs:shuffle_producer; fey-rs/crates/fey_client/src/shuffle.rs:fold_shuffle"
   ; `Skill, "SiphonBeam", "fey-rs/crates/fey_core/src/sim/persist.rs:saved_skill"
   ; `Status, "Bleed", "fey-rs/crates/fey_server/src/host.rs:strike_dead"
-  ; `Status, "HardShell", "fey-rs/crates/fey_core/src/sim/curse_shell.rs:Sim::give_shells"
-  ; `SkillBook, "SkillBook", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_level_book"
-  ; `DropTable, "Monster", "fey-rs/crates/fey_core/src/sim/items.rs:Sim::give_completion_book; fey-rs/crates/fey_core/src/sim/merchant.rs:Sim::merchant_pool"
   ]
 ;;
 

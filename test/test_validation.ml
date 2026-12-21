@@ -1922,6 +1922,51 @@ module CurseValidationTests = struct
     check int "a shared order" 2 (List.length (errors [ definition ~order:0 "Restless"; definition ~order:0 "Crowded" ]))
   ;;
 
+  (* A shell takes a whole direct hit only as a HitShield status, and its stack holds every shell a monster carries:
+     the largest rank of each curse naming it, summed over the curses. Any HitShield status may be the shell. *)
+  let test_shell_status () =
+    let shell_ref key = make_entity_reference ~entity_type:`Status ~key () in
+    let shelled key ~order shells status : Data.Entity_t.entity_definition_internal =
+      `Curse
+        { Data.Entity_t.owner = "ownr";
+          entity_type = `Curse;
+          key;
+          version = 1;
+          id = "ownr:Curse:" ^ key ^ ":1";
+          entity = curse ~order [ effect ~shells ~shell_status:(shell_ref status) () ]
+        }
+    in
+    let status key size mechanic : Data.Entity_t.entity_definition_internal =
+      let r = shell_ref key in
+      `Status
+        { Data.Entity_t.owner = r.owner;
+          entity_type = `Status;
+          key;
+          version = r.version;
+          id = r.id;
+          entity =
+            { Test_fixtures.minimal_status with
+              mechanic;
+              stack = { Test_fixtures.minimal_status.stack with size }
+            }
+        }
+    in
+    let hit_shield = `HitShield { Data.Status_t.mechanic_type = `HitShield } in
+    let messages definitions = String.concat "\n" (errors definitions) in
+    check (list string) "another HitShield status is a shell" []
+      (errors [ shelled "Hard" ~order:0 2 "StoneShell"; status "StoneShell" 2 hit_shield ]);
+    check bool "a StatChange status is no shell" true
+      (Base.String.is_substring ~substring:"a HitShield status"
+         (messages
+            [ shelled "Hard" ~order:0 1 "StoneShell"; status "StoneShell" 1 Test_fixtures.minimal_status.mechanic ]));
+    check bool "the stack holds the shells of every curse" true
+      (Base.String.is_substring ~substring:"its stack holds 2 but a monster carries 3 shells"
+         (messages
+            [ shelled "Hard" ~order:0 2 "StoneShell";
+              shelled "Harder" ~order:1 1 "StoneShell";
+              status "StoneShell" 2 hit_shield ]))
+  ;;
+
   (* A curse that names a PackTrait no entity defines fails the dataset's reference check. *)
   let test_missing_pack_trait () =
     let trait = PackTraitValidationTests.trait_ref "Swift" in
@@ -1966,6 +2011,7 @@ let curse_validation_tests =
     ("numbers", `Quick, CurseValidationTests.test_numbers);
     ("description length", `Quick, CurseValidationTests.test_description_length);
     ("orders unique", `Quick, CurseValidationTests.test_orders_unique);
+    ("a curse shell is a HitShield holding every shell", `Quick, CurseValidationTests.test_shell_status);
     ("a curse naming a missing PackTrait", `Quick, CurseValidationTests.test_missing_pack_trait)
   ]
 ;;
