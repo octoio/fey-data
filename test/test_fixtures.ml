@@ -178,6 +178,9 @@ let minimal_skill =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    heal_role = None;
+    revive_as_heal = None;
+    fizzle_on_move_failure = None;
     charge = None;
     quality = `Common;
     icon_reference = minimal_entity_reference;
@@ -353,6 +356,8 @@ let minimal_delirium : Data.Balance_t.delirium =
 
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
+    priority_add_max_health = None;
+    ward_factions = None;
     faction_relations = [];
     party_health = 1.0;
     party_damage = 1.0;
@@ -560,6 +565,7 @@ let minimal_achievement_entity_definition : Data.Entity_t.entity_definition_inte
 (* Minimal valid status *)
 let minimal_status =
   { Data.Status_t.metadata = minimal_metadata;
+    ai_value = None;
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
     break_burst = None;
@@ -648,6 +654,8 @@ let minimal_character =
     character_type = `Adventurer;
     variant = None;
     body_radius = None;
+    summon_immune = None;
+    summon_uses_own_faction = None;
     faction = None;
     vision_range = 1.0;
     auto_attack = Some minimal_entity_reference;
@@ -934,6 +942,9 @@ let skill_with_projectile =
       ()
   in
   { Data.Skill_t.metadata = minimal_metadata;
+    heal_role = None;
+    revive_as_heal = None;
+    fizzle_on_move_failure = None;
     charge = None;
     quality = `Common;
     icon_reference = minimal_entity_reference;

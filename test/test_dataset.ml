@@ -2592,7 +2592,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120. }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120. }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -2641,7 +2641,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0. }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0. }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )

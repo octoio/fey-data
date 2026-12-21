@@ -1253,7 +1253,7 @@ let projectile_kind_validation_tests =
 
 module ChannelValidationTests = struct
   let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) () : Data.Skill_t.skill_channel =
-    { pulse_interval; pulse_cost; turn_rate }
+    { track_target = None; pulse_interval; pulse_cost; turn_rate }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -2002,7 +2002,7 @@ module ConeAndBurstValidationTests = struct
         check bool "explicit false" true (valid mechanic (Some false));
         check bool "no flag" true (valid mechanic None))
       [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
-        `Control { mechanic_type = `Control; mode = `Dominate; swap_guard = None };
+        `Control { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None };
         `Submerge { mechanic_type = `Submerge; vanish = None };
         `HitShield { mechanic_type = `HitShield }
       ]

@@ -63,7 +63,7 @@ type status_effect_mechanic_hit_over_time = {
 (* How a Control status moves controllers while it lasts (the Chrono duration of the status effect is the time) *)
 type status_control_mode =
     [ Shuffle         (* the controllers of the afflicted characters rotate among them *)
-    | SwapWithSource  (* a player borrows a monster, other pairs exchange controllers *)
+    | SwapWithSource  (* exchange controllers unless possess_hostile applies *)
     | Dominate        (* the caster takes control of the afflicted character; a player caster's own body idles *)
     ]
 
@@ -78,6 +78,7 @@ type swap_guard = {
 type status_effect_mechanic_control = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
     mode: status_control_mode;
+    ?possess_hostile: bool option;
     ?swap_guard: swap_guard option;
 }
 
@@ -126,7 +127,21 @@ type status_stack = {
     ?decay: bool option;
 }
 
+type ai_owner = [ Player | Unowned ]
+
+(* Bonus per application, subject to the caster and target conditions. *)
+type ai_value = {
+    owner: ai_owner;
+    ?damage: float option;
+    ?threat: float option;
+    ?control: float option;
+    ?min_hostiles: int option <ocaml valid="Validation.int_min_if_some 0">;
+    ?health_below: float option <ocaml valid="Validation.share_if_some">;
+    ?require_attacker: bool option;
+}
+
 type status = {
+    ?ai_value: ai_value option;
     metadata: metadata;
     mechanic: status_effect_mechanic_internal;
     stack: status_stack;
