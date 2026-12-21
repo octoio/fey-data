@@ -74,3 +74,9 @@
  (name test_status_check)
  (modules test_status_check)
  (libraries gamedata alcotest test_fixtures gamedata.data))
+
+; Full-corpus check, run from the checkout with dune exec test/shuffle_rename.exe.
+(executable
+ (name shuffle_rename)
+ (modules shuffle_rename)
+ (libraries gamedata gamedata.data gamedata.config yojson))

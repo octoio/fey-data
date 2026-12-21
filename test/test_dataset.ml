@@ -272,6 +272,20 @@ let test_validation_rejects_an_unreached_entity () =
   check bool "orphan entity is rejected with both remedies" true found
 ;;
 
+let test_control_status_references () =
+  let status = Dataset.entity_reference_of_entity_definition minimal_status_entity_definition in
+  let skill releases_status = { minimal_skill with releases_status } in
+  let valid target = Data.Skill_v.validate_skill [] (skill target) = None in
+  check bool "optional" true (valid None);
+  check bool "status" true (valid (Some status));
+  check bool "wrong type" false
+    (valid (Some (Dataset.entity_reference_of_entity_definition minimal_skill_entity_definition)));
+  check bool "release edge" true
+    (List.mem status (Dataset.extract_entity_reference_from_skill_entity (skill (Some status))));
+  check bool "no literal Shuffle root" false
+    (List.exists (fun (kind, key, _) -> kind = `Status && key = "SoulShuffle") Dataset.reachability_root_keys)
+;;
+
 let test_equipment_icon_reference_is_followed_by_reachability () =
   let image_ref =
     { Data.Common_t.owner = "ownr";
@@ -3690,6 +3704,7 @@ let dataset_tests =
     ; test_case "Missing code key root names reader" `Quick test_missing_code_key_root_names_key_and_reader
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
+    ; test_case "Control status references" `Quick test_control_status_references
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
 
   ]

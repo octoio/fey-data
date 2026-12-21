@@ -252,6 +252,24 @@ let control_duration_error_messages definitions =
     (statuses definitions)
 ;;
 
+(* Missing or mismatched references are reported by Validate.validate_entity_definitions. *)
+let release_status_error_messages definitions =
+  let targets = statuses definitions in
+  List.filter_map
+    (fun (definition : entity_definition_internal) -> match definition with
+      | `Skill { key; entity = { releases_status = Some target; _ }; _ } ->
+        (match List.find_opt (fun (id, _, _) -> id = target.id) targets with
+         | None | Some (_, _, { mechanic = `Control { mode = `Dominate; _ }; _ }) -> None
+         | Some _ ->
+           Some
+             (Printf.sprintf
+                "Skill %s: releases_status %s must be a Dominate control"
+                key
+                target.id))
+      | _ -> None)
+    definitions
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -260,4 +278,5 @@ let error_messages files =
   @ direction_error_messages definitions applied
   @ owned_duration_error_messages files
   @ control_duration_error_messages definitions
+  @ release_status_error_messages definitions
 ;;
