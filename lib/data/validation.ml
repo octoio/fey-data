@@ -255,10 +255,17 @@ let charge_stages_ordered (charge : Skill_t.skill_charge) =
   charge.stages <> [] && ordered 0. 1. charge.stages
 ;;
 
+let valid_triggered_release (v : Vfx_t.skill_vfx) =
+  match v.triggered_release with
+  | None -> true
+  | Some r -> Option.fold ~none:true ~some:float_positive r.duration_scale
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
-  Option.fold ~none:true ~some:charge_stages_ordered skill.charge
+  Option.fold ~none:true ~some:valid_triggered_release skill.vfx
+  && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None

@@ -2227,11 +2227,24 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None }
+    { element; cast = None; release = None; impact = None; area = None;
+      triggered_release = None; show_all_links = None }
   ;;
 
   let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
   let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
+
+  let test_triggered_release () =
+    let valid duration_scale =
+      let triggered_release = Some { Data.Vfx_t.mirror = None; duration_scale } in
+      let vfx = Some { (skill_vfx None) with release = Some "physical/slash"; triggered_release } in
+      validate_skill { Test_fixtures.minimal_skill with vfx }
+    in
+    check bool "default duration" true (valid None);
+    check bool "longer" true (valid (Some 1.5));
+    List.iter (fun x -> check bool "invalid duration" false (valid (Some x)))
+      [ 0.; -1.; infinity; nan ]
+  ;;
 
   let test_absorption () =
     let valid effect =
@@ -2274,7 +2287,8 @@ module DamageKindValidationTests = struct
 end
 
 let damage_kind_validation_tests =
-  [ "absorption cue", `Quick, DamageKindValidationTests.test_absorption;
+  [ "triggered release", `Quick, DamageKindValidationTests.test_triggered_release;
+    "absorption cue", `Quick, DamageKindValidationTests.test_absorption;
     "a skill's element differs from its kind", `Quick, DamageKindValidationTests.test_skill_element_differs_from_its_kind;
     "a hit over time names its kind", `Quick, DamageKindValidationTests.test_hit_over_time_names_its_kind;
     "a status's effect takes the colour of its kind", `Quick, DamageKindValidationTests.test_a_status_effect_takes_the_colour_of_its_kind
