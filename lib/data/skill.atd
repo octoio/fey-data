@@ -261,6 +261,8 @@ type cast_distance = {
    skill's Beam projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
    the direction it started in). The cooldown starts when the channel ends. *)
 type skill_channel = {
+  (* The bot keeps its aim on the selected target during the channel. *)
+  ?track_target: bool option;
   pulse_interval: float <ocaml valid="Validation.float_min 0.1">;
   pulse_cost: int <ocaml valid="Validation.int_min 1">;
   turn_rate: float <ocaml valid="Validation.float_min 0.">;
@@ -281,7 +283,13 @@ type skill_charge = {
   overhold: overhold;
 }
 
+(* Party also counts for resting. RestOnly does not qualify for rescue or healer focus. *)
+type heal_role = [ RestOnly | Party ]
+
 type skill = {
+  ?heal_role: heal_role option;
+  ?revive_as_heal: bool option;
+  ?fizzle_on_move_failure: bool option;
   ?charge: skill_charge option;
   metadata: metadata;
   quality: quality_type;

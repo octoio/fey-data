@@ -107,6 +107,9 @@ type character =
     ?body_radius: float option <ocaml valid="Validation.float_min_if_some 0.1">;
     (* The side the character fights for; absent = Neutral (attacked by nobody, attacks nobody) *)
     ?faction: faction option;
+    (* Summons normally inherit the caster's faction and can be affected like other bodies. *)
+    ?summon_uses_own_faction: bool option;
+    ?summon_immune: bool option;
     (* The aggro radius in units: how far this character notices an enemy. Strictly positive. *)
     vision_range: float <ocaml valid="Validation.float_positive">;
     (* The skill the character attacks with when it has no weapon. Absent = no auto attack: only for what never

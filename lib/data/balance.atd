@@ -311,6 +311,9 @@ type combat = {
    with the level). *)
 type balance = {
   metadata: metadata;
+  (* Maximum derived Health for a priority healer add. Absent = 100. *)
+  ?priority_add_max_health: float option <ocaml valid="Validation.float_min_if_some 0.">;
+  ?ward_factions: faction list option;
   faction_relations: faction_relation list <ocaml valid="Validation.validate_faction_relations">;
   party_health: float <ocaml valid="Validation.float_min 0.01">;
   party_damage: float <ocaml valid="Validation.float_min 0.01">;

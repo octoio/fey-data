@@ -254,7 +254,7 @@ let test_a_control_status_owns_no_duration () =
    | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
    | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
   check int "a Control status too" 1
-    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; swap_guard = None }) ]));
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; possess_hostile = None; swap_guard = None }) ]));
   check int "a StatChange status may own one" 0
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
 ;;
@@ -262,7 +262,7 @@ let test_a_control_status_owns_no_duration () =
 let test_only_swap_with_source_accepts_a_guard () =
   let swap_guard = Some { Data.Status_t.effects = [ effect "Ward" 1. ]; recall_fraction = 0.2 } in
   let accepts mode =
-    let mechanic = `Control { Data.Status_t.mechanic_type = `Control; mode; swap_guard } in
+    let mechanic = `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard } in
     Data.Validation.validate_status { minimal_status with mechanic }
   in
   check bool "swap" true (accepts `SwapWithSource);
