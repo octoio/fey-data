@@ -926,7 +926,7 @@ module InterruptNodeValidationTests = struct
   ;;
 
   let node on_interrupt : Data.Skill_t.skill_action_interrupt_node =
-    { skill_action_node_type = `Interrupt;
+    { skill_action_node_type = `Interrupt; presentation_roles = None;
       name = "interrupt";
       target_mechanic = selected;
       target = `Enemy;
@@ -1053,6 +1053,60 @@ module PresentationValidationTests = struct
     check bool "trailing dot" false (validate_layer_id "body.");
     check bool "absent" true (validate_layer_id_if_some None);
     check bool "bad if present" false (validate_layer_id_if_some (Some "Slime"))
+  ;;
+
+  let test_presentation () =
+    let skill target_type child =
+      let base = Test_fixtures.minimal_skill in
+      { base with target_type; execution_root = { base.execution_root with child } }
+    in
+    let bubble roles : Data.Skill_t.skill_action_node_internal =
+      `Bubble { skill_action_node_type = `Bubble; name = "field"; radius = 2.; duration = 1.;
+                presentation_roles = Some roles }
+    in
+    let preview = bubble [ `Preview ] in
+    let nested = `Requirement { Test_fixtures.minimal_skill.execution_root with child = preview } in
+    let group : Data.Skill_t.skill_action_node_internal =
+      `Parallel
+        { skill_action_node_type = `Parallel;
+          name = "group";
+          children = [ preview; nested ];
+          loop = 1
+        }
+    in
+    check bool "one preview" true (validate_skill (skill `Position nested));
+    check bool "nested duplicate" false (validate_skill (skill `Position group));
+    check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
+    check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    check bool "clamping needs ground" false
+      (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
+  ;;
+
+  let test_directional_preview () =
+    let open Data.Skill_t in
+    let cone : skill_action_node_internal =
+      `Interrupt
+        { skill_action_node_type = `Interrupt; name = "arc"; target = `Enemy;
+          presentation_roles = Some [ `Preview ]; on_interrupt = None; blocked_by = None;
+          target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; behind = None }
+        }
+    in
+    let circle radius : skill_action_node_internal =
+      `Cleanse
+        { skill_action_node_type = `Cleanse; name = "field"; target = `Ally;
+          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }
+        }
+    in
+    let valid children =
+      let base = Test_fixtures.minimal_skill in
+      let child : skill_action_node_internal =
+        `Parallel { skill_action_node_type = `Parallel; name = "group"; children; loop = 1 }
+      in
+      validate_skill { base with target_type = `None; execution_root = { base.execution_root with child } }
+    in
+    check bool "larger circle removes direction" false (valid [ cone; circle 4. ]);
+    check bool "first circle wins tie" false (valid [ circle 3.; cone ]);
+    check bool "first cone wins tie" true (valid [ cone; circle 3. ])
   ;;
 
   let test_presentation_keys () =
@@ -1202,6 +1256,8 @@ end
 
 let presentation_validation_tests =
   [ "validate_layer_id", `Quick, PresentationValidationTests.test_layer_id;
+    "directional preview", `Quick, PresentationValidationTests.test_directional_preview;
+    "presentation sources", `Quick, PresentationValidationTests.test_presentation;
     "presentation keys", `Quick, PresentationValidationTests.test_presentation_keys;
     "validate_model_family", `Quick, PresentationValidationTests.test_model_family;
     "validate_prop_name", `Quick, PresentationValidationTests.test_prop_name;
@@ -1641,7 +1697,7 @@ module ReviveHitValidationTests = struct
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
-      { skill_action_node_type = `Hit; zone = None; subdued_impact = None; combo_summary = None;
+      { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None;
         name;
         hit_effect = effect [ scaler 50. ];
         along = None

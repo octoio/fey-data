@@ -631,7 +631,7 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
   in
   let interrupt =
     `Interrupt
-      { Data.Skill_t.skill_action_node_type = `Interrupt;
+      { Data.Skill_t.skill_action_node_type = `Interrupt; presentation_roles = None;
         name = "interrupt";
         target_mechanic = `Selected { mechanic_type = `Selected };
         target = `Enemy;
@@ -673,7 +673,7 @@ let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
   in
   let child =
     `Interrupt
-      { Data.Skill_t.skill_action_node_type = `Interrupt;
+      { Data.Skill_t.skill_action_node_type = `Interrupt; presentation_roles = None;
         name = "interrupt";
         target_mechanic = `Selected { mechanic_type = `Selected };
         target = `Enemy;
@@ -2692,7 +2692,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
     if strikes
     then
       `Hit
-        { skill_action_node_type = `Hit; zone = None; subdued_impact = None; combo_summary = None;
+        { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None;
           name = "hit";
           hit_effect =
             { hit_type = `Damage;
@@ -2717,7 +2717,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
         }
     else
       `Projectile
-        { skill_action_node_type = `Projectile;
+        { skill_action_node_type = `Projectile; presentation_roles = None;
           name = "bolt";
           projectile = minimal_entity_reference;
           spawn_position =
@@ -2844,7 +2844,7 @@ let beam_definition key range =
 let channel_skill_definition key ~beam_key ~cast_distance =
   let node : Data.Skill_t.skill_action_node_internal =
     `Projectile
-      { skill_action_node_type = `Projectile;
+      { skill_action_node_type = `Projectile; presentation_roles = None;
         name = "beam";
         projectile =
           { minimal_entity_reference with
@@ -2874,6 +2874,27 @@ let channel_skill_definition key ~beam_key ~cast_distance =
            }
        }
         : Data.Entity_t.skill_entity_definition) )
+;;
+
+let test_preview_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def with
+  | `Skill s ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let child = `Projectile { n with presentation_roles = Some [ `Preview ] } in
+       let errors target_type channel =
+         let entity = { s.entity with execution_root = { root with child }; target_type; channel } in
+         Validate.preview_projectile_error_messages [ beam; `Skill { s with entity } ]
+       in
+       check bool "a channel cannot preview a Position launch" false
+         (Data.Validation.valid_presentation
+            { s.entity with target_type = `Position; execution_root = { root with child } });
+       check int "channel previews its beam" 0 (List.length (errors `None s.entity.channel));
+       check int "no beam as a ground preview" 1 (List.length (errors `Position None))
+     | _ -> fail "expected a launch")
 ;;
 
 let channel_errors defs =
@@ -3704,6 +3725,7 @@ let dataset_tests =
       test_kill_objective_concurrent_with_spawn_is_completable;
     test_case "Card combo" `Quick test_card_combo;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
+    test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;

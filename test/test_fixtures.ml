@@ -208,6 +208,7 @@ let minimal_skill =
     triggers = None;
     hit_delay = None;
     fallback_clip = None;
+    clamp_cursor = None;
     vfx = None
   }
 ;;
@@ -1005,6 +1006,7 @@ let skill_with_projectile =
     triggers = None;
     hit_delay = None;
     fallback_clip = None;
+    clamp_cursor = None;
     vfx = None
   }
 ;;

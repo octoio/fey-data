@@ -117,9 +117,13 @@ type skill_action_sound_node = {
     sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
 }
 
+(* A role selects one source in the whole tree, including nested requirements. *)
+type presentation_role = [ Preview | ReleaseReach | FlightLine ]
+
 type skill_action_hit_effect_node = {
   (* The hit shown on a card when a combo casts this skill. *)
   ?combo_summary: bool option;
+  ?presentation_roles: presentation_role list option;
   (* Pulses in the same zone share a single visual for the life of this cast. *)
   ?zone: string option;
   (* Show the small impact even on a local or critical hit. *)
@@ -131,6 +135,7 @@ type skill_action_hit_effect_node = {
 }
 
 type skill_action_status_effect_node = {
+  ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   status_effect: status_effect;
@@ -138,6 +143,7 @@ type skill_action_status_effect_node = {
 }
 
 type skill_action_bubble_node = {
+  ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   radius: float <ocaml valid="Validation.float_min 0.">;
@@ -175,6 +181,7 @@ type skill_action_requirement_node = {
 }
 
 type skill_action_projectile_node = {
+  ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   projectile: entity_reference <ocaml valid="Validation.entity_reference_of_type `Projectile">;
@@ -210,6 +217,7 @@ type skill_action_move_node = {
    interrupted character. [blocked_by]: a character that carries this status is not interrupted and gets no
    [on_interrupt] (an interrupt a target cannot suffer twice in a row: [on_interrupt] puts the same status) *)
 type skill_action_interrupt_node = {
+  ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   target_mechanic: effect_target_mechanic_internal;
@@ -310,6 +318,8 @@ type skill = {
   (* the family of the skill's hits (a hit may name its own, effect.atd); its effects take its colour unless
      [vfx.element] names another look *)
   kind: damage_kind;
+  (* Pull an out-of-range ground cursor onto the range ring. Absent means refuse it. *)
+  ?clamp_cursor: bool option;
   execution_root: skill_action_requirement_node;
   cast_distance: cast_distance;
   ?experience: skill_experience option;
