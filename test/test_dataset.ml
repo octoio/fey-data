@@ -419,7 +419,8 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
     { minimal_status with
       mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `HealthModifier };
       stack = { minimal_status.stack with size = 3; magnitudes = Some [ -0.2 ] };
-      keeps_through_death = Some true
+      keeps_through_death = Some true;
+      cannot_be_cleansed = Some true
     }
   in
   let boon =
@@ -463,6 +464,13 @@ let test_rule_statuses_are_ones_their_rules_can_give () =
       (List.exists (fun m -> Base.String.is_substring m ~substring:why) found)
   in
   let with_magnitudes m = { health_loss with stack = { health_loss.stack with magnitudes = m } } in
+  List.iter
+    (fun cannot_be_cleansed ->
+      let loss = { health_loss with cannot_be_cleansed } in
+      refused "a toll Purify ends" ~toll:loss "cannot_be_cleansed";
+      refused "a boon Purify ends" ~boon:{ boon with cannot_be_cleansed } "cannot_be_cleansed";
+      refused "an oath Purify ends" ~oath:loss "cannot_be_cleansed")
+    [ None; Some false ];
   refused "a toll of damage" ~toll:boon "HealthModifier";
   refused "a toll without magnitudes" ~toll:(with_magnitudes None) "magnitudes";
   refused "a toll of two shares" ~toll:(with_magnitudes (Some [ -0.2; -0.1 ])) "same share";

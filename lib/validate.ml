@@ -1470,6 +1470,8 @@ let delirium_error_messages definitions =
 let rule_status_problem ~run ~health (s : Data.Status_t.status) =
   if s.keeps_through_death <> Some true
   then Some "it must keep through death (`keeps_through_death`): death would end it"
+  else if s.cannot_be_cleansed <> Some true
+  then Some "it must resist Purify (`cannot_be_cleansed`) even after a faction change"
   else if (match s.mechanic with `StatChange _ -> false | _ -> true)
   then (* Validation.validate_keeps_through_death; a shield would also be spent by a hit *)
     Some "a status kept through death is a stat change: a StatChange status"
