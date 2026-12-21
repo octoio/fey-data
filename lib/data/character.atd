@@ -100,6 +100,8 @@ type carried_prop = {
 
 type step_body = [ Light | Heavy | Slime | Skeleton ]
 
+type body_rig = [ Fixed | Hero ]
+
 type character =
   { metadata: metadata;
     character_type <json name="type">: character_type;
@@ -198,6 +200,12 @@ type character =
     (* Player characters: the pool the offer of three personal quests draws from after the first one; absent or
        empty = no offer *)
     ?personal_quests: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `PersonalQuest">;
+    (* Hero rolls an appearance and wears equipment. Fixed (default) without a family is a capsule. *)
+    ?body_rig: body_rig option;
+    (* Include this kit in the player skill catalogue and show mana even without paid skills,
+       respectively. Both default to false. *)
+    ?include_player_kit: bool option;
+    ?always_show_mana: bool option;
     (* The family supplies the skeleton and clips. Fixed layers control visibility only. *)
     ?model_family: string option <ocaml valid="Validation.validate_model_family_if_some">;
     ?visual_layers: visual_layer list option;

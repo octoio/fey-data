@@ -1057,11 +1057,13 @@ module PresentationValidationTests = struct
 
   let test_presentation_keys () =
     let reference entity_type = make_entity_reference ~entity_type () in
-    let model model_key =
+    let model ?body_rig ?model_family model_key =
       Data.Character_v.validate_character []
         { Test_fixtures.minimal_character with
           auto_attack = None;
           drop_table = reference `DropTable;
+          body_rig;
+          model_family;
           model_key
         }
       = None
@@ -1071,6 +1073,9 @@ module PresentationValidationTests = struct
         { Test_fixtures.minimal_skill with icon_reference = reference `Image; fallback_clip }
       = None
     in
+    check bool "hero" true (model ~body_rig:`Hero None);
+    check bool "fixed family" true (model ~body_rig:`Fixed ~model_family:"hero" None);
+    check bool "conflicting rig" false (model ~body_rig:`Hero ~model_family:"wolf" None);
     check bool "variant" true (model (Some "lp-rat-king"));
     check bool "empty model" false (model (Some ""));
     check bool "path" false (model (Some "lp/rat"));

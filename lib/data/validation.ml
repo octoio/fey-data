@@ -581,7 +581,8 @@ let validate_character_body (c : Character_t.character) =
   let hit_and_run_ok =
     (not (flag c.hit_and_run)) || (plain && (not (flag c.lurks)) && Option.is_none c.skittish)
   in
-  ambient_ok && skittish_ok && hit_and_run_ok
+  let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
+  rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
