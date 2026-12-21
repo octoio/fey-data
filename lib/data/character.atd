@@ -59,6 +59,8 @@ type level_growth = {
    [burst_at] (a fraction of the maximum, 0 to 1) it bursts once: [burst_count] monsters of [burst] come out of it
    and go for the party. *)
 type nest = {
+  (* Placement radius for burst and bred monsters. *)
+  spawn_radius: float <ocaml valid="Validation.float_positive">;
   burst_at: float <ocaml valid="Validation.float_between 0.05 0.95">;
   burst: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   burst_count: int <ocaml valid="Validation.int_min 1">;
@@ -180,6 +182,8 @@ type character =
     ?lurks: bool option;
     (* Present: the character is a breeding nest, see [nest] *)
     ?nest: nest option;
+    (* Splash when health drops below this share and burst on death. *)
+    ?goo_splash_at: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_open_share">;
     (* true: the character is a structure: it has no brain, never moves (placed exactly on its anchor, not pushed, pulled
        or charged) and takes no status; it only stands and takes damage. It shows a name and a health plate, no level.
        Absent = false. A plain flag, not a record like [nest]: it needs no field of its own (as [swims] and [lurks]). *)

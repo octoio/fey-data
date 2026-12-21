@@ -2356,12 +2356,40 @@ let damage_kind_validation_tests =
 
 module NestValidationTests = struct
   let nest burst_at burst_count : Data.Character_t.nest =
-    { burst_at; burst = make_entity_reference ~entity_type:`Character (); burst_count }
+    { spawn_radius = 3.; burst_at; burst = make_entity_reference ~entity_type:`Character (); burst_count }
   ;;
 
   let valid n = Data.Character_v.validate_nest [] n = None
 
+  let test_tuning () =
+    let goo goo_splash_at =
+      Data.Character_v.validate_character []
+        { Test_fixtures.minimal_character with
+          auto_attack = None;
+          drop_table = make_entity_reference ~entity_type:`DropTable ();
+          goo_splash_at
+        }
+      = None
+    in
+    let speed nest_speed_per_level = balance_ok { Test_fixtures.minimal_balance with nest_speed_per_level } in
+    let roam roam_radius =
+      let monster = make_entity_reference ~entity_type:`Character () in
+      Data.Quest_v.validate_quest_action_start_escalation []
+        { action_type = `StartEscalation; nest = monster; spawn = monster; interval = 60.;
+          cap = 4; rewards = false; roam_radius } = None
+    in
+    check bool "no goo" true (goo None);
+    check bool "splash" true (goo (Some 0.65));
+    check bool "zero" false (goo (Some 0.));
+    check bool "full" false (goo (Some 1.));
+    check bool "constant speed" true (speed 0.);
+    check bool "negative slope" false (speed (-0.1));
+    check bool "positive radius" true (roam 13.);
+    check bool "zero radius" false (roam 0.)
+  ;;
+
   let test_generated_nest () =
+    check bool "zero radius" false (valid { (nest 0.5 3) with spawn_radius = 0. });
     check bool "half" true (valid (nest 0.5 3));
     check bool "never bursts" false (valid (nest 0. 3));
     check bool "bursts at full health" false (valid (nest 1. 3));
@@ -2370,7 +2398,8 @@ module NestValidationTests = struct
 end
 
 let nest_validation_tests =
-  [ "generated nest", `Quick, NestValidationTests.test_generated_nest ]
+  [ "nest tuning", `Quick, NestValidationTests.test_tuning;
+    "generated nest", `Quick, NestValidationTests.test_generated_nest ]
 ;;
 
 let wildlife_validation_tests =
