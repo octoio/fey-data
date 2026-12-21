@@ -270,11 +270,37 @@ let test_only_swap_with_source_accepts_a_guard () =
   check bool "dominate" false (accepts `Dominate)
 ;;
 
+let test_release_status () =
+  let control mode =
+    `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None }
+  in
+  let check_target key mechanic expected =
+    let target =
+      match status key key `MovementSpeed with
+      | `Status d -> `Status { d with entity = { d.entity with mechanic } }
+      | _ -> assert false
+    in
+    let releases_status = Some (Gamedata.Dataset.entity_reference_of_entity_definition target) in
+    let skill =
+      match minimal_skill_entity_definition with
+      | `Skill d -> `Skill { d with entity = { d.entity with releases_status } }
+      | _ -> assert false
+    in
+    let errors = Gamedata.Status_check.error_messages (files [ skill; target ]) in
+    check bool key expected
+      (List.exists (fun msg -> contains "releases_status" msg && contains key msg) errors)
+  in
+  check_target "Dominated" (control `Dominate) false;
+  check_target "SoulShuffle" (control `Shuffle) true;
+  check_target "Bleed" (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) true
+;;
+
 let () =
   run
     "status_check"
     [ ( "status_check",
-        [ test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
+        [ test_case "Release requires Dominate" `Quick test_release_status;
+          test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
           test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
           test_case "A mechanism named after a stat is caught" `Quick test_a_mechanism_named_after_a_stat_is_caught;
           test_case "Gain and loss are two meanings" `Quick test_a_status_applied_as_gain_and_loss_is_two_meanings;
