@@ -3,6 +3,7 @@
 # A row `module.type` (two parts) names a type no root reaches (see `other_roots` in bin/main.ml). The check (lib/rust/coverage.ml, run by `dune exec gamedata`)
 # fails on a variant or optional field used by no entity and not listed here, and on a row that is
 # used now or names nothing: this list can only shrink. A reason says why the unused part stays.
+character.body_rig.Fixed: default: absent body_rig uses fixed layers or a capsule (fey_core appearance::has_hero_body)
 character.character.director_cost: default: when the field is absent (director.rs:291)
 character.faction.Neutral: default: default faction (skills.rs:434)
 character.monster_rank.Normal: default: a rank-less monster is Normal (stage_models.rs:169)
