@@ -23,9 +23,9 @@ type personal_goal = {
   ?growth: float option <ocaml valid="Validation.float_min_if_some 0.">;
 }
 
-(* What completing it gives. WeaponCache: an item that, used, offers one of three weapons of three different weapon
-   classes drawn from [weapons]. ArmourCache: an item that, used, offers one of three armour pieces of three
-   different slots (the holder's empty slots first), each rolled like a merchant commission when it is opened.
+(* What completing it gives. WeaponCache: an item that, used, offers weapons of different weapon classes drawn from
+   [weapons], as many as the balance's [loot.pick_options]. ArmourCache: an item that, used, offers as many armour
+   pieces of different slots (the holder's empty slots first), each rolled like a merchant commission when it is opened.
    SkillBook: the plain skill book. Gold: [gold] gold to the player's own purse. A quest pays at most one kind of
    cache. *)
 type personal_reward_kind =

@@ -257,11 +257,11 @@ type quest_action_start_reinforcements = {
 }
 
 (* The drains pour: every anchor [anchor] expands to (a template, [every]) is a drain of the stage. A living player within
-   reach of a drain that still has batches wakes it; a second later it pours a batch of [batch] (min..max) [spawn]
+   [wake_radius] of a drain that still has batches wakes it; [warning_ticks] later it pours a batch of [batch] (min..max) [spawn]
    monsters, aimed at the party, and rests [gap] seconds before its next one. A drain has [batches] (min..max) batches,
    then it is spent. [cap] counts every living monster of the [spawn] kind on the stage, whoever poured it: a resting
    drain does not wake while that many live, and a call pours nothing then. A skill whose node is [CallDrain] makes the
-   nearest unspent drain within 24 units of the caster pour at once (fey-rs docs/systems/quests.md, "Drains"); the drains of
+   nearest unspent drain within [call_reach] of the caster pour at once (fey-rs docs/systems/quests.md, "Drains"); the drains of
    [call_anchor] (another template, [every]) wake for no passing player, only for a call, and a call opens the nearest
    of them first, then the nearest of the others once those are spent. A call-only drain is never spent. The drains end with the stage.
    [flanker] (optional): at every pour of a drain a player woke that brought at least one monster, one [flanker] surfaces
@@ -271,7 +271,7 @@ type quest_action_start_reinforcements = {
    (the Warrens: [Submerged], a ripple on the water, then the rat rises).
    [StopDrains] (no field) spends the batches of every drain a player wakes; a drain already rumbling pours that one batch;
    the call-only drains are not touched. Until it runs the quest never locks: once the stage has held no enemy of the
-   party and no rumbling drain for ten seconds, the drain a player wakes nearest to a living player, however far, wakes
+   party and no rumbling drain for [quiet_ticks], the drain a player wakes nearest to a living player, however far, wakes
    by itself and pours one batch, spent or not. *)
 type quest_action_start_drains = {
   action_type <json name="type">: quest_action_type;

@@ -41,7 +41,7 @@ type anchor_slot =
   | EntranceLamp
   (* on a filler island: one brazier anchor, where the spider nest is placed *)
   | Brazier
-  (* a spot of a non-boss clearing: the healing shrines (two per generated combat stage) *)
+  (* a spot of a non-boss clearing: the healing shrines (the spec's [healing_shrines] of them) *)
   | Healing
   (* beside a gate (a Lever anchor): one per gate of the layout, so a template anchor (binding [every]) *)
   | Lever
@@ -194,7 +194,8 @@ type ground_effect_who =
    effect (a status holds neither): [magnitude] is the flat amount of the application (the damage of one stack per tick
    of a HitOverTime status, the value of a StatChange one). The source of the application is the environment, not a
    character. [path_cost] is what the path planner adds to the cost of a unit of walking in the zone, for the characters
-   [who] names (absent: nothing; 6 on top of the cost of water makes a unit of poisoned water cost 8 dry ones). *)
+   [who] names (absent: nothing). The [path_cost]s of a zone's effects add up: the Warrens' poisoned water carries the wade's and the
+   poison's. *)
 type ground_effect = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
   who: ground_effect_who;
@@ -263,7 +264,7 @@ type generator_spec = {
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
   ?corridor_body_class: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   fill: room_role;
-  (* The healing shrines the layout carries, a third and two thirds of the way along its clearings; at least 2, a
+  (* The healing shrines the layout carries, spread evenly along its clearings; at least 2, a
      sacrifice shrine stands between the first and the last (fey-rs#293, #791). *)
   healing_shrines: int <ocaml valid="Validation.int_min 2">;
   (* The rooms demanded slots ask for where the default does not hold (fey-rs#791). *)

@@ -167,7 +167,7 @@ type skill_action_summon_node = {
   ?along: aim_distance option;
 } <ocaml valid="Validation.validate_summon_control">
 
-(* The nearest drain within 24 units of the caster that is not spent (a [StartDrains] quest action made them; the
+(* The nearest drain within the [call_reach] of its [StartDrains] action of the caster that is not spent (a [StartDrains] quest action made them; the
    drains of its [call_anchor] are never spent) pours one batch at once, those first. Nothing happens when every drain in
    reach is spent, when the swarm is at the quest's cap, or when the stage has none. The monsters are the stage's, not
    the caster's: they do not vanish with it. *)
@@ -260,8 +260,8 @@ type skill_action_node_internal =
 
 (* Skill progression: a skill earns [xp_per_use] XP for its caster each time a cast of it completes;
    levels follow [chart]. A skill without this table earns no XP. Each level above 1 makes the skill's Damage and Heal
-   hits [power_per_level] stronger (default 0.05) and its cooldown [cooldown_per_level] shorter (default 0.01),
-   counting at most 10 levels above 1 (so at most +50% power and -10% cooldown by default). *)
+   hits [power_per_level] stronger and its cooldown [cooldown_per_level] shorter (absent: the balance's
+   [progression.skill_defaults]), counting at most its [scaling_levels] levels above 1. *)
 type skill_experience = {
   xp_per_use: float <ocaml valid="Validation.float_min 0.">;
   chart: xp_chart;

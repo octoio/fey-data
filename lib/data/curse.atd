@@ -31,8 +31,8 @@ type curse_effect = {
   (* The status one shell is (a HitShield status). Required with [shells] above 0, refused without; curses that name the
      same status add their shells to one count (fey-rs#791). *)
   ?shell_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
-  (* Every monster the shells reach that dies leaves a bomb where it fell: a warning circle for one second, then a burst
-     that hurts every party member (companions and summons too) still inside, for the monster's basic-attack damage
+  (* Every monster the shells reach that dies leaves a bomb where it fell: a warning circle (for fey_core's
+     [BOMB_WARNING_TICKS]), then a burst that hurts every party member (companions and summons too) still inside, for the monster's basic-attack damage
      times this. 0 = none; curses add theirs (fey-rs#664). *)
   ?volatile: float option <ocaml valid="Validation.float_min_if_some 0.">;
 }

@@ -48,8 +48,9 @@ type enrage = {
   effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
 }
 
-(* The level cap of a character. [max_level] caps the character level: XP stops accruing there. A level gives no stats
-   by itself: every level a player gains is 3 points to spend on Vit, Str, Int or Dex (fey-rs progression). *)
+(* The level cap of a character. [max_level] caps the character level: XP stops accruing there. Every level a player
+   gains gives the balance's [progression.health_per_level] Health and [progression.points_per_level] points to spend on
+   Vit, Str, Int or Dex (fey-rs progression). *)
 type level_growth = {
   ?max_level: int option <ocaml valid="Validation.validate_max_level">;
 }
@@ -109,7 +110,8 @@ type character =
     character_type <json name="type">: character_type;
     ?variant: character_variant option;
     (* The collision radius in units when the body is not the type's base radius times [variant.scale.x] (a slender
-       creature drawn large: the Plague Rat is drawn at 1.5 and bodies as a 0.6 rat). Absent = base times scale. *)
+       creature drawn large: the Plague Rat's [variant.scale] draws it large while its [body_radius] keeps a rat's
+       body). Absent = base times scale. *)
     ?body_radius: float option <ocaml valid="Validation.float_min_if_some 0.1">;
     (* The side the character fights for; absent = Neutral (attacked by nobody, attacks nobody) *)
     ?faction: faction option;
@@ -142,7 +144,7 @@ type character =
     (* The cry the monster lets out the first time it turns on the party (its first threat on a party member), once
        per monster and stage; monsters with the same cry shout one at a time. Absent = silent (fey-rs#121) *)
     ?aggro_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
-    (* The call an [ambient] animal lets out now and then (every 12 to 30 s, timed by the client) where it can be heard.
+    (* The call an [ambient] animal lets out now and then (timed by the client, [CALL_GAP_TICKS]) where it can be heard.
        Absent = silent (fey-rs#121) *)
     ?call_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* Character level curve; absent = the game default *)
@@ -163,7 +165,7 @@ type character =
     (* Normal (absent), Elite or Boss: drop tables gate and tilt their rewards by it *)
     ?rank: monster_rank option;
     (* What the director (fey-rs docs/systems/director.md) pays in credits to spawn this monster in a wave; absent =
-       10 times the rank (Normal 1, Elite 6). Bosses are never bought. *)
+       fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Elite, Boss or nest. *)
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;
     (* Enrage timer, see [enrage] *)
     ?enrage: enrage option;
