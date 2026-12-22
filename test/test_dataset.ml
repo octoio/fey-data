@@ -3141,7 +3141,7 @@ let test_kill_objective_without_spawn_is_not_completable () =
     (List.length (completability_errors dataset))
 ;;
 
-(* A chest's guards are a bonus: no objective may need the monsters spawned at the guard anchor *)
+(* The guards of a chest in a side room are a bonus: no objective may need the monsters spawned at the guard anchor *)
 let chest_definition ~min_quality guard : Data.Entity_t.entity_definition_internal =
   `Anchor
     { Data.Entity_t.owner = "ownr";
@@ -3163,17 +3163,20 @@ let chest_definition ~min_quality guard : Data.Entity_t.entity_definition_intern
     }
 ;;
 
-let test_a_kill_objective_cannot_need_the_monsters_guarding_a_chest () =
+let quest_with_chest ?(stage = []) guard =
   let root =
     sequence_node 0 [ `Action (spawn_action_node 1); `Objective (kill_objective_node 2) ]
   in
-  let with_chest guard =
-    TestFixtures.create_dataset_with_definitions
-      [ ("data/json/character_file.json", minimal_character_entity_definition);
-        ("data/json/quest_file.json", quest_definition_with_root root);
-        ("data/json/anchor_file.json", chest_definition ~min_quality:`Uncommon guard)
-      ]
-  in
+  TestFixtures.create_dataset_with_definitions
+    ([ ("data/json/character_file.json", minimal_character_entity_definition);
+       ("data/json/quest_file.json", quest_definition_with_root root);
+       ("data/json/anchor_file.json", chest_definition ~min_quality:`Uncommon guard)
+     ]
+     @ stage)
+;;
+
+let test_a_kill_objective_cannot_need_the_monsters_guarding_a_chest () =
+  let with_chest guard = quest_with_chest guard in
   check
     int
     "the spawn at the chest's guard anchor does not count toward the kill"
@@ -3184,6 +3187,41 @@ let test_a_kill_objective_cannot_need_the_monsters_guarding_a_chest () =
     "a spawn at another anchor does"
     0
     (List.length (completability_errors (with_chest minimal_anchor_reference)))
+;;
+
+(* Every party reaches the boss's room, so the guards of a chest the generator lays there count: a maze keeps its chest
+   in the centre, a plain crypt in a side room *)
+let test_a_kill_objective_may_need_the_guards_of_a_chest_in_the_boss_room () =
+  let errors maze =
+    let generator =
+      Data.Generator_j.generator_spec_of_string
+        (Printf.sprintf
+           {|{"generator":"Crypt","version":1,"requirements":[{"role":"Boss","min":1,"max":1,"size":"Small"}],"connections":{"main_path":{"min":2,"max":4},"loops":{"min":0,"max":0},"dead_ends":true,"branch_len":{"min":0,"max":0}},"party_size":4,"corridor_width":4.0,"corridor_body_class":1.5,"fill":"Filler","healing_shrines":0,"slot_rooms":[],"max_attempts":64,"candidates":1%s}|}
+           maze)
+    in
+    let stage : Data.Entity_t.entity_definition_internal =
+      `Stage
+        { Data.Entity_t.owner = "ownr";
+          entity_type = `Stage;
+          key = "MinimalStage";
+          version = 1;
+          id = "ownr:Stage:MinimalStage:1";
+          entity =
+            { minimal_stage with
+              Data.Stage_t.anchors = [ minimal_spawn_anchor_reference ];
+              generator = Some generator
+            }
+        }
+    in
+    let stage = [ ("data/json/stage_file.json", stage) ] in
+    List.length (completability_errors (quest_with_chest ~stage minimal_spawn_anchor_reference))
+  in
+  check
+    int
+    "the chest stands with the boss"
+    0
+    (errors {|,"maze":{"cells":17,"chamber":3,"loops":0.15,"loop_span":10,"dead_ends":{"min":15,"max":25},"patrol_circuits":0}|});
+  check int "the chest stands in a side room" 1 (errors "")
 ;;
 
 let test_kill_objective_after_spawn_is_completable () =
@@ -3813,6 +3851,10 @@ let dataset_tests =
       "A kill objective cannot need the monsters guarding a chest"
       `Quick
       test_a_kill_objective_cannot_need_the_monsters_guarding_a_chest;
+    test_case
+      "A kill objective may need the guards of a chest in the boss room"
+      `Quick
+      test_a_kill_objective_may_need_the_guards_of_a_chest_in_the_boss_room;
     test_case
       "Kill objective after spawn is completable"
       `Quick
