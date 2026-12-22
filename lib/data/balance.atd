@@ -225,6 +225,21 @@ type personal_rules = {
   oath_broken: status_grant;
 }
 
+(* The Elites (fey-rs#803): one body of a group of [min_group] or more may be its Elite, a Normal monster that carries
+   one of the [buffs] for as long as it lives. A buff is the element: its title is the word before the monster's name
+   ("Burning Wild Boar"), its triggers are what a hit of the Elite does. What every Elite shares stands here. *)
+type elite_rules = {
+  (* the chance a group has an Elite *)
+  chance: float <ocaml valid="Validation.float_between 0. 1.">;
+  (* the fewest bodies of a group that may have one *)
+  min_group: int <ocaml valid="Validation.int_min 1">;
+  (* what an Elite's maximum Health and every damage it deals are multiplied by *)
+  health: float <ocaml valid="Validation.float_min 1.">;
+  damage: float <ocaml valid="Validation.float_min 1.">;
+  (* the Elite buffs, each as likely as the others *)
+  buffs: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Status">;
+}
+
 (* The player's rest and regeneration rules: the flask, the revive of a fallen ally and the health globe (#38) *)
 type flask = {
   (* the charges of a full flask *)
@@ -352,6 +367,8 @@ type balance = {
   loot: loot;
   (* what personal quests share (fey-rs#791) *)
   personal: personal_rules;
+  (* the leaders of monster groups and what they share (fey-rs#803) *)
+  elite: elite_rules;
   (* the flask, revive and health globe numbers (#38) *)
   survival: survival;
   (* the mitigation, level difference, attack speed and crowd-control numbers (#38) *)

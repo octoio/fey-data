@@ -967,14 +967,14 @@ let int_min_if_some min (x : int option) =
 ;;
 
 (* A drop gate asks for something: a level from 1 and a rank of
-   Elite or above (Normal is the default and would be a no-op); the lower-rank weight needs a rank to be
+   Strong or above (Normal is the default and would be a no-op); the lower-rank weight needs a rank to be
    below and is at least 1 *)
 let validate_drop_gate (gate : Drop_t.drop_gate) =
   (match gate.min_level with
    | None -> true
    | Some l -> int_min 1 l)
   && (match gate.min_rank with
-      | None | Some `Elite | Some `Boss -> true
+      | None | Some `Strong | Some `Boss -> true
       | Some `Normal -> false)
   &&
   match gate.lower_rank_weight with

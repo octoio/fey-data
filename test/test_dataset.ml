@@ -1572,6 +1572,43 @@ let armour_trigger on : Data.Trigger_t.trigger =
     min_stacks = None; max_range = None; kind = None; max_chain = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
+(* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
+let test_an_elite_buff_lasts_as_long_as_its_body () =
+  let buff : Data.Status_t.status =
+    { minimal_status with
+      mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `AttackPower };
+      triggers = Some [ armour_trigger `Hit ];
+      cannot_be_cleansed = Some true;
+      keeps_through_death = None;
+      duration = None;
+      break_burst = None
+    }
+  in
+  let reference = Test_fixtures.minimal_ref `Status "Flames" in
+  let errors entity =
+    Validate.rule_status_error_messages
+      [ `Balance
+          { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+            entity = { minimal_balance with elite = { minimal_balance.elite with buffs = [ reference ] } } };
+        `Status
+          { Data.Entity_t.owner = "ownr"; entity_type = `Status; key = reference.key; version = 1; id = reference.id;
+            entity }
+      ]
+  in
+  check (list string) "the shipped kind" [] (errors buff);
+  let refused name entity why =
+    let found = errors entity in
+    check bool (name ^ ": " ^ String.concat "; " found) true
+      (List.exists (fun m -> Base.String.is_substring m ~substring:why) found)
+  in
+  refused "one a dispel ends" { buff with cannot_be_cleansed = None } "cannot_be_cleansed";
+  refused "one the corpse keeps" { buff with keeps_through_death = Some true } "keeps_through_death";
+  refused "one that runs out" { buff with duration = Some 30. } "duration";
+  refused "one a burst breaks" { buff with break_burst = Some 0.3 } "break_burst";
+  refused "one a hit spends" { buff with mechanic = `HitShield { mechanic_type = `HitShield } } "StatChange";
+  refused "one whose hits do nothing" { buff with triggers = None } "triggers"
+;;
+
 let test_an_armour_piece_without_a_purpose_is_refused () =
   check (list string) "no purpose" [ "Equipment Cap: it lists no purpose" ]
     (armour_errors { minimal_equipment with purposes = [] });
@@ -1989,14 +2026,14 @@ let equipment_entry ?gate () : Data.Drop_t.drop_internal =
 let curve : Data.Drop_t.rarity_curve =
   { weights = { common = 10; uncommon = 5; rare = 2; epic = 1; legendary = 0 };
     per_level = None;
-    elite_tilt = None;
+    strong_tilt = None;
     boss_tilt = None
   }
 ;;
 
 let some_item_chances : Data.Drop_t.item_chances option =
   let rule : Data.Drop_t.item_rule = { equipment = 0.1; weapon = 0.05 } in
-  Some { normal = rule; elite = rule; boss = rule }
+  Some { normal = rule; strong = rule; boss = rule }
 ;;
 
 let drop_table_dataset
@@ -2085,20 +2122,20 @@ let test_drop_guarantee_needs_a_matching_entry () =
              ~equipment:rare
              ~guarantees:[ guarantee () ]
              [ equipment_entry () ])));
-  let elite_gate : Data.Drop_t.drop_gate =
+  let strong_gate : Data.Drop_t.drop_gate =
     { min_level = None; min_rank = Some `Boss; lower_rank_weight = None; monsters = None }
   in
-  let elite_guarantee = { (guarantee ()) with min_rank = `Elite } in
+  let strong_guarantee = { (guarantee ()) with min_rank = `Strong } in
   check
     int
-    "a boss-only entry cannot meet an Elite guarantee"
+    "a boss-only entry cannot meet a Strong guarantee"
     1
     (List.length
        (drop_errors
           (drop_table_dataset
              ~equipment:rare
-             ~guarantees:[ elite_guarantee ]
-             [ equipment_entry ~gate:elite_gate () ])));
+             ~guarantees:[ strong_guarantee ]
+             [ equipment_entry ~gate:strong_gate () ])));
   check
     int
     "a boss-only entry meets a Boss guarantee"
@@ -2108,7 +2145,7 @@ let test_drop_guarantee_needs_a_matching_entry () =
           (drop_table_dataset
              ~equipment:rare
              ~guarantees:[ guarantee () ]
-             [ equipment_entry ~gate:elite_gate () ])));
+             [ equipment_entry ~gate:strong_gate () ])));
   let bear : Data.Common_t.entity_reference =
     { owner = "ownr"; entity_type = `Character; key = "Bear"; version = 1; id = "ownr:Character:Bear:1" }
   in
@@ -2129,7 +2166,7 @@ let test_drop_guarantee_needs_a_matching_entry () =
              (drop_table_dataset
                 ~equipment:rare
                 ~guarantees:[ guarantee () ]
-                [ equipment_entry ~gate:{ elite_gate with monsters = Some [ bear ] } () ]))))
+                [ equipment_entry ~gate:{ strong_gate with monsters = Some [ bear ] } () ]))))
 ;;
 
 (* A gate's monsters must be monsters: an unknown reference or a character on the party's side is refused *)
@@ -3659,6 +3696,10 @@ let dataset_tests =
       "Rule statuses are ones their rules can give"
       `Quick
       test_rule_statuses_are_ones_their_rules_can_give;
+    test_case
+      "an Elite buff lasts as long as its body"
+      `Quick
+      test_an_elite_buff_lasts_as_long_as_its_body;
     test_case
       "Extract the references of the rule facts"
       `Quick

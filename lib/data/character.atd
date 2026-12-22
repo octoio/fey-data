@@ -32,7 +32,7 @@ type faction =
 (* How dangerous a monster is: scales the rarity of its drops and unlocks gated drops (see drop.atd) *)
 type monster_rank =
   [ Normal
-  | Elite
+  | Strong
   | Boss
   ]
 
@@ -162,10 +162,10 @@ type character =
     ?health_growth: float option <ocaml valid="Validation.validate_monster_growth">;
     (* The level cap, see [level_growth]; absent = no cap *)
     ?level_growth: level_growth option;
-    (* Normal (absent), Elite or Boss: drop tables gate and tilt their rewards by it *)
+    (* Normal (absent), Strong or Boss: drop tables gate and tilt their rewards by it *)
     ?rank: monster_rank option;
     (* What the director (fey-rs docs/systems/director.md) pays in credits to spawn this monster in a wave; absent =
-       fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Elite, Boss or nest. *)
+       fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Strong, Boss or nest. *)
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;
     (* Enrage timer, see [enrage] *)
     ?enrage: enrage option;

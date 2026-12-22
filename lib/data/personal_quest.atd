@@ -4,7 +4,8 @@ type quality_type <ocaml from="Quality"> = abstract
 
 (* What a personal quest asks of one player (fey-rs #356). All of it is counted for the player who holds the quest
    and is credited (the kill XP rule, [credit_holder]).
-   DefeatMonsters: a credited kill of a hostile. DefeatElites: a credited kill of a hostile of rank Elite or Boss.
+   DefeatMonsters: a credited kill of a hostile. DefeatElites: a credited kill of an Elite: a hostile that carries an Elite
+   buff (balance.atd, elite_rules).
    DealDamage: the health it takes off enemies. HealAllies: the health it gives back to another party member.
    GainLevels: the levels it gains while holding the quest. *)
 type personal_goal_kind =

@@ -416,6 +416,13 @@ let minimal_balance =
     threat = minimal_threat;
     loot = minimal_loot;
     personal = { oath_broken = { status = minimal_ref `Status "Status"; durations = [] } };
+    elite =
+      { chance = 0.25;
+        min_group = 3;
+        health = 3.5;
+        damage = 1.75;
+        buffs = [ minimal_ref `Status "Status" ]
+      };
     survival = minimal_survival;
     combat = minimal_combat
   }
@@ -877,7 +884,7 @@ let minimal_drop_table =
       Some
         { Data.Drop_t.per_level = None;
           normal = minimal_gold_rule;
-          elite = minimal_gold_rule;
+          strong = minimal_gold_rule;
           boss = minimal_gold_rule
         };
     equipment_drops = [];

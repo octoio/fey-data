@@ -355,6 +355,7 @@ let extract_entity_reference_from_entity_definition
     ; entity.loot.gear_table
     ; entity.personal.oath_broken.status
     ]
+    @ entity.elite.buffs
     @ List.concat_map
          (fun (f : Data.Balance_t.prefix_family) ->
            extract_entity_reference_from_triggers (Some (f.weapon_triggers @ f.step_triggers)))

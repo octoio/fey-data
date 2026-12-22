@@ -854,7 +854,7 @@ let quality_rank (q : Data.Quality_t.quality_type) =
 let monster_rank_order (r : Data.Character_t.monster_rank) =
   match r with
   | `Normal -> 0
-  | `Elite -> 1
+  | `Strong -> 1
   | `Boss -> 2
 ;;
 
@@ -1600,6 +1600,22 @@ let rule_status_problem ~run ~health (s : Data.Status_t.status) =
     | _ -> Some "it takes maximum Health: a StatChange of HealthModifier")
 ;;
 
+(* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it (fey-rs data/rule_status.rs elite_problem
+   says the same at load), and it is what a hit of the Elite does *)
+let elite_buff_problem (s : Data.Status_t.status) =
+  if s.cannot_be_cleansed <> Some true
+  then Some "it must resist a dispel (`cannot_be_cleansed`)"
+  else if s.keeps_through_death = Some true
+  then Some "it ends with the body: no `keeps_through_death`"
+  else if Option.is_some s.duration || Option.is_some s.break_burst
+  then Some "it lasts as long as the body: no `duration` and no `break_burst`"
+  else if (match s.mechanic with `StatChange _ -> false | _ -> true)
+  then Some "nothing spends it or ticks: a StatChange status"
+  else if Option.value s.triggers ~default:[] = []
+  then Some "it says what a hit of the Elite does: it has triggers"
+  else None
+;;
+
 let rule_status_error_messages definitions =
   let statuses =
     List.filter_map
@@ -1623,6 +1639,11 @@ let rule_status_error_messages definitions =
             "shrine boon", shrine.boon, true, false;
             "broken oath", entity.personal.oath_broken.status, false, true
           ]
+        @ List.filter_map
+            (fun (r : Data.Common_t.entity_reference) ->
+              Option.bind (List.assoc_opt r.id statuses) elite_buff_problem
+              |> Option.map (Printf.sprintf "Balance elite buff status %s: %s" r.key))
+            entity.elite.buffs
       | _ -> [])
     definitions
 ;;

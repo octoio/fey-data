@@ -70,7 +70,7 @@ type rarity_weights =
 type rarity_curve =
   { weights: rarity_weights;
     ?per_level: float option <ocaml valid="Validation.float_min_if_some 0.">;
-    ?elite_tilt: float option <ocaml valid="Validation.float_min_if_some 0.">;
+    ?strong_tilt: float option <ocaml valid="Validation.float_min_if_some 0.">;
     ?boss_tilt: float option <ocaml valid="Validation.float_min_if_some 0.">;
   }
 
@@ -94,7 +94,7 @@ type item_rule =
 (* The item chances of a table, per rank of the killed monster. *)
 type item_chances =
   { normal: item_rule;
-    elite: item_rule;
+    strong: item_rule;
     boss: item_rule;
   }
 
@@ -111,7 +111,7 @@ type gold_rule =
 type gold_drops =
   { ?per_level: float option <ocaml valid="Validation.float_min_if_some 0.">;
     normal: gold_rule;
-    elite: gold_rule;
+    strong: gold_rule;
     boss: gold_rule;
   }
 

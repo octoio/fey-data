@@ -2548,7 +2548,7 @@ module DropValidationTests = struct
       bool
       "lower weight with a rank"
       true
-      (validate_drop_gate (gate ~min_rank:`Elite ~lower_rank_weight:1 ()));
+      (validate_drop_gate (gate ~min_rank:`Strong ~lower_rank_weight:1 ()));
     check
       bool
       "lower weight without a rank"
@@ -2558,7 +2558,7 @@ module DropValidationTests = struct
       bool
       "lower weight 0"
       false
-      (validate_drop_gate (gate ~min_rank:`Elite ~lower_rank_weight:0 ()))
+      (validate_drop_gate (gate ~min_rank:`Strong ~lower_rank_weight:0 ()))
   ;;
 
   let test_weights () =
