@@ -3,10 +3,10 @@ type quality_type <ocaml from="Quality"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type skill_category <ocaml from="Skill"> = abstract
 
-(* A skill book is an item: the party rolls for it like any loot and its owner uses it later to
-   pick one skill of the [loot.pick_options] the balance offers (drawn on use, never owned already). [category] restricts the offer to
-   skills tagged with it; absent = any skill. [quality] is the rarity: the book offers skills up
-   to that quality and always tries to include one of the highest quality available. *)
+(* A skill book is an item: the party rolls for it like any loot and its owner uses it later to pick one skill of the
+   [loot.pick_options] the balance offers (drawn on use, never owned already). [category] restricts the offer to skills
+   tagged with it; absent = any skill. [quality] is the rarity: the book offers skills up to that quality and always
+   tries to include one of the highest quality available. *)
 type skill_book = {
   metadata: metadata;
   quality: quality_type;

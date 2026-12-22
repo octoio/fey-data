@@ -130,13 +130,14 @@ type stage_prop = {
   ?scale: float option <ocaml valid="Validation.validate_prop_scale">;
 }
 
-(* Which ground a ground zone is. Water is walkable and slows nobody by itself: its zone's [effects] do (the
-   Mire's water gives the walkers the Mired status); Dry is the ground on an island; Boardwalk is the ground under a boardwalk, walked exactly like Dry but
-   with its own look and footstep sound. Road (a packed dirt road or yard), Tilled (a ploughed field) and Mud
-   (trampled mud) are walked exactly like Dry too: they only change how the ground is painted and how it sounds. Paved (the stone flags of a bridge, a square or a
-   yard) is walked exactly like Dry: it changes only how the ground is painted and how it sounds. Glyph (a glyph drawn across a maze's
-   floor, fey-rs #541) is walked exactly like Dry and sounds like Paved: it changes only how the ground is painted; what it
-   does to the ones on it are its zone's [effects]. *)
+(* Which ground a ground zone is. Water is walkable and slows nobody by itself: its zone's [effects] do (the Mire's
+   water gives the walkers the Mired status); Dry is the ground on an island; Boardwalk is the ground under a
+   boardwalk, walked exactly like Dry but with its own look and footstep sound. Road (a packed dirt road or yard),
+   Tilled (a ploughed field) and Mud (trampled mud) are walked exactly like Dry too: they only change how the ground is
+   painted and how it sounds. Paved (the stone flags of a bridge, a square or a yard) is walked exactly like Dry: it
+   changes only how the ground is painted and how it sounds. Glyph (a glyph drawn across a maze's floor, fey-rs #541)
+   is walked exactly like Dry and sounds like Paved: it changes only how the ground is painted; what it does to the
+   ones on it are its zone's [effects]. *)
 type ground_kind =
   [ Water
   | Dry

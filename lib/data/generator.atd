@@ -193,9 +193,9 @@ type ground_effect_who =
    seconds while they stay in it. [durations] and [magnitude] are what each application carries, like a skill's status
    effect (a status holds neither): [magnitude] is the flat amount of the application (the damage of one stack per tick
    of a HitOverTime status, the value of a StatChange one). The source of the application is the environment, not a
-   character. [path_cost] is what the path planner adds to the cost of a unit of walking in the zone, for the characters
-   [who] names (absent: nothing). The [path_cost]s of a zone's effects add up: the Warrens' poisoned water carries the wade's and the
-   poison's. *)
+   character. [path_cost] is what the path planner adds to the cost of a unit of walking in the zone, for the
+   characters [who] names (absent: nothing). The [path_cost]s of a zone's effects add up: the Warrens' poisoned water
+   carries the wade's and the poison's. *)
 type ground_effect = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
   who: ground_effect_who;
