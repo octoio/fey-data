@@ -687,6 +687,44 @@ let chest_error_messages definitions =
     anchors
 ;;
 
+let room_prefabs definitions =
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `RoomPrefab { entity; _ } -> Some (Dataset.entity_reference_of_entity_definition definition, entity)
+      | _ -> None)
+    definitions
+;;
+
+(* The generator kind and the slots of a prefab of [prefabs], as Mapgen_check asks for them *)
+let prefab_slots prefabs reference =
+  Option.map
+    (fun (p : Data.Room_prefab_t.room_prefab) ->
+      p.generator, List.map (fun (s : Data.Room_prefab_t.prefab_slot) -> s.slot) p.slots)
+    (List.assoc_opt reference prefabs)
+;;
+
+(* The guard anchors of the chests the party may skip: a chest is a bonus in a side room, unless its stage's generator
+   lays it in the boss's room, which every party reaches. A hand-made stage's chest is always a bonus. *)
+let bonus_chest_guards definitions =
+  let prefab = prefab_slots (room_prefabs definitions) in
+  let anchors_of_boss_chests =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Stage { entity = { generator = Some spec; anchors; _ }; _ }
+          when Mapgen_check.slot_in_every_room ~prefab spec `ChestGuard `Boss -> anchors
+        | _ -> [])
+      definitions
+  in
+  List.filter_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Anchor { entity = `Chest { guard; _ }; _ } when not (List.mem guard anchors_of_boss_chests) -> Some guard
+      | _ -> None)
+    definitions
+;;
+
 (* A KillSpecific objective is only completable if enough characters of the
    required types are spawned by actions that are not strictly after it in
    execution order. Sequence children run in order; Parallel branches run
@@ -715,15 +753,8 @@ let quest_completability_error_messages definitions =
         | _ -> None)
       definitions
   in
-  (* the SpawnPoints a chest names as its guard: a quest may spawn monsters there, but no objective may need them *)
-  let guard_anchors =
-    List.filter_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `Anchor { entity = `Chest chest; _ } -> Some chest.guard
-        | _ -> None)
-      definitions
-  in
+  (* a quest may spawn monsters at a bonus chest's guard anchor, but no objective may need them *)
+  let guard_anchors = bonus_chest_guards definitions in
   let counts_at character anchor count =
     match List.assoc_opt character character_type_by_reference with
     (* a missing character definition is reported by the generic reference check *)
@@ -2085,15 +2116,7 @@ let anchor_scale_error_messages definitions =
    Room prefab ids are unique and their slots lie inside the room. *)
 let generator_error_messages definitions =
   let ref_string (r : Data.Common_t.entity_reference) = r.id in
-  let prefabs =
-    List.filter_map
-      (fun (definition : Data.Entity_t.entity_definition_internal) ->
-        match definition with
-        | `RoomPrefab { entity; _ } ->
-          Some (Dataset.entity_reference_of_entity_definition definition, entity)
-        | _ -> None)
-      definitions
-  in
+  let prefabs = room_prefabs definitions in
   let anchors =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
@@ -2121,12 +2144,7 @@ let generator_error_messages definitions =
         | _ -> None)
       definitions
   in
-  let prefab reference =
-    Option.map
-      (fun (p : Data.Room_prefab_t.room_prefab) ->
-        p.generator, List.map (fun (s : Data.Room_prefab_t.prefab_slot) -> s.slot) p.slots)
-      (List.assoc_opt reference prefabs)
-  in
+  let prefab = prefab_slots prefabs in
   let character_defs =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
