@@ -2718,10 +2718,10 @@ module TriggerValidationTests = struct
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?max_chain ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?skip_ticks ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; repeats;
       max_range; label_skill = None; terminal = None; effects }
   ;;
 
@@ -2751,6 +2751,12 @@ module TriggerValidationTests = struct
     check bool "a share of zero" false (validate_trigger (trigger ~min_amount_share:0. `DamageTaken));
     check bool "a share above one" false (validate_trigger (trigger ~min_amount_share:1.5 `DamageTaken));
     check bool "negative max chain" false (validate_trigger (trigger ~max_chain:(-1) `Hit));
+    List.iter
+      (fun on -> check bool "a tick raises it: it may skip ticks" true (validate_trigger (trigger ~skip_ticks:true on)))
+      [ `Hit; `DamageTaken; `Heal; `Overheal ];
+    List.iter
+      (fun on -> check bool "no tick raises it" false (validate_trigger (trigger ~skip_ticks:true on)))
+      [ `Crit; `Kill; `Dodge; `CastStart; `Block ];
     check bool "repeats" true (validate_trigger (trigger ~repeats:2 `Kill));
     check bool "no repeat" true (validate_trigger (trigger ~repeats:0 `Kill));
     check bool "negative repeats" false (validate_trigger (trigger ~repeats:(-1) `Kill));

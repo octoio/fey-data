@@ -688,7 +688,7 @@ let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
 
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
-   filter; a Death trigger aims at no Selected *)
+   filter; skip_ticks only on the events a tick raises; a Death trigger aims at no Selected *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -697,6 +697,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 1.) trigger.min_amount_share
   && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
+  && (Option.is_none trigger.skip_ticks || List.mem trigger.on [ `Hit; `DamageTaken; `Heal; `Overheal ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.repeats
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []

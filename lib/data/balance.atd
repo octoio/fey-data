@@ -232,7 +232,7 @@ type elite_rules = {
   (* the chance a group has an Elite *)
   chance: float <ocaml valid="Validation.float_between 0. 1.">;
   (* the fewest bodies of a group that may have one *)
-  min_group: int <ocaml valid="Validation.int_min 1">;
+  min_group: int <ocaml valid="Validation.int_min 2">;
   (* what an Elite's maximum Health and every damage it deals are multiplied by *)
   health: float <ocaml valid="Validation.float_min 1.">;
   damage: float <ocaml valid="Validation.float_min 1.">;

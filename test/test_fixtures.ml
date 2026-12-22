@@ -418,7 +418,7 @@ let minimal_balance =
     personal = { oath_broken = { status = minimal_ref `Status "Status"; durations = [] } };
     elite =
       { chance = 0.25;
-        min_group = 3;
+        min_group = 2;
         health = 3.5;
         damage = 1.75;
         buffs = [ minimal_ref `Status "Status" ]
