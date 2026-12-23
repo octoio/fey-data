@@ -356,27 +356,6 @@
   (run atdgen -v %{deps} -deriving-conv "eq,show")))
 
 (rule
- (targets portrait_j.ml portrait_j.mli)
- (deps portrait.atd)
- (mode fallback)
- (action
-  (run atdgen -j -j-strict-fields -j-std %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets portrait_t.ml portrait_t.mli)
- (deps portrait.atd)
- (mode fallback)
- (action
-  (run atdgen -t %{deps} -deriving-conv "eq,show")))
-
-(rule
- (targets portrait_v.ml portrait_v.mli)
- (deps portrait.atd)
- (mode fallback)
- (action
-  (run atdgen -v %{deps} -deriving-conv "eq,show")))
-
-(rule
  (targets projectile_j.ml projectile_j.mli)
  (deps projectile.atd)
  (mode fallback)
@@ -767,9 +746,6 @@
   personal_quest_j
   personal_quest_t
   personal_quest_v
-  portrait_j
-  portrait_t
-  portrait_v
   projectile_j
   projectile_t
   projectile_v

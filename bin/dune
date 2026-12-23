@@ -9,9 +9,3 @@
  (name server)
  (modules server)
  (libraries gamedata gamedata.data))
-
-(executable
- (public_name portraitcheck)
- (name portraitcheck)
- (modules portraitcheck)
- (libraries gamedata gamedata.data))

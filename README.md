@@ -128,18 +128,6 @@ demands (`demands` and `apply_demands`: the anchors a quest names raise the spec
 prefab ids unique and slots inside the room. The Rust code is the reference; change both together. Design:
 `fey-rs/docs/design/mapgen.md`.
 
-### Portrait metadata
-
-`lib/data/portrait.atd` is not an entity: it is the schema of the asset pipeline's portrait output
-(`portraits/portraits.json`). It generates the Rust types (`fey_data::portrait`). Validate the files with
-
-```bash
-dune exec portraitcheck -- <portraits.json | directory>...
-```
-
-which reads the shape through the generated reader (unknown fields are refused) and then checks what spans fields
-(`lib/portrait_check.ml`): rects inside their atlas and cell, every layer having every frame, slots naming existing layers.
-
 ## Key Features
 
 - **Type Safety**: OCaml's type system ensures correctness

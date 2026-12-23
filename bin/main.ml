@@ -36,9 +36,8 @@ let parse_atd_modules atd_files =
 let coverage_root = ("entity", "entity_definition_internal")
 
 (* Roots whose documents are not entity files, so they only count as reaching their types: the
-   portrait metadata is a pipeline output (read by bin/portraitcheck.ml), the entity index is
-   what [write_entity_index] writes *)
-let other_roots = [ ("portrait", "portrait_meta"); ("entity", "entity_index_container") ]
+   entity index is what [write_entity_index] writes *)
+let other_roots = [ ("entity", "entity_index_container") ]
 
 let entity_documents () =
   Gamedata.Io.find_all_files_in_directory
