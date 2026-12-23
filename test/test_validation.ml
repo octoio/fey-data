@@ -1402,12 +1402,50 @@ module ChannelValidationTests = struct
         channel = Some (channel ())
       }
     in
-    let charge pairs =
+    (* A blow that lands 0.9 s after the start of its cast, beside a longer clip. *)
+    let blow : Data.Skill_t.skill_action_node_internal list =
+      [ `Animation
+          { skill_action_node_type = `Animation;
+            name = "swing";
+            show_progress = false;
+            duration = 1.7;
+            animations = [ "Swing" ]
+          };
+        `Sequence
+          { skill_action_node_type = `Sequence;
+            name = "land";
+            loop = 1;
+            children =
+              [ `Delay { skill_action_node_type = `Delay; name = "wait"; delay = 0.9 };
+                `Move
+                  { skill_action_node_type = `Move;
+                    name = "step";
+                    mode = `Blink;
+                    distance = 1.;
+                    duration = 0.
+                  }
+              ]
+          }
+      ]
+    in
+    let charge ?(strike = 0.3) ?(children = blow) pairs =
       let stages = List.map (fun (after, power) -> { Data.Skill_t.after; power }) pairs in
-      { Test_fixtures.minimal_skill with
-        charge = Some { stages; overhold = { every = 0.5; health = 0.05 } }
+      let base = Test_fixtures.minimal_skill in
+      { base with
+        charge = Some { strike; stages; overhold = { every = 0.5; health = 0.05 } };
+        execution_root =
+          { base.execution_root with
+            child =
+              `Parallel
+                { skill_action_node_type = `Parallel; name = "root"; loop = 1; children }
+          }
       }
     in
+    let two = [ 0.6, 1.5; 1.2, 2.2 ] in
+    check bool "a strike inside the time to the hit" true (validate_skill (charge ~strike:0.89 two));
+    check bool "a strike as long as the time to the hit" false (validate_skill (charge ~strike:0.9 two));
+    check bool "no strike" false (validate_skill (charge ~strike:0. two));
+    check bool "a charge that does nothing" false (validate_skill (charge ~children:[] two));
     check bool "ordered charge stages" true (validate_skill (charge [ 0.6, 1.5; 1.2, 2.2 ]));
     check bool "tap power" false (validate_skill (charge [ 0.6, 1. ]));
     check bool "below tap" false (validate_skill (charge [ 0.6, 0.9 ]));

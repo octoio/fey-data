@@ -347,6 +347,40 @@ let charge_stages_ordered (charge : Skill_t.skill_charge) =
   charge.stages <> [] && ordered 0. 1. charge.stages
 ;;
 
+(* The seconds from the start of a cast to its first effect, as the scheduler of fey_core counts them. *)
+let first_effect_secs (root : Skill_t.skill_action_requirement_node) =
+  let exception Effect of float in
+  (* The end of [node] started at [at]; raises at the first effect of a sequence. *)
+  let rec walk at (node : Skill_t.skill_action_node_internal) =
+    match node with
+    | `Sequence n -> List.fold_left walk at n.children
+    | `Parallel n ->
+      let ends, effects =
+        List.partition_map
+          (fun child -> try Left (walk at child) with Effect t -> Right t)
+          n.children
+      in
+      (match effects with
+       | [] -> List.fold_left Float.max at ends
+       | first :: rest -> raise (Effect (List.fold_left Float.min first rest)))
+    | `Requirement n -> walk at n.child
+    | `Delay n -> at +. n.delay
+    | `Animation n -> at +. n.duration
+    | `Sound _ -> at
+    | _ -> raise (Effect at)
+  in
+  match walk 0. root.child with
+  | _ -> None
+  | exception Effect t -> Some t
+;;
+
+(* The strike is the end of the time to the first effect: some of it is left to wind up. *)
+let charge_strike_fits (skill : Skill_t.skill) (charge : Skill_t.skill_charge) =
+  match first_effect_secs skill.execution_root with
+  | None -> false
+  | Some t -> charge.strike > 0. && charge.strike < t
+;;
+
 let rec action_leaves (node : Skill_t.skill_action_node_internal) =
   match node with
   | `Sequence n -> List.concat_map action_leaves n.children
@@ -465,6 +499,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:valid_triggered_release skill.vfx
   && valid_attack_timing skill
   && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
+  && Option.fold ~none:true ~some:(charge_strike_fits skill) skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && (skill.channel = None
