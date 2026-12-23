@@ -2333,7 +2333,7 @@ module DamageKindValidationTests = struct
   ;;
 
   let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
-  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
+  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None; body = None }
 
   let test_triggered_release () =
     let valid ?(release = Some "physical/slash") duration_scale =
@@ -2386,7 +2386,11 @@ module DamageKindValidationTests = struct
 
   let test_a_status_effect_takes_the_colour_of_its_kind () =
     check bool "an effect and a kind" true (validate_status (status (Some `Poison) (Some status_vfx)));
-    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)))
+    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)));
+    let look ?light tint = Data.Vfx_v.validate_status_vfx [] { status_vfx with body = Some { tint; light } } = None in
+    check bool "a tinted body" true (look 0.6 && look 1. && look ~light:2.5 0.6);
+    check bool "a tint of nothing, or of more than all" false (look 0. || look 1.1);
+    check bool "a light that reaches nowhere" false (look ~light:0. 0.6)
   ;;
 end
 
