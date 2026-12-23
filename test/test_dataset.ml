@@ -3409,7 +3409,7 @@ let test_drain_tuning () =
   check bool "a positive reach" false (valid { d with call_reach = 0. });
   let warning offsets : Data.Stage_t.drain_warning =
     { sounds = [ { sound = { minimal_entity_reference with entity_type = `Sound };
-                   offset_ticks = offsets; gain = 1.2; pitched = true } ];
+                   offset_ticks = offsets; gain = 1.2 } ];
       eye_rows = 4; eye_columns = 3; notice = "Warning"; notice_gap_ticks = 150 }
   in
   let ok = Data.Validation.validate_drain_warning in
