@@ -298,7 +298,11 @@ type overhold = {
   health: float <ocaml valid="Validation.float_share">;
 }
 
+(* A skill the player holds: each stage reached multiplies its damage. The hold plays the wind-up of the skill's own
+   attack, the time from the start of the cast to its first effect less [strike]; the release plays the last
+   [strike] seconds, from the raised weapon to the hit. *)
 type skill_charge = {
+  strike: float <ocaml valid="Validation.float_positive">;
   stages: charge_stage list;
   overhold: overhold;
 }
