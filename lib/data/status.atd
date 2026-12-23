@@ -157,7 +157,8 @@ type patch = {
     ?delay: float option;
     (* seconds between two pulses; needs [seconds]. Absent: one pulse *)
     ?every: float option;
-    (* seconds the pulses go on after the first one, that one at the end included; needs [every] *)
+    (* seconds the pulses go on after the first one, that one at the end included: a whole multiple of [every], which is a
+       whole number of ticks; needs [every] *)
     ?seconds: float option;
     (* what a pulse does to each enemy of the bearer that stands in the patch: hit and status effects, each aimed at
        the Selected Enemy *)

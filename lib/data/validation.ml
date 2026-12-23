@@ -669,6 +669,8 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
    how long they go on, and effects that reach each enemy standing in it. No hit fired it, so none takes a share. *)
 let validate_patch (patch : Status_t.patch) =
   let positive_if_some = Option.fold ~none:true ~some:float_positive in
+  (* The last pulse comes at [seconds]: a whole number of intervals, each a whole number of ticks (30 a second) *)
+  let whole x = Float.abs (x -. Float.round x) < 1e-6 in
   let at_the_enemy (m : Effect_t.effect_target_mechanic_internal) (target : Effect_t.effect_target) =
     match m with
     | `Selected _ -> target = `Enemy
@@ -689,7 +691,8 @@ let validate_patch (patch : Status_t.patch) =
   && positive_if_some patch.delay
   && (match patch.every, patch.seconds with
       | None, None -> true
-      | Some every, Some seconds -> float_min 0.1 every && Float.is_finite seconds && seconds >= every
+      | Some every, Some seconds ->
+        float_min 0.1 every && Float.is_finite seconds && seconds >= every && whole (every *. 30.) && whole (seconds /. every)
       | _ -> false)
   && patch.effects <> []
   && List.for_all pulse patch.effects

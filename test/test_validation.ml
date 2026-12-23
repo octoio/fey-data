@@ -2779,6 +2779,9 @@ module TriggerValidationTests = struct
     refused "pulses without an end" { patch with every = Some 1. };
     refused "an end without pulses" { patch with seconds = Some 4. };
     refused "gone before the second pulse" { patch with every = Some 2.; seconds = Some 1. };
+    refused "no pulse at its end" { patch with every = Some 2.; seconds = Some 5. };
+    ok "a pulse at its end" { patch with every = Some 0.1; seconds = Some 0.7 };
+    refused "a pulse between two ticks" { patch with every = Some 0.35; seconds = Some 3.5 };
     refused "no effect" { patch with effects = [] };
     refused "a hit aimed at an ally" { patch with effects = [ { pulse with status = Some { burn with target = `Ally } } ] };
     refused "an area of its own"
