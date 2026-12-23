@@ -208,7 +208,7 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map cleanse_nodes n.children
   | `Parallel n -> List.concat_map cleanse_nodes n.children
   | `Requirement n -> cleanse_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
   | `Interrupt _ -> []
 ;;
 
@@ -219,7 +219,7 @@ let rec hit_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map hit_nodes n.children
   | `Parallel n -> List.concat_map hit_nodes n.children
   | `Requirement n -> hit_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 let has_hit p node = List.exists p (hit_nodes node)
@@ -324,7 +324,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the

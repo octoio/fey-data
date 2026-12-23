@@ -59,6 +59,7 @@ type skill_action_node_type =
   | Delay
   | Animation
   | Sound
+  | AttackVoice
   | Hit
   | Status
   | Bubble
@@ -115,6 +116,14 @@ type skill_action_sound_node = {
     skill_action_node_type <json name="type">: skill_action_node_type;
     name: string;
     sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
+}
+
+(* The caster's attack voice, its character's `attack_sound` (fey-rs#121): a creature's lunge, bite or roar is heard
+   in that creature's own voice, whoever else has the skill. A caster without one is silent. No skill names a
+   creature's attack voice by key *)
+type skill_action_attack_voice_node = {
+    skill_action_node_type <json name="type">: skill_action_node_type;
+    name: string;
 }
 
 (* A role selects one source in the whole tree, including nested requirements. *)
@@ -246,6 +255,7 @@ type skill_action_node_internal =
   | Delay of skill_action_delay_node
   | Animation of skill_action_animation_node
   | Sound of skill_action_sound_node
+  | AttackVoice of skill_action_attack_voice_node
   | Hit of skill_action_hit_effect_node
   | Status of skill_action_status_effect_node
   | Bubble of skill_action_bubble_node

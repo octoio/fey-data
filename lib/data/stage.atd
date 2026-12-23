@@ -52,7 +52,6 @@ type drain_sound = {
   sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
   offset_ticks: int list;
   gain: float;
-  pitched: bool;
 }
 
 type drain_warning = {
