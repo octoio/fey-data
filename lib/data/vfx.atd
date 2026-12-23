@@ -49,9 +49,19 @@ type projectile_vfx = {
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
 }
 
+(* What a status does to the look of the body itself, in the colour of its effect: the same creature, changed (an
+   Elite's buff). The look goes when the status ends.
+   - [tint]: how far its own colours go to that colour, above 0 up to 1. Light stays lighter than dark.
+   - [light]: how far the light it gives reaches, metres. Absent: it gives none. *)
+type body_look = {
+  tint: float <ocaml valid="Validation.float_share">;
+  ?light: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_positive">;
+}
+
 (* The effect on a character while it has the status (from StatusApplied until StatusEnded), in the colour of the
    status's kind (a status with an effect names its kind). *)
 type status_vfx = {
+  ?body: body_look option;
   (* A positive stack hides the borrowed-body ring. Absent = false. *)
   ?replaces_borrowed_ring: bool option;
   effect: string <ocaml valid="Validation.vfx_key">;
