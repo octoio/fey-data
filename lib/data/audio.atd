@@ -11,14 +11,13 @@ type sound_family = [ Hit | Vocal | Event ]
 type sound = {
     (* Mix family of a pack voice. Absent = Event. *)
     ?family: sound_family option;
-    (* Skip only the generic fallback when another event plays the sound. Absent = false. *)
-    ?suppress_generic: bool option;
     audio_references: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `AudioClip">;
     (* 0. for 2D and 1. for full 3D spatial *)
     spatial_blend: float <ocaml valid="Validation.float_between 0. 1.">;
     volume: float;
     (* The pack sample base the client plays for this sound (`sfx/vocal-wolf` has the numbered
-       variants `sfx/vocal-wolf/1`...); absent = the client's own sound for the key *)
+       variants `sfx/vocal-wolf/1`...); absent = silent, as a hit sound that leaves the blow to
+       the sound of a hit by its size *)
     ?pack_sample: string option;
 }
 

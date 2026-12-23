@@ -708,6 +708,7 @@ let minimal_character =
     effort_sound = None;
     female_effort_sound = None;
     aggro_sound = None;
+    attack_sound = None;
     call_sound = None;
     xp_chart = None;
     enrage = None;
@@ -857,7 +858,6 @@ let minimal_sound =
     spatial_blend = 0.0;
     volume = 1.0;
     family = None;
-    suppress_generic = None;
     pack_sample = None
   }
 ;;
