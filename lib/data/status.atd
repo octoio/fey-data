@@ -4,6 +4,7 @@ type hit_type <ocaml from="Common"> = abstract
 type stat_type <ocaml from="Stat"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
+type trigger_effect <ocaml from="Trigger"> = abstract
 type status_vfx <ocaml from="Vfx"> = abstract
 type damage_kind <ocaml from="Effect"> = abstract
 
@@ -141,6 +142,30 @@ type ai_value = {
     ?require_attacker: bool option;
 }
 
+(* When the bearer of a status leaves a patch *)
+type patch_when =
+    [ Steps of float  (* one each time the bearer has walked this many metres while in a fight *)
+    | Death           (* one where the bearer dies *)
+    ]
+
+(* An area the bearer of a status leaves on the ground (fey-rs#803). It outlives the moment and the body: it is shown
+   at its true size from the start, pulses, and is gone after its last pulse. *)
+type patch = {
+    when_ <json name="when">: patch_when;
+    radius: float <ocaml valid="Validation.float_positive">;
+    (* seconds of warning before the first pulse; absent: the first pulse comes at once *)
+    ?delay: float option;
+    (* seconds between two pulses; needs [seconds]. Absent: one pulse *)
+    ?every: float option;
+    (* seconds the pulses go on after the first one, that one at the end included; needs [every] *)
+    ?seconds: float option;
+    (* what a pulse does to each enemy of the bearer that stands in the patch: hit and status effects, each aimed at
+       the Selected Enemy *)
+    effects: trigger_effect list;
+    (* the area effect shown on the ground (see vfx.atd) *)
+    vfx: string <ocaml valid="Validation.vfx_key">;
+} <ocaml valid="Validation.validate_patch">
+
 type status = {
     (* Show the enrage badge while this status is active. Absent = false. *)
     ?enrage_badge: bool option;
@@ -153,6 +178,8 @@ type status = {
     ?break_burst: float option <ocaml valid="Validation.validate_break_burst">;
     (* effects that fire on something happening to the afflicted character while it has the status (see trigger.atd) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
+    (* the areas the afflicted character leaves on the ground *)
+    ?patches: patch list option;
   (* the family of the status: the kind of its ticks and the colour of its effect (required on a HitOverTime status
      and on a status with a vfx, effect.atd) *)
   ?kind: damage_kind option;

@@ -474,6 +474,9 @@ let validate_skill (skill : Skill_t.skill) =
 (* An execute bonus: below a fraction of the health in (0, 1], a factor of at least 1 *)
 let validate_execute_bonus (b : Effect_t.execute_bonus) = b.below > 0. && b.below <= 1. && b.factor >= 1.
 
+(* The share of the Health a hit or a tick takes that heals who dealt it *)
+let drain_share (share : float option) = Option.fold ~none:true ~some:(fun d -> d > 0. && d <= 5.) share
+
 (* A revive stands up the selected dead ally: one scaler whose base is the percent (above 0, at most 100) of its
    maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls, hooks or drains (a share in (0, 5]); a knockback, a
    pull or a hook is a positive distance and a hit has at most one of them *)
@@ -507,7 +510,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && positive effect.pull
     && positive effect.hook
     && positive effect.mana_on_hit
-    && Option.fold ~none:true ~some:(fun d -> d > 0. && d <= 5.) effect.drain
+    && drain_share effect.drain
     && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
     && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook ]) <= 1
     && share_ok
@@ -521,8 +524,10 @@ let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = No
 
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
+  drain_share effect.drain
+  &&
   match effect.dispel with
-  | Some true -> effect.scalers = [] && effect.durations = []
+  | Some true -> effect.scalers = [] && effect.durations = [] && effect.drain = None
   | Some false | None -> true
 ;;
 
@@ -658,6 +663,36 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.skill
        ])
   = 1
+;;
+
+(* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
+   how long they go on, and effects that reach each enemy standing in it. No hit fired it, so none takes a share. *)
+let validate_patch (patch : Status_t.patch) =
+  let positive_if_some = Option.fold ~none:true ~some:float_positive in
+  let at_the_enemy (m : Effect_t.effect_target_mechanic_internal) (target : Effect_t.effect_target) =
+    match m with
+    | `Selected _ -> target = `Enemy
+    | _ -> false
+  in
+  let pulse (e : Trigger_t.trigger_effect) =
+    e.card_combo = None
+    && e.exclude_other = None
+    &&
+    match e.hit, e.status, e.skill with
+    | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
+    | None, Some s, None -> at_the_enemy s.target_mechanic s.target
+    | _ -> false
+  in
+  (match patch.when_ with
+   | `Steps metres -> float_positive metres
+   | `Death -> true)
+  && positive_if_some patch.delay
+  && (match patch.every, patch.seconds with
+      | None, None -> true
+      | Some every, Some seconds -> float_min 0.1 every && Float.is_finite seconds && seconds >= every
+      | _ -> false)
+  && patch.effects <> []
+  && List.for_all pulse patch.effects
 ;;
 
 let trigger_key_regex = Re.Perl.compile_pat "^[a-zA-Z0-9_-]{3,64}$"

@@ -173,4 +173,7 @@ type status_effect = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
   (* true: remove the status from the targets instead of applying it (a dispel or cleanse); durations and scalers must then be empty *)
   ?dispel: bool option;
+  (* the share of the Health each damage tick of this application takes that heals the one who applied it, as
+     hit_effect's [drain]; only on a status that ticks damage (Status_check) *)
+  ?drain: float option;
 } <ocaml valid="Validation.validate_status_effect">

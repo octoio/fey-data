@@ -917,7 +917,8 @@ module InterruptNodeValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      drain = None
     }
   ;;
 
@@ -1345,7 +1346,8 @@ module ProjectileKindValidationTests = struct
               durations = [];
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
-              dispel = Some true
+              dispel = Some true;
+              drain = None
             }
         }
     in
@@ -1444,7 +1446,8 @@ module StatusDispelValidationTests = struct
       durations;
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      drain = None
     }
   ;;
 
@@ -1779,7 +1782,8 @@ module EnrageValidationTests = struct
       durations = [];
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
-      dispel
+      dispel;
+      drain = None
     }
   ;;
 
@@ -2740,6 +2744,56 @@ module TriggerValidationTests = struct
          { hit_only with skill = Some (make_entity_reference ~entity_type:`Skill ()) })
   ;;
 
+  let burn : Data.Effect_t.status_effect =
+    { target_mechanic = `Selected { mechanic_type = `Selected };
+      target = `Enemy;
+      durations = [];
+      scalers = [];
+      status = make_entity_reference ~entity_type:`Status ();
+      dispel = None;
+      drain = None
+    }
+  ;;
+
+  let test_a_drain_is_a_share_of_an_application () =
+    let drains drain = validate_status_effect { burn with drain } in
+    check bool "all of it" true (drains (Some 1.));
+    check bool "none" false (drains (Some 0.));
+    check bool "over the limit" false (drains (Some 5.1));
+    check bool "a dispel drains nothing" false
+      (validate_status_effect { burn with dispel = Some true; drain = Some 1. })
+  ;;
+
+  let test_validate_patch () =
+    let pulse = { hit_only with hit = None; status = Some burn } in
+    let patch : Data.Status_t.patch =
+      { when_ = `Death; radius = 3.; delay = None; every = None; seconds = None; effects = [ pulse ]; vfx = "fire/zone" }
+    in
+    let ok name patch = check bool name true (validate_patch patch) in
+    let refused name patch = check bool name false (validate_patch patch) in
+    ok "one pulse" patch;
+    ok "one a stride, pulsing" { patch with when_ = `Steps 1.5; every = Some 1.; seconds = Some 4. };
+    ok "a warning" { patch with delay = Some 1.5 };
+    refused "no stride" { patch with when_ = `Steps 0. };
+    refused "a delay of nothing" { patch with delay = Some 0. };
+    refused "pulses without an end" { patch with every = Some 1. };
+    refused "an end without pulses" { patch with seconds = Some 4. };
+    refused "gone before the second pulse" { patch with every = Some 2.; seconds = Some 1. };
+    refused "no effect" { patch with effects = [] };
+    refused "a hit aimed at an ally" { patch with effects = [ { pulse with status = Some { burn with target = `Ally } } ] };
+    refused "an area of its own"
+      { patch with
+        effects =
+          [ { pulse with
+              status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4. } }
+            } ]
+      };
+    refused "a skill"
+      { patch with
+        effects = [ { pulse with status = None; skill = Some (make_entity_reference ~entity_type:`Skill ()) } ]
+      }
+  ;;
+
   let test_validate_trigger () =
     check bool "plain trigger" true (validate_trigger (trigger `Crit));
     check bool "chance above one" false (validate_trigger (trigger ~chance:1.5 `Crit));
@@ -2902,6 +2956,8 @@ let trigger_validation_tests =
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
+    ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
+    ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
     ("trigger texts", `Quick, TriggerValidationTests.test_trigger_texts);
     ("validate_triggers", `Quick, TriggerValidationTests.test_validate_triggers)

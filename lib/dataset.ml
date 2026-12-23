@@ -117,6 +117,14 @@ let extract_entity_reference_from_drop_table_entity
 
 let extract_from_option_entity_reference o = Option.fold ~none:[] ~some:(fun x -> [ x ]) o
 
+let extract_entity_reference_from_trigger_effect (e : Data.Trigger_t.trigger_effect)
+  : Data.Common_t.entity_reference list
+  =
+  Option.fold ~none:[] ~some:(fun (h : Data.Effect_t.hit_effect) -> [ h.hit_sound ]) e.hit
+  @ Option.fold ~none:[] ~some:(fun (s : Data.Effect_t.status_effect) -> [ s.status ]) e.status
+  @ extract_from_option_entity_reference e.skill
+;;
+
 let extract_entity_reference_from_triggers
   (triggers : Data.Trigger_t.trigger list option)
   : Data.Common_t.entity_reference list
@@ -124,18 +132,7 @@ let extract_entity_reference_from_triggers
   List.concat_map
     (fun (t : Data.Trigger_t.trigger) ->
        extract_from_option_entity_reference t.status
-       @ List.concat_map
-           (fun (e : Data.Trigger_t.trigger_effect) ->
-              Option.fold
-                ~none:[]
-                ~some:(fun (h : Data.Effect_t.hit_effect) -> [ h.hit_sound ])
-                e.hit
-              @ Option.fold
-                  ~none:[]
-                  ~some:(fun (s : Data.Effect_t.status_effect) -> [ s.status ])
-                  e.status
-              @ extract_from_option_entity_reference e.skill)
-           t.effects)
+       @ List.concat_map extract_entity_reference_from_trigger_effect t.effects)
     (Option.value ~default:[] triggers)
 ;;
 
@@ -371,6 +368,10 @@ let extract_entity_reference_from_entity_definition
   | `Model _ -> []
   | `Status { entity; _ } ->
     extract_entity_reference_from_triggers entity.triggers
+    @ List.concat_map
+        (fun (p : Data.Status_t.patch) ->
+          List.concat_map extract_entity_reference_from_trigger_effect p.effects)
+        (Option.value entity.patches ~default:[])
     @ extract_from_option_entity_reference entity.apply_sound
 ;;
 

@@ -47,7 +47,8 @@ let effect status_key base : Data.Effect_t.status_effect =
         key = status_key;
         id = "ownr:Status:" ^ status_key ^ ":1"
       };
-    dispel = None
+    dispel = None;
+    drain = None
   }
 ;;
 
@@ -259,6 +260,52 @@ let test_a_control_status_owns_no_duration () =
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
 ;;
 
+(* fey-rs#803: a drain heals by what the ticks take, so only a status that ticks damage can carry one *)
+let test_only_a_damage_tick_can_be_drained () =
+  let mechanic_of key mechanic =
+    match status key key `MovementSpeed with
+    | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with mechanic; kind = Some `Physical } }
+    | other -> other
+  in
+  let ticking hit = `HitOverTime { Data.Status_t.mechanic_type = `HitOverTime; hit; tick_rate = 1. } in
+  let patch : Data.Status_t.patch =
+    { when_ = `Death;
+      radius = 1.;
+      delay = None;
+      every = None;
+      seconds = None;
+      effects =
+        [ { hit = None;
+            status = Some { (effect "Wound" 1.) with drain = Some 1. };
+            skill = None;
+            exclude_other = None;
+            card_combo = None
+          }
+        ];
+      vfx = "fire/zone"
+    }
+  in
+  let leaver =
+    match status "Leaver" "Leaver" `MovementSpeed with
+    | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with patches = Some [ patch ] } }
+    | other -> other
+  in
+  let errors mechanic =
+    Gamedata.Status_check.drain_error_messages (files [ mechanic_of "Wound" mechanic; leaver ])
+  in
+  check (list string) "what a patch applies is a reference of its status" [ "Wound" ]
+    (List.map
+       (fun (r : Data.Common_t.entity_reference) -> r.key)
+       (Gamedata.Dataset.extract_entity_reference_from_entity_definition leaver));
+  check int "a damage over time" 0 (List.length (errors (ticking `Damage)));
+  check int "a heal over time" 1 (List.length (errors (ticking `Heal)));
+  match errors (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) with
+  | [ message ] ->
+    check bool "names the file" true (contains "Leaver" message);
+    check bool "names the status" true (contains "status Wound" message)
+  | other -> fail (Printf.sprintf "%d errors for a drain on a stat change" (List.length other))
+;;
+
 let test_only_swap_with_source_accepts_a_guard () =
   let swap_guard = Some { Data.Status_t.effects = [ effect "Ward" 1. ]; recall_fraction = 0.2 } in
   let accepts mode =
@@ -308,6 +355,7 @@ let () =
           test_case "Every carrier of an application is found" `Quick test_every_carrier_of_an_application_is_found;
           test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails;
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
+          test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
           test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
         ] )
     ]

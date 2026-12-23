@@ -236,6 +236,48 @@ let owned_duration_error_messages (files : (string * entity_definition_internal)
     files
 ;;
 
+(* Every status id in [json] applied with a drain: a JSON object with a status reference and a drain. *)
+let rec draining_applications (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+    let here =
+      match List.assoc_opt "drain" fields, List.assoc_opt "status" fields with
+      | Some share, Some (`Assoc reference) when share <> `Null ->
+        (match List.assoc_opt "id" reference with
+         | Some (`String id) -> [ id ]
+         | _ -> [])
+      | _ -> []
+    in
+    here @ List.concat_map (fun (_, value) -> draining_applications value) fields
+  | `List items -> List.concat_map draining_applications items
+  | _ -> []
+;;
+
+(* A drain heals by what the ticks of the application take (fey-rs#803): a status that ticks no damage takes
+   nothing. *)
+let drain_error_messages (files : (string * entity_definition_internal) list) =
+  let dry =
+    List.filter_map
+      (fun (id, key, (status : Data.Status_t.status)) ->
+        match status.mechanic with
+        | `HitOverTime { hit = `Damage; _ } -> None
+        | _ -> Some (id, key))
+      (statuses (List.map snd files))
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      draining_applications
+        (Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition))
+      |> List.sort_uniq compare
+      |> List.filter_map (fun id ->
+        Option.map
+          (Printf.sprintf
+             "%s applies status %s with a drain, but it ticks no damage: there is nothing to drain"
+             file)
+          (List.assoc_opt id dry)))
+    files
+;;
+
 (* A control status (Control, CrowdControl) lives by the application's durations: the sim's control ticks and
    diminishing returns read them, so such a status owns no duration (#559). *)
 let control_duration_error_messages definitions =
@@ -277,6 +319,7 @@ let error_messages files =
   @ blind_walk_error_messages definitions applied
   @ direction_error_messages definitions applied
   @ owned_duration_error_messages files
+  @ drain_error_messages files
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions
 ;;

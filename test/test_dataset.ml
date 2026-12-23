@@ -642,7 +642,8 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               durations = [];
               scalers = [];
               status = status_ref;
-              dispel = None
+              dispel = None;
+              drain = None
             };
         blocked_by = None
       }

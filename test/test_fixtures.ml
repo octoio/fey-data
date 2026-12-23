@@ -607,6 +607,7 @@ let minimal_status =
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
     break_burst = None;
     triggers = None;
+    patches = None;
     vfx = None;
     apply_sound = None;
     enrage_badge = None;
