@@ -1695,7 +1695,7 @@ let preview_projectile_error_messages definitions =
         |> List.filter_map (function
           | `Preview, `Projectile (n : Data.Skill_t.skill_action_projectile_node) ->
             (match List.assoc_opt n.projectile.id projectiles, s.entity.channel with
-             | Some (`Straight _ | `Arc _), None | Some (`Beam _), Some _ -> None
+             | Some (`Straight _ | `Arc _), None | Some (`Beam _ | `Closing _), Some _ -> None
              | None, _ -> None (* reference check *)
              | _ -> Some (Printf.sprintf "Skill %s: incompatible Preview projectile %s" s.key n.projectile.key))
           | _ -> None)
@@ -1755,15 +1755,17 @@ let scatter_projectile_error_messages definitions =
     definitions
 ;;
 
-(* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
-   client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
-   channelled skill uses would pulse on nothing *)
+(* A channelled skill pulses through exactly one Beam or Closing projectile, and its cast distance is that beam's range or
+   where that ring starts (the client draws from it, so the two numbers must agree). Both are pulsed only by a channel,
+   so one no channelled skill uses would pulse on nothing. A ring draws in over the channel's duration, and only a beam
+   turns *)
 let channel_error_messages definitions =
   let beams =
     List.filter_map
       (fun (definition : Data.Entity_t.entity_definition_internal) ->
         match definition with
-        | `Projectile { id; entity = `Beam b; _ } -> Some (id, b)
+        | `Projectile { id; entity = `Beam b; _ } -> Some (id, (b.range, false))
+        | `Projectile { id; entity = `Closing c; _ } -> Some (id, (c.from, true))
         | _ -> None)
       definitions
   in
@@ -1783,7 +1785,7 @@ let channel_error_messages definitions =
       (fun (id, _) ->
         if List.mem id channelled_beams
         then None
-        else Some (Printf.sprintf "Projectile %s: a Beam is pulsed only by a channelled skill and none uses it" id))
+        else Some (Printf.sprintf "Projectile %s: a Beam or a Closing ring is pulsed only by a channelled skill and none uses it" id))
       beams
   in
   unused_beams
@@ -1794,13 +1796,18 @@ let channel_error_messages definitions =
         (match Data.Validation.projectile_nodes (`Requirement skill.execution_root) with
          | [ reference ] ->
            (match List.assoc_opt reference.id beams with
-            | Some beam when beam.range = skill.cast_distance.max -> None
-            | Some beam ->
+            | Some (_, true)
+              when Option.fold ~none:true ~some:(fun (c : Data.Skill_t.skill_channel) ->
+                     Option.is_none c.duration || c.turns = Some true)
+                     skill.channel ->
+              Some (Printf.sprintf "Skill %s: a Closing ring needs a duration to draw in over and never turns" key)
+            | Some (reach, _) when reach = skill.cast_distance.max -> None
+            | Some (reach, _) ->
               Some
                 (Printf.sprintf
                    "Skill %s: its cast distance %g is not the range %g of its beam"
-                   key skill.cast_distance.max beam.range)
-            | None -> Some (Printf.sprintf "Skill %s: a channel pulses through a Beam projectile, %s is not one" key reference.key))
+                   key skill.cast_distance.max reach)
+            | None -> Some (Printf.sprintf "Skill %s: a channel pulses through a Beam or Closing projectile, %s is not one" key reference.key))
          | _ -> Some (Printf.sprintf "Skill %s: a channel needs exactly one Projectile node (its beam)" key))
        | _ -> None)
       definitions
@@ -2035,6 +2042,22 @@ let character_sheet_error_messages definitions =
                      (Float.floor steps *. step)
                      (Float.ceil steps *. step)))
           (sheet_stats stat_sheet)
+      | _ -> [])
+    definitions
+;;
+
+(* A rota casts what the character knows: each of its skills is on the character's list (fey-rs #896) *)
+let rota_error_messages definitions =
+  List.concat_map
+    (function
+      | `Character ({ key; entity; _ } : Data.Entity_t.character_entity_definition) ->
+        Option.value ~default:[] entity.rota
+        |> List.concat_map (fun (p : Data.Character_t.rota_phase) -> p.opening @ p.cycle)
+        |> List.filter_map (fun (step : Data.Character_t.rota_step) ->
+          if List.mem step.skill entity.skills
+          then None
+          else Some (Printf.sprintf "Character %s: its rota casts %s, which is not on its skills" key step.skill.key))
+        |> List.sort_uniq compare
       | _ -> [])
     definitions
 ;;
@@ -2700,6 +2723,7 @@ let validate_entity_definitions dataset =
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
+  let rota_errors = rota_error_messages (take_definitions dataset) in
   let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let personal_pool_errors = personal_pool_error_messages (take_definitions dataset) in
@@ -2751,6 +2775,7 @@ let validate_entity_definitions dataset =
        @ conversion_errors
        @ character_sheet_errors
        @ auto_attack_errors
+       @ rota_errors
        @ kit_wear_errors
        @ free_skill_errors
        @ personal_pool_errors

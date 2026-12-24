@@ -84,7 +84,9 @@ let extract_entity_reference_from_skill_entity
     | `Hit { hit_effect; _ } -> [ hit_effect.hit_sound ]
     | `Delay _ -> []
     | `Status { status_effect; _ } -> [ status_effect.status ]
-    | `Summon { summon_entity; _ } -> [ summon_entity ]
+    | `Summon { summon_entity; under; _ } ->
+      summon_entity
+      :: List.map (fun (e : Data.Effect_t.status_effect) -> e.status) (Option.value ~default:[] under)
     | `Bubble _ | `CallDrain _ -> []
     | `Cleanse _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
@@ -154,6 +156,7 @@ let extract_entity_reference_from_projectile_entity
     | `Straight { on_impact; on_end; _ }
     | `Arc { on_impact; on_end; _ }
     | `Beam { on_impact; on_end; _ } -> on_impact, on_end
+    | `Closing { on_impact; _ } -> on_impact, []
   in
   begin
     let impact_refs =
@@ -306,8 +309,13 @@ let extract_entity_reference_from_entity_definition
     @ Option.value entity.personal_quests ~default:[]
     @ (match entity.enrage with
        | None -> []
-       | Some { effects; _ } ->
-         List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects)
+       | Some { effects; closing_in; _ } ->
+         List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects
+         @ Option.fold
+             ~none:[]
+             ~some:(fun (c : Data.Character_t.closing_in) ->
+               List.concat_map extract_entity_reference_from_trigger_effect c.effects)
+             closing_in)
     @ (match entity.nest with
        | None -> []
        | Some { burst; _ } -> [ burst ])
@@ -382,6 +390,7 @@ let extract_entity_reference_from_entity_definition
           List.concat_map extract_entity_reference_from_trigger_effect p.effects)
         (Option.value entity.patches ~default:[])
     @ extract_from_option_entity_reference entity.apply_sound
+    @ extract_from_option_entity_reference entity.death_casts
 ;;
 
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =

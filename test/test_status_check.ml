@@ -189,7 +189,7 @@ let test_every_carrier_of_an_application_is_found () =
         id = "ownr:Character:C:1";
         entity =
           { minimal_character with
-            enrage = Some { Data.Character_t.after = 5.; effects = [ effect "Swift" 0.35 ] }
+            enrage = Some { Data.Character_t.after = 5.; effects = [ effect "Swift" 0.35 ]; closing_in = None }
           }
       }
   in
@@ -282,8 +282,7 @@ let test_only_a_damage_tick_can_be_drained () =
             card_combo = None
           }
         ];
-      vfx = "fire/zone"
-    }
+      vfx = "fire/zone"; shelter = None }
   in
   let leaver =
     match status "Leaver" "Leaver" `MovementSpeed with

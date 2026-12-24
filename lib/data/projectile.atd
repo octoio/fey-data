@@ -39,12 +39,13 @@ type projectile_impact_internal =
    [Homing] turns towards its target. [Straight] is a skillshot: it flies the aimed line, collides with the first hostile
    body and ends at [max_range]. [Arc] is lobbed to the aimed ground point and lands there after [flight_time]; the
    area is [radius] and every character in it takes the impacts. [Beam] is the line of a channelled skill: the channel
-   pulses it and ends it *)
+   pulses it and ends it. [Closing] is the ring of a channelled skill: it draws in on its caster while the channel lasts *)
 type projectile_type = 
   [ Homing
   | Straight
   | Arc
   | Beam
+  | Closing
   ]
 
 type projectile_homing = {
@@ -120,11 +121,33 @@ type projectile_beam = {
   ?vfx: projectile_vfx option;
   range: float <ocaml valid="Validation.float_min 0.5">;
   width: float <ocaml valid="Validation.float_min 0.1">;
+  (* true: what its caster called to its side and touches it is gone (no death), and so is a shelter it touches *)
+  ?melts: bool option;
 } <ocaml valid="Validation.validate_projectile_beam">
+
+(* A ring round the caster, [width] across, that draws in from [from] to [until] metres (its middle line) over the
+   [duration] of the channel that holds it. [gap] degrees of it are open, around the way the cast was aimed. Walls do
+   not stop it. [on_impact] is applied at each pulse to the first [max_hit_count] characters it touches; it ends with
+   the channel, so it has no [on_end], and [melts] is a Beam's *)
+type projectile_closing = {
+  metadata: metadata;
+  projectile_type <json name="type">: projectile_type;
+  model: projectile_model;
+  spawn_offset: vector3;
+  max_hit_count: int <ocaml valid="Validation.int_min 1">;
+  on_impact: projectile_impact_internal list;
+  ?vfx: projectile_vfx option;
+  from: float <ocaml valid="Validation.float_min 0.5">;
+  until: float <ocaml valid="Validation.float_min 0.">;
+  width: float <ocaml valid="Validation.float_min 0.1">;
+  gap: float <ocaml valid="Validation.float_between 1. 359.">;
+  ?melts: bool option;
+} <ocaml valid="Validation.validate_projectile_closing">
 
 type projectile_internal = 
   [ Homing of projectile_homing
   | Straight of projectile_straight
   | Arc of projectile_arc
   | Beam of projectile_beam
+  | Closing of projectile_closing
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
