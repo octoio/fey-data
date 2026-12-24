@@ -40,6 +40,5 @@ trigger.trigger_centre.Other: default: an absent centre is Other, the other part
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)
 stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generator.maze.traps (maze.rs lay_traps)
-vfx.vfx_element.Fire: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
