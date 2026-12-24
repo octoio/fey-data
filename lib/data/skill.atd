@@ -272,7 +272,7 @@ type trap_setter =
    the cast, its owner the source, and the trap is gone. A structure sets nothing off. The balance's
    [combat.traps_out] caps how many traps of all kinds one owner has out: one more takes the oldest away.
    [model] is the look of the trap on the ground (a key of the client's trap models).
-   [child] holds only what can happen at a place without its caster: no cast time, movement, shot, summon or other
+   [child] holds only what can happen at a place without its caster: no delay, cast time, movement, shot, summon or other
    trap, and no line or cone, which start at the caster *)
 type skill_action_trap_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;

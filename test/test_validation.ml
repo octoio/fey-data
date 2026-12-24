@@ -1811,7 +1811,8 @@ module ReviveHitValidationTests = struct
     in
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
-    check bool "a circle after a while" true (ok (sequence [ delay; hit circle ]));
+    check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
+    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
     check bool "a hit on the selected target" false (ok (hit selected));
     check bool "a cone starts at the caster" false (ok (hit cone));
     check bool "a hit along the aim" false (ok (hit ~along:2. circle));

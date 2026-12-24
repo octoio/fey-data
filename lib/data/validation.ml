@@ -532,7 +532,8 @@ let valid_triggered_release (v : Vfx_t.skill_vfx) =
 ;;
 
 (* What a trap does when it goes off happens at its place, wherever its owner is: nothing that needs or starts at the
-   body of the caster *)
+   body of the caster. It happens at once: the sim drops the effects still to come of an owner that falls, so a delay
+   would let the fall of the owner cut the trap short *)
 let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   let at_a_place (m : Effect_t.effect_target_mechanic_internal) =
     match m with
@@ -547,8 +548,8 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
     | `Status n -> n.along = None && at_a_place n.status_effect.target_mechanic
     | `Interrupt n -> at_a_place n.target_mechanic
     | `Cleanse n -> at_a_place n.target_mechanic
-    | `Delay _ | `Sound _ | `Bubble _ -> true
-    | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
+    | `Sound _ | `Bubble _ -> true
+    | `Delay _ | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
   in
   allowed n.child
 ;;
