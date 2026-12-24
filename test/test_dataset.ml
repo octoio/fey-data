@@ -2400,6 +2400,47 @@ let test_run_ending () =
     (List.length (ending_errors []))
 ;;
 
+(* A parked quest is not in the game: nothing may name one, and it opens nothing on the board *)
+let test_parked_quest () =
+  let clears (quest : Data.Entity_t.entity_definition_internal)
+    : Data.Entity_t.entity_definition_internal
+    =
+    `Achievement
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Achievement;
+        key = "Clears";
+        version = 1;
+        id = "ownr:Achievement:Clears:1";
+        entity =
+          { minimal_achievement with
+            condition =
+              `Stat
+                { Data.Achievement_t.condition_type = `Stat;
+                  key = "quest_cleared";
+                  subject = Some (Dataset.entity_reference_of_entity_definition quest);
+                  subject_tag = None;
+                  op = `Ge;
+                  value = 1;
+                  scope = `Lifetime
+                }
+          }
+      }
+  in
+  let errors quest = Validate.parked_quest_error_messages [ quest; clears quest ] in
+  check int "an achievement may name a board quest" 0
+    (List.length (errors (ending_quest "Forest" `None [ `None ])));
+  check
+    (list string)
+    "an achievement that names a parked quest is reported"
+    [ "Parked quest: ownr:Achievement:Clears:1 names ownr:Quest:Hollow:1, which no player can reach" ]
+    (errors (ending_quest ~origin:`Parked "Hollow" `None [ `None ]));
+  let forest = ending_quest "Forest" `SlimeExterminator [ `None ] in
+  let hollow = ending_quest ~origin:`Parked "Hollow" `ActTwoCleared [ `SlimeExterminator ] in
+  let crypt = ending_quest ~ends_run:true "Crypt" `None [ `ActTwoCleared ] in
+  check int "an ending only a parked quest opens is unreachable" 1
+    (List.length (ending_errors [ forest; hollow; crypt ]))
+;;
+
 (* Quest completability: KillSpecific objectives need preceding spawns *)
 let completability_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
@@ -3932,6 +3973,7 @@ let dataset_tests =
     test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;
     test_case "a_starting_kit_is_all_worn_at_once" `Quick test_a_starting_kit_is_all_worn_at_once;
     test_case "Run ending" `Quick test_run_ending;
+    test_case "Parked quest" `Quick test_parked_quest;
     (* Quest Completability *)
     test_case
       "Kill objective without spawn is not completable"
