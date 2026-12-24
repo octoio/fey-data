@@ -190,9 +190,9 @@ type skill_action_projectile_node = {
   projectile: entity_reference <ocaml valid="Validation.entity_reference_of_type `Projectile">;
   spawn_position: projectile_spawn_position;
   direction: vector3;
-  (* That many shots at once, spread evenly over the full circle around the caster where it stands when the node
-     runs (after a Move: where it landed). The first one flies the way the cast was aimed at cast start, from the
-     caster's place then, so the pattern is known from the start of the cast and marked from it. A body is hit by at
+  (* That many shots at once, spread evenly over the full circle around the place where the caster stood when the
+     cast started (a Move before the node does not take it along). The first one flies the way the cast was aimed
+     then, so the pattern is known from the start of the cast and marked from it. A body is hit by at
      most one shot of a ring. The projectile must be Straight, without [pair_shock]. Absent: one shot, aimed *)
   ?ring: int option <ocaml valid="Validation.validate_ring">;
 }
