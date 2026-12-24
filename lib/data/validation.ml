@@ -466,6 +466,7 @@ let valid_presentation (skill : Skill_t.skill) =
   let compatible (role, (node : Skill_t.skill_action_node_internal)) =
     match role, node with
     | `Preview, `Hit n -> preview n.hit_effect.target_mechanic
+    | `Preview, `Status n -> preview n.status_effect.target_mechanic
     | `Preview, `Interrupt n -> preview n.target_mechanic
     | `Preview, `Bubble n -> ground && n.radius > 0.
     | `Preview, `Projectile _ -> ground || (skill.target_type = `None && Option.is_some skill.channel)
@@ -573,9 +574,30 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
    such hit *)
 let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
+(* The longest a channel is held is a time above 0 *)
+let validate_channel_seconds (seconds : float option) =
+  Option.fold ~none:true ~some:(fun s -> Float.is_finite s && s > 0.) seconds
+;;
+
+(* A channel ends by itself: its pulses cost mana, or it has a longest time *)
+let validate_channel_limit (channel : Skill_t.skill_channel) =
+  channel.pulse_cost > 0 || channel.max_seconds <> None
+;;
+
+(* What a pulse renews lasts a time of its own, one Chrono duration, and a dispel leaves nothing to renew *)
+let pulsed_is_timed (effect : Effect_t.status_effect) =
+  effect.pulsed <> Some true
+  || (effect.dispel <> Some true
+      &&
+      match effect.durations with
+      | [ { duration = `Chrono; value } ] -> value > 0.
+      | _ -> false)
+;;
+
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
   drain_share effect.drain
+  && pulsed_is_timed effect
   &&
   match effect.dispel with
   | Some true -> effect.scalers = [] && effect.durations = [] && effect.drain = None

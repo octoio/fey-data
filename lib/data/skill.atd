@@ -139,6 +139,8 @@ type skill_action_hit_effect_node = {
 
 type skill_action_status_effect_node = {
   ?presentation_roles: presentation_role list option;
+  (* Pulses in the same zone share a single visual for the life of this cast. *)
+  ?zone: string option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   status_effect: status_effect;
@@ -281,17 +283,20 @@ type cast_distance = {
 }
 
 (* A channelled skill: the caster stands still and the skill keeps working until the mana cannot pay the next pulse,
-   the caster moves, casts, is stunned or silenced, or cancels. [cost.mana] is the start cost, paid when the cast
-   starts. Every [pulse_interval] seconds the channel pays [pulse_cost] mana (it ends when it cannot) and the
-   skill's Beam projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
+   [max_seconds] are over, the caster moves, casts, is stunned or silenced, or cancels. [cost.mana] is the start cost,
+   paid when the cast starts. Every [pulse_interval] seconds the channel pays [pulse_cost] mana (it ends when it cannot)
+   and the skill's Beam projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
    the direction it started in). The cooldown starts when the channel ends. *)
 type skill_channel = {
   (* The bot keeps its aim on the selected target during the channel. *)
   ?track_target: bool option;
   pulse_interval: float <ocaml valid="Validation.float_min 0.1">;
-  pulse_cost: int <ocaml valid="Validation.int_min 1">;
+  (* 0: only the start cost is paid, and [max_seconds] is then the limit *)
+  pulse_cost: int <ocaml valid="Validation.int_min 0">;
   turn_rate: float <ocaml valid="Validation.float_min 0.">;
-}
+  (* The longest the channel can be held. Absent: until the mana is out. *)
+  ?max_seconds: float option <ocaml valid="Validation.validate_channel_seconds">;
+} <ocaml valid="Validation.validate_channel_limit">
 
 type charge_stage = {
   after: float <ocaml valid="Validation.float_positive">;

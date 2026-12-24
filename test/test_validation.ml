@@ -925,7 +925,8 @@ module InterruptNodeValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1089,6 +1090,21 @@ module PresentationValidationTests = struct
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
     check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    let zone target_type mechanic =
+      validate_skill
+        (skill target_type
+           (`Status
+             { skill_action_node_type = `Status; name = "shelter"; presentation_roles = Some [ `Preview; `ReleaseReach ];
+               zone = Some "ground"; along = None;
+               status_effect =
+                 { target_mechanic = mechanic; target = `Ally; durations = []; scalers = [];
+                   status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
+             }))
+    in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10 } in
+    check bool "a status on the marked ground" true (zone `Position circle);
+    check bool "a status on the selected ally draws no ground" false
+      (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));
     check bool "clamping needs ground" false
       (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
   ;;
@@ -1355,7 +1371,8 @@ module ProjectileKindValidationTests = struct
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
               dispel = Some true;
-              drain = None
+              drain = None;
+              pulsed = None
             }
         }
     in
@@ -1388,8 +1405,8 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?max_seconds () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; max_seconds }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1397,7 +1414,11 @@ module ChannelValidationTests = struct
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
-    check bool "no pulse cost: mana would not be the limit" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost and no longest time: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost, six seconds at most" true (valid (channel ~pulse_cost:0 ~max_seconds:6. ()));
+    check bool "both limits" true (valid (channel ~max_seconds:6. ()));
+    check bool "no time at all" false (valid (channel ~max_seconds:0. ()));
+    check bool "a negative cost" false (valid (channel ~pulse_cost:(-1) ~max_seconds:6. ()));
     check bool "a pulse faster than a tenth of a second" false (valid (channel ~pulse_interval:0.05 ()));
     check bool "a negative turn rate" false (valid (channel ~turn_rate:(-1.) ()))
   ;;
@@ -1493,7 +1514,8 @@ module StatusDispelValidationTests = struct
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1829,7 +1851,8 @@ module EnrageValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2825,7 +2848,8 @@ module TriggerValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel = None;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2836,6 +2860,17 @@ module TriggerValidationTests = struct
     check bool "over the limit" false (drains (Some 5.1));
     check bool "a dispel drains nothing" false
       (validate_status_effect { burn with dispel = Some true; drain = Some 1. })
+  ;;
+
+  let test_a_pulsed_application_is_timed () =
+    let pulsed ?dispel durations = validate_status_effect { burn with pulsed = Some true; dispel; durations } in
+    let lasting duration value : Data.Effect_t.status_duration = { duration; value } in
+    check bool "a little longer than a pulse" true (pulsed [ lasting `Chrono 0.13 ]);
+    check bool "nothing ends it" false (pulsed []);
+    check bool "no time" false (pulsed [ lasting `Chrono 0. ]);
+    check bool "until the room ends" false (pulsed [ lasting `Room 0. ]);
+    check bool "two times" false (pulsed [ lasting `Chrono 0.13; lasting `Chrono 6. ]);
+    check bool "a dispel" false (pulsed ~dispel:true [])
   ;;
 
   let test_validate_patch () =
@@ -3037,6 +3072,7 @@ let trigger_validation_tests =
       TriggerValidationTests.test_validate_trigger_effect );
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
+    ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
     ("trigger texts", `Quick, TriggerValidationTests.test_trigger_texts);
