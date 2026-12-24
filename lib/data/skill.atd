@@ -352,6 +352,9 @@ type skill_channel = {
   (* What a model that stages the skill plays while it is held, and once when it ends *)
   ?hold_animation: skill_animation_key option;
   ?end_animation: skill_animation_key option;
+  (* The sound that loops at the caster while the channel is held, not its wind-up (a Sound with a `pack_sample` whose
+     end meets its start). Absent = silent (fey-rs#121) *)
+  ?hold_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
 } <ocaml valid="Validation.validate_channel">
 
 type charge_stage = {

@@ -834,6 +834,19 @@ let test_a_status_apply_sound_naming_no_sound_is_refused () =
     | _ -> fail "expected a status fixture")
 ;;
 
+let test_a_status_hold_or_end_sound_naming_no_sound_is_refused () =
+  let refused what set =
+    check_missing_sound_refused what (fun sound ->
+      match minimal_status_entity_definition with
+      | `Status s -> "data/json/minimal.status.json", `Status { s with entity = set s.entity sound }
+      | _ -> fail "expected a status fixture")
+  in
+  refused "the unknown status hold sound fails reference validation" (fun (s : Data.Status_t.status) sound ->
+    { s with hold_sound = Some sound });
+  refused "the unknown status end sound fails reference validation" (fun (s : Data.Status_t.status) sound ->
+    { s with end_sound = Some sound })
+;;
+
 let test_an_aggro_sound_naming_no_sound_is_refused () =
   check_missing_sound_refused "the unknown aggro sound fails reference validation" (fun sound ->
     match minimal_character_entity_definition with
@@ -3085,10 +3098,47 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
+;;
+
+(* A lob with the impacts of the beam [b] *)
+let arc_like (b : Data.Projectile_t.projectile_beam) : Data.Projectile_t.projectile_arc =
+  { metadata = b.metadata;
+    projectile_type = `Arc;
+    model = b.model;
+    lifetime = 3.;
+    spawn_offset = b.spawn_offset;
+    max_hit_count = 9;
+    on_impact = b.on_impact;
+    on_end = [];
+    vfx = None;
+    flight_time = 1.5;
+    max_range = 20.;
+    radius = 2.;
+    arc_height = 6.;
+    land_sound = None
+  }
+;;
+
+let test_a_channel_hold_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown channel hold sound fails reference validation" (fun sound ->
+    match channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. with
+    | path, `Skill s ->
+      let hold (c : Data.Skill_t.skill_channel) = { c with hold_sound = Some sound } in
+      path, `Skill { s with entity = { s.entity with channel = Option.map hold s.entity.channel } }
+    | _ -> fail "expected a channelled skill")
+;;
+
+let test_an_arc_land_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown landing sound fails reference validation" (fun sound ->
+    match beam_definition "Ray" 10. with
+    | _, `Projectile ({ entity = `Beam b; _ } as p) ->
+      ( "data/json/lob.projectile.json",
+        `Projectile { p with entity = `Arc { (arc_like b) with land_sound = Some sound } } )
+    | _ -> fail "expected a beam")
 ;;
 
 let test_preview_projectile () =
@@ -3178,21 +3228,7 @@ let test_scatter_projectile () =
          `Projectile
            { p with
              entity =
-               `Arc
-                 { Data.Projectile_t.metadata = b.metadata;
-                   projectile_type = `Arc;
-                   model = b.model;
-                   lifetime = 3.;
-                   spawn_offset = b.spawn_offset;
-                   max_hit_count = 9;
-                   on_impact = b.on_impact;
-                   on_end = [];
-                   vfx = None;
-                   flight_time = 1.5;
-                   max_range = 20.;
-                   radius = 2.;
-                   arc_height = 6.
-                 }
+               `Arc (arc_like b)
            }
        in
        check int "lobs that reach the farthest place" 0 (errors (over 20.) arc);
@@ -3249,7 +3285,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3951,6 +3987,12 @@ let dataset_tests =
       test_a_stage_ambience_naming_no_sound_is_refused;
     test_case "A status apply sound naming no sound is refused" `Quick
       test_a_status_apply_sound_naming_no_sound_is_refused;
+    test_case "A status hold or end sound naming no sound is refused" `Quick
+      test_a_status_hold_or_end_sound_naming_no_sound_is_refused;
+    test_case "A channel hold sound naming no sound is refused" `Quick
+      test_a_channel_hold_sound_naming_no_sound_is_refused;
+    test_case "An arc's landing sound naming no sound is refused" `Quick
+      test_an_arc_land_sound_naming_no_sound_is_refused;
     test_case "An aggro sound naming no sound is refused" `Quick
       test_an_aggro_sound_naming_no_sound_is_refused;
     test_case "An attack sound naming no sound is refused" `Quick
