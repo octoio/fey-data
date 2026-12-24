@@ -1212,6 +1212,28 @@ let run_ending_error_messages definitions =
       endings
 ;;
 
+(* A parked quest is not in the game (quest.atd [quest_origin]), so nothing a player meets may ask for one: no
+   achievement, stage or balance names it. *)
+let parked_quest_error_messages definitions =
+  let parked =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Quest { id; entity; _ } when entity.Data.Quest_t.origin = `Parked -> Some id
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun definition ->
+      let source = Dataset.entity_reference_of_entity_definition definition in
+      Dataset.extract_entity_reference_from_entity_definition definition
+      |> List.filter_map (fun (target : Data.Common_t.entity_reference) ->
+        if List.mem target.id parked
+        then Some (Printf.sprintf "Parked quest: %s names %s, which no player can reach" source.id target.id)
+        else None))
+    definitions
+;;
+
 let basic_attack_swing_error_messages definitions =
   let skills =
     List.filter_map
@@ -2611,6 +2633,7 @@ let validate_entity_definitions dataset =
   let anchor_scale_errors = anchor_scale_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
+  let parked_quest_errors = parked_quest_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
   let escalation_errors = escalation_error_messages (take_definitions dataset) in
   let aggro_spawn_errors = aggro_spawn_error_messages (take_definitions dataset) in
@@ -2660,6 +2683,7 @@ let validate_entity_definitions dataset =
        @ ring_projectile_error_messages (take_definitions dataset)
        @ channel_errors
        @ run_ending_errors
+       @ parked_quest_errors
        @ rehome_errors
        @ escalation_errors
        @ aggro_spawn_errors
