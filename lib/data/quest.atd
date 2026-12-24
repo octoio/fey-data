@@ -8,6 +8,7 @@ type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
 type status_duration <ocaml from="Effect"> = abstract
+type status_effect <ocaml from="Effect"> = abstract
 
 (* Normal is the base run the lobby offers. Custom is the lobby's own: its [tier] record is where the knobs start,
    and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
@@ -157,6 +158,7 @@ type quest_action_type =
   | Call
   | Rehome
   | SetLight
+  | ApplyEffects
   ]
 
 type quest_action = {
@@ -324,6 +326,14 @@ type quest_action_rehome = {
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
 }
 
+(* Every living character of [characters] gets the [effects] (each one must target [Self]; the character is also the
+   source), once. A character that is spawned later gets nothing. *)
+type quest_action_apply_effects = {
+  action_type <json name="type">: quest_action_type;
+  characters: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Character">;
+  effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
+}
+
 type quest_action_internal =
   [ Spawn of quest_action_spawn
   | ActivateAnchor of quest_action_activate_anchor
@@ -341,6 +351,7 @@ type quest_action_internal =
   | Call of quest_action_call
   | Rehome of quest_action_rehome
   | SetLight of quest_action_set_light
+  | ApplyEffects of quest_action_apply_effects
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Execution tree — mirrors the skill action node pattern.
