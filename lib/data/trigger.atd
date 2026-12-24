@@ -18,7 +18,7 @@ type trigger_on =
   | DamageTaken    (* the owner took damage that was not dodged; other = the attacker *)
   | Death          (* the owner died; other = the killer (equipment and skill triggers only: statuses are gone); its effects centre on the corpse, with no selected target: a hit or status effect aimed at Selected is refused *)
   | AllyDeath      (* a living teammate of the owner died; other = the dead *)
-  | EnemyDeath     (* an enemy of the living owner died, whoever killed it; other = the dead. Kill is the owner's own blow only *)
+  | EnemyDeath     (* an enemy of the living owner died, whoever killed it; other = the dead. A creature: a structure and a nest raise none. Kill is the owner's own blow only *)
   | CastStart      (* the owner started a cast; other = its target (the owner when untargeted) *)
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
@@ -61,12 +61,13 @@ type trigger_summon = {
 } <ocaml valid="Validation.validate_trigger_summon">
 
 (* The cast that raised the trigger goes off once more: the whole skill (projectiles, areas, every hit) without its
-   movement and its summons, from where the owner then stands, at the remembered target, point and direction. No mana, no
-   cooldown, no cast time, and it is no finished cast itself. *)
+   movement and its summons, from where the owner stood when the cast finished, at the remembered target, point and
+   direction. No mana, no cooldown, no cast time, and it is no finished cast itself. *)
 type trigger_echo = {
   (* seconds after the cast *)
   delay: float;
-  (* the share of its damage, healing, wards and effects over time *)
+  (* the share of its damage, healing, wards and effects over time; any other status the owner already has on the target
+     only has its time renewed *)
   share: float;
 } <ocaml valid="Validation.validate_trigger_echo">
 
