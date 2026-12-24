@@ -160,6 +160,7 @@ type quest_action_type =
   | SetLight
   | ApplyEffects
   | QuietArea
+  | OfferItems
   ]
 
 type quest_action = {
@@ -345,6 +346,13 @@ type quest_action_quiet_area = {
   fells: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Character">;
 }
 
+(* Every run member picks one of [items] (Equipment or Weapon definitions), each rolled for them; the first is taken
+   when the time runs out. What stands before the action in the tree decides when the pick opens. *)
+type quest_action_offer_items = {
+  action_type <json name="type">: quest_action_type;
+  items: entity_reference list <ocaml valid="Validation.validate_offered_items">;
+}
+
 type quest_action_internal =
   [ Spawn of quest_action_spawn
   | ActivateAnchor of quest_action_activate_anchor
@@ -364,6 +372,7 @@ type quest_action_internal =
   | SetLight of quest_action_set_light
   | ApplyEffects of quest_action_apply_effects
   | QuietArea of quest_action_quiet_area
+  | OfferItems of quest_action_offer_items
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Execution tree — mirrors the skill action node pattern.

@@ -936,6 +936,17 @@ let entity_reference_list_of_type
   && List.for_all (entity_reference_of_type expected) entity_references
 ;;
 
+(* What a quest offers a hero to pick from: one to three different pieces of gear *)
+let validate_offered_items (items : entity_reference list) =
+  let ids = List.map (fun (r : entity_reference) -> r.id) items in
+  items <> []
+  && List.length items <= 3
+  && List.length (List.sort_uniq String.compare ids) = List.length ids
+  && List.for_all
+       (fun (r : entity_reference) -> r.entity_type = `Equipment || r.entity_type = `Weapon)
+       items
+;;
+
 let entity_reference_list_of_type_if_some
   (expected : Common_t.entity_type)
   (entity_references : entity_reference list option)

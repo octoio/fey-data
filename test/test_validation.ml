@@ -576,6 +576,20 @@ module EntityValidationTests = struct
       false
       (entity_reference_list_of_type 1 `Weapon [])
   ;;
+
+  let test_validate_offered_items () =
+    let gear entity_type key = make_entity_reference ~entity_type ~key () in
+    let shell = gear `Equipment "shell" in
+    let sword = gear `Weapon "sword" in
+    let crown = gear `Equipment "crown" in
+    let ring = gear `Equipment "ring" in
+    check bool "one piece" true (validate_offered_items [ shell ]);
+    check bool "armour and a weapon" true (validate_offered_items [ shell; sword; crown ]);
+    check bool "nothing" false (validate_offered_items []);
+    check bool "four" false (validate_offered_items [ shell; sword; crown; ring ]);
+    check bool "the same twice" false (validate_offered_items [ shell; shell ]);
+    check bool "no gear" false (validate_offered_items [ gear `Skill "bolt" ])
+  ;;
 end
 
 (* File validation tests *)
@@ -3021,7 +3035,10 @@ let entity_validation_tests =
       EntityValidationTests.test_entity_reference_of_type_if_some );
     ( "entity_reference_list_of_type",
       `Quick,
-      EntityValidationTests.test_entity_reference_list_of_type )
+      EntityValidationTests.test_entity_reference_list_of_type );
+    ( "validate_offered_items",
+      `Quick,
+      EntityValidationTests.test_validate_offered_items )
   ]
 ;;
 
