@@ -81,6 +81,7 @@ let extract_entity_reference_from_skill_entity
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
     | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
+    | `AttackVoice _ -> []
     | `Hit { hit_effect; _ } -> [ hit_effect.hit_sound ]
     | `Delay _ -> []
     | `Status { status_effect; _ } -> [ status_effect.status ]
@@ -293,6 +294,7 @@ let extract_entity_reference_from_entity_definition
     @ extract_from_option_entity_reference entity.effort_sound
     @ extract_from_option_entity_reference entity.female_effort_sound
     @ extract_from_option_entity_reference entity.aggro_sound
+    @ extract_from_option_entity_reference entity.attack_sound
     @ extract_from_option_entity_reference entity.call_sound
     @ entity.skills
     @ Option.value entity.starting_equipment ~default:[]
@@ -421,11 +423,11 @@ let reachability_root_key_errors definitions =
     reachability_root_keys
 ;;
 
-(* The learned-skill pool uses quality; SoundBook::build registers pack samples and explicit fallback suppression by id. *)
+(* The learned-skill pool uses quality; SoundBook::build registers pack samples by id. *)
 let reachability_property_root (definition : Data.Entity_t.entity_definition_internal) =
   match definition with
   | `Skill { entity; _ } -> entity.quality <> `None
-  | `Sound { entity; _ } -> Option.is_some entity.pack_sample || entity.suppress_generic = Some true
+  | `Sound { entity; _ } -> Option.is_some entity.pack_sample
   | _ -> false
 ;;
 
