@@ -2851,7 +2851,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
           spawn_position =
             { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
           direction = minimal_vector3;
-          ring = None
+          ring = None;
+          scatter = None
         }
   in
   let base = minimal_skill in
@@ -3027,7 +3028,8 @@ let channel_skill_definition key ~beam_key ~cast_distance =
         spawn_position =
           { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
         direction = minimal_vector3;
-        ring = None
+        ring = None;
+        scatter = None
       }
   in
   let base = minimal_skill in
@@ -3043,7 +3045,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120. }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3116,6 +3118,54 @@ let test_ring_projectile () =
      | _ -> fail "expected a launch")
 ;;
 
+let test_scatter_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def, beam with
+  | `Skill s, `Projectile ({ entity = `Beam b; _ } as p) ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let node scatter = { n with scatter } in
+       let over spread : Data.Skill_t.scatter option =
+         Some { count = 5; interval = 0.5; spread }
+       in
+       let errors scatter projectile =
+         let entity = { s.entity with execution_root = { root with child = `Projectile (node scatter) } } in
+         List.length (Validate.scatter_projectile_error_messages [ projectile; `Skill { s with entity } ])
+       in
+       let arc =
+         `Projectile
+           { p with
+             entity =
+               `Arc
+                 { Data.Projectile_t.metadata = b.metadata;
+                   projectile_type = `Arc;
+                   model = b.model;
+                   lifetime = 3.;
+                   spawn_offset = b.spawn_offset;
+                   max_hit_count = 9;
+                   on_impact = b.on_impact;
+                   on_end = [];
+                   vfx = None;
+                   flight_time = 1.5;
+                   max_range = 20.;
+                   radius = 2.;
+                   arc_height = 6.
+                 }
+           }
+       in
+       check int "lobs that reach the farthest place" 0 (errors (over 20.) arc);
+       check int "lobs that fall short" 1 (errors (over 21.) arc);
+       check int "a beam lands on no place" 1 (errors (over 5.) beam);
+       check int "one shot is no scatter" 0 (errors None beam);
+       let valid n = Data.Skill_v.validate_skill_action_projectile_node [] n = None in
+       check bool "a scatter" true (valid (node (over 20.)));
+       check bool "not a ring too" false (valid { (node (over 20.)) with ring = Some 8 })
+     | _ -> fail "expected a launch")
+  | _ -> fail "expected a beam"
+;;
+
 let channel_errors defs =
   let validated =
     Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
@@ -3159,7 +3209,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0. }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -4040,6 +4090,7 @@ let dataset_tests =
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
     test_case "A ring launches straight shots without a pair shock" `Quick test_ring_projectile;
+    test_case "A scatter launches lobs that reach" `Quick test_scatter_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;

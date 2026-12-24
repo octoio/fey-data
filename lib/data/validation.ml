@@ -185,6 +185,14 @@ let validate_ring = function
   | None -> true
 ;;
 
+(* The shots of a node go round the caster at once or over the floor one by one, not both *)
+let validate_projectile_node (n : Skill_t.skill_action_projectile_node) =
+  Option.is_none n.ring || Option.is_none n.scatter
+;;
+
+(* A channel that costs nothing to hold ends by its duration *)
+let validate_channel (c : Skill_t.skill_channel) = c.pulse_cost > 0 || Option.is_some c.duration
+
 let validate_charges = function
   | Some n -> n >= 1
   | None -> true
@@ -340,6 +348,16 @@ let rec ring_projectiles (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map ring_projectiles n.children
   | `Parallel n -> List.concat_map ring_projectiles n.children
   | `Requirement n -> ring_projectiles n.child
+  | _ -> []
+;;
+
+(* The Projectile nodes that scatter their shots, with how far *)
+let rec scattered_projectiles (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Projectile { scatter = Some s; projectile; _ } -> [ projectile, s.spread ]
+  | `Sequence n -> List.concat_map scattered_projectiles n.children
+  | `Parallel n -> List.concat_map scattered_projectiles n.children
+  | `Requirement n -> scattered_projectiles n.child
   | _ -> []
 ;;
 

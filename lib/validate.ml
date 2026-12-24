@@ -1729,6 +1729,32 @@ let ring_projectile_error_messages definitions =
     definitions
 ;;
 
+(* A scattered shot lands on the place chosen for it: only an Arc lands on a place, and it must reach the farthest one *)
+let scatter_projectile_error_messages definitions =
+  let projectiles =
+    List.filter_map
+      (function
+        | `Projectile (p : Data.Entity_t.projectile_entity_definition) -> Some (p.id, p.entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (function
+      | `Skill (s : Data.Entity_t.skill_entity_definition) ->
+        Data.Validation.scattered_projectiles (`Requirement s.entity.execution_root)
+        |> List.filter_map (fun ((reference : Data.Common_t.entity_reference), spread) ->
+          match List.assoc_opt reference.id projectiles with
+          | None (* reference check *) -> None
+          | Some (`Arc (a : Data.Projectile_t.projectile_arc)) when a.max_range >= spread -> None
+          | Some _ ->
+            Some
+              (Printf.sprintf
+                 "Skill %s: a scatter over %g units launches Arc projectiles that reach as far, %s is not one"
+                 s.key spread reference.key))
+      | _ -> [])
+    definitions
+;;
+
 (* A channelled skill pulses through exactly one Beam projectile, and its cast distance is that beam's range (the
    client draws the line from it, so the two numbers must agree). A Beam is pulsed only by a channel, so a Beam no
    channelled skill uses would pulse on nothing *)
@@ -2712,6 +2738,7 @@ let validate_entity_definitions dataset =
        @ anchor_scale_errors
        @ preview_projectile_error_messages (take_definitions dataset)
        @ ring_projectile_error_messages (take_definitions dataset)
+       @ scatter_projectile_error_messages (take_definitions dataset)
        @ channel_errors
        @ run_ending_errors
        @ parked_quest_errors

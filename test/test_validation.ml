@@ -1402,8 +1402,8 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1411,7 +1411,9 @@ module ChannelValidationTests = struct
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
-    check bool "no pulse cost: mana would not be the limit" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost, but a duration" true (valid (channel ~pulse_cost:0 ~duration:6. ()));
+    check bool "a duration of nothing" false (valid (channel ~duration:0. ()));
     check bool "a pulse faster than a tenth of a second" false (valid (channel ~pulse_interval:0.05 ()));
     check bool "a negative turn rate" false (valid (channel ~turn_rate:(-1.) ()))
   ;;

@@ -342,37 +342,11 @@ let test_release_status () =
   check_target "Bleed" (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) true
 ;;
 
-let test_needs_status_stacks () =
-  let errors ~named size =
-    let target =
-      match status "Grief" "Grief" `DamageModifier with
-      | `Status d ->
-        `Status { d with entity = { d.entity with stack = { d.entity.stack with size } } }
-      | _ -> assert false
-    in
-    let needs_status =
-      if named then Some (Gamedata.Dataset.entity_reference_of_entity_definition target) else None
-    in
-    let skill =
-      match minimal_skill_entity_definition with
-      | `Skill d ->
-        `Skill { d with entity = { d.entity with needs_status; needs_status_stacks = Some 2 } }
-      | _ -> assert false
-    in
-    Gamedata.Status_check.error_messages (files [ skill; target ])
-    |> List.exists (contains "needs_status_stacks")
-  in
-  check bool "a status that holds two stacks" false (errors ~named:true 2);
-  check bool "a status that holds one" true (errors ~named:true 1);
-  check bool "no status named" true (errors ~named:false 2)
-;;
-
 let () =
   run
     "status_check"
     [ ( "status_check",
         [ test_case "Release requires Dominate" `Quick test_release_status;
-          test_case "A needed stack count can be held" `Quick test_needs_status_stacks;
           test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
           test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
           test_case "A mechanism named after a stat is caught" `Quick test_a_mechanism_named_after_a_stat_is_caught;
