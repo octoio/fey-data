@@ -983,15 +983,15 @@ let test_status_ramp_and_decay_round_trip () =
   check bool "an empty list is not" false (Data.Validation.validate_stack_magnitudes (Some []))
 ;;
 
-let test_kill_condition_character_is_a_reference () =
+let test_kill_condition_characters_are_references () =
   let reference =
     { minimal_entity_reference with Data.Common_t.entity_type = `Character }
   in
-  let condition character =
+  let condition characters =
     `KillSpecific
       { Data.Quest_t.condition_type = `KillSpecific;
         character_types = [ `Slime ];
-        character;
+        characters;
         amount = 1
       }
   in
@@ -1002,10 +1002,11 @@ let test_kill_condition_character_is_a_reference () =
     (List.length (Dataset.extract_entity_reference_from_quest_condition (condition None)));
   check
     int
-    "A kill condition with a character names it"
-    1
+    "A kill condition with characters names each"
+    2
     (List.length
-       (Dataset.extract_entity_reference_from_quest_condition (condition (Some reference))))
+       (Dataset.extract_entity_reference_from_quest_condition
+          (condition (Some [ reference; { reference with id = "other" } ]))))
 ;;
 
 
@@ -1102,7 +1103,26 @@ let test_nest_and_escalation_name_their_references () =
   in
   check int "a portal names its anchor and its stage" 2 (refs (portal None));
   check int "a portal at remains also names the character it opens on" 3
-    (refs (portal (Some (reference `Character))))
+    (refs (portal (Some [ reference `Character ])));
+  check int "quieting an area names its anchor and who falls with it" 2
+    (refs
+       (`QuietArea
+           { Data.Quest_t.action_type = `QuietArea;
+             anchor = reference `Anchor;
+             radius = 12.;
+             fells = [ reference `Character ]
+           }));
+  check int "an effect on characters names them" 2
+    (refs
+       (`ApplyEffects
+           { Data.Quest_t.action_type = `ApplyEffects;
+             characters = [ reference `Character; reference `Character ];
+             effects = []
+           }));
+  check int "an offer names its items" 1
+    (refs
+       (`OfferItems
+           { Data.Quest_t.action_type = `OfferItems; items = [ reference `Equipment ] }))
 ;;
 
 let test_merchant_keeper_is_a_reference () =
@@ -2455,7 +2475,7 @@ let completability_errors dataset =
     validated.errors
 ;;
 
-let kill_objective_node ?(amount = 1) id =
+let kill_objective_node ?(amount = 1) ?characters id =
   { Data.Quest_t.node_type = `Objective;
     id;
     name = "kill";
@@ -2465,7 +2485,7 @@ let kill_objective_node ?(amount = 1) id =
       `KillSpecific
         { Data.Quest_t.condition_type = `KillSpecific;
           character_types = [ `Adventurer ];
-          character = None;
+          characters;
           amount
         }
   }
@@ -2832,7 +2852,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
           spawn_position =
             { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
           direction = minimal_vector3;
-          ring = None
+          ring = None;
+          scatter = None
         }
   in
   let base = minimal_skill in
@@ -3008,7 +3029,8 @@ let channel_skill_definition key ~beam_key ~cast_distance =
         spawn_position =
           { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
         direction = minimal_vector3;
-        ring = None
+        ring = None;
+        scatter = None
       }
   in
   let base = minimal_skill in
@@ -3024,7 +3046,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120. }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3097,6 +3119,54 @@ let test_ring_projectile () =
      | _ -> fail "expected a launch")
 ;;
 
+let test_scatter_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def, beam with
+  | `Skill s, `Projectile ({ entity = `Beam b; _ } as p) ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let node scatter = { n with scatter } in
+       let over spread : Data.Skill_t.scatter option =
+         Some { count = 5; interval = 0.5; spread }
+       in
+       let errors scatter projectile =
+         let entity = { s.entity with execution_root = { root with child = `Projectile (node scatter) } } in
+         List.length (Validate.scatter_projectile_error_messages [ projectile; `Skill { s with entity } ])
+       in
+       let arc =
+         `Projectile
+           { p with
+             entity =
+               `Arc
+                 { Data.Projectile_t.metadata = b.metadata;
+                   projectile_type = `Arc;
+                   model = b.model;
+                   lifetime = 3.;
+                   spawn_offset = b.spawn_offset;
+                   max_hit_count = 9;
+                   on_impact = b.on_impact;
+                   on_end = [];
+                   vfx = None;
+                   flight_time = 1.5;
+                   max_range = 20.;
+                   radius = 2.;
+                   arc_height = 6.
+                 }
+           }
+       in
+       check int "lobs that reach the farthest place" 0 (errors (over 20.) arc);
+       check int "lobs that fall short" 1 (errors (over 21.) arc);
+       check int "a beam lands on no place" 1 (errors (over 5.) beam);
+       check int "one shot is no scatter" 0 (errors None beam);
+       let valid n = Data.Skill_v.validate_skill_action_projectile_node [] n = None in
+       check bool "a scatter" true (valid (node (over 20.)));
+       check bool "not a ring too" false (valid { (node (over 20.)) with ring = Some 8 })
+     | _ -> fail "expected a launch")
+  | _ -> fail "expected a beam"
+;;
+
 let channel_errors defs =
   let validated =
     Validate.validate_entity_definitions (TestFixtures.create_dataset_with_definitions defs)
@@ -3140,7 +3210,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0. }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3389,6 +3459,21 @@ let test_kill_objective_concurrent_with_spawn_is_completable () =
     "Spawn concurrent with the kill objective counts"
     0
     (List.length (completability_errors (completability_dataset root)))
+;;
+
+let test_kill_objective_counts_only_the_characters_it_names () =
+  let errors characters =
+    let root =
+      sequence_node
+        0
+        [ `Action (spawn_action_node 1); `Objective (kill_objective_node ~characters 2) ]
+    in
+    List.length (completability_errors (completability_dataset root))
+  in
+  let other = { minimal_character_reference with id = "ownr:Character:Other:1"; key = "Other" } in
+  check int "the spawned character is one of those named" 0
+    (errors [ other; minimal_character_reference ]);
+  check int "no spawn is of the one named" 1 (errors [ other ])
 ;;
 
 let test_kill_objective_amount_exceeding_spawns_is_not_completable () =
@@ -3838,7 +3923,7 @@ let dataset_tests =
     test_case
       "Kill condition character is a reference"
       `Quick
-      test_kill_condition_character_is_a_reference;
+      test_kill_condition_characters_are_references;
     test_case
       "Nests and escalations name their references"
       `Quick
@@ -4006,6 +4091,7 @@ let dataset_tests =
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
     test_case "A ring launches straight shots without a pair shock" `Quick test_ring_projectile;
+    test_case "A scatter launches lobs that reach" `Quick test_scatter_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;
@@ -4020,6 +4106,10 @@ let dataset_tests =
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
     test_case "Drain tuning and warning cues" `Quick test_drain_tuning;
     test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
+    test_case
+      "A kill objective counts only the characters it names"
+      `Quick
+      test_kill_objective_counts_only_the_characters_it_names;
     test_case
       "Kill amount exceeding spawns is not completable"
       `Quick

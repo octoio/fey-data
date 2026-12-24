@@ -7,6 +7,7 @@ type trigger <ocaml from="Trigger"> = abstract
 type trigger_effect <ocaml from="Trigger"> = abstract
 type status_vfx <ocaml from="Vfx"> = abstract
 type damage_kind <ocaml from="Effect"> = abstract
+type status_effect <ocaml from="Effect"> = abstract
 
 type status_effect_mechanic_type =
     [ StatChange
@@ -16,6 +17,7 @@ type status_effect_mechanic_type =
     | Shield
     | Submerge
     | HitShield
+    | Swallow
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -31,6 +33,7 @@ type status_effect_mechanic_internal =
     | Shield of status_effect_mechanic_shield
     | Submerge of status_effect_mechanic_submerge
     | HitShield of status_effect_mechanic_hit_shield
+    | Swallow of status_effect_mechanic_swallow
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
@@ -56,6 +59,23 @@ type status_effect_mechanic_submerge = {
     ?vanish: bool option;
 }
 
+(* The afflicted is inside whoever put the status on. For the first [gulp] seconds it is held where it is (it cannot act);
+   then it is carried along, hidden from everyone, and can only hit its carrier. Every [tick_rate] seconds it is digested
+   by [bite] of the Health it went inside with, [digest] of that Health in all: once that much is gone it is
+   let out. It is also let out when the status ends for any other reason (its time, [break_burst], a death), and when
+   the carrier is stunned, walks home after a fight or starts a skill that moves controllers; it stands then on free
+   ground beside the carrier. Only a body a player owns is swallowed. A carrier holds one at a time, never the same one
+   twice in a row while another lives.
+   [carrier]: a status effect the carrier bears while somebody is inside (its target is itself). *)
+type status_effect_mechanic_swallow = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+    gulp: float <ocaml valid="Validation.float_between 0. 5.">;
+    tick_rate: float <ocaml valid="Validation.float_min 0.1">;
+    bite: float <ocaml valid="Validation.float_open_share">;
+    digest: float <ocaml valid="Validation.float_open_share">;
+    ?carrier: status_effect option;
+}
+
 type status_effect_mechanic_hit_over_time = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
     hit: hit_type;
@@ -68,8 +88,6 @@ type status_control_mode =
     | SwapWithSource  (* exchange controllers unless possess_hostile applies *)
     | Dominate        (* the caster takes control of the afflicted character; a player caster's own body idles *)
     ]
-
-type status_effect <ocaml from="Effect"> = abstract
 
 (* While a player borrows a monster, guard the idle caster until the group ends. *)
 type swap_guard = {
