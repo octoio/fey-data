@@ -576,6 +576,20 @@ module EntityValidationTests = struct
       false
       (entity_reference_list_of_type 1 `Weapon [])
   ;;
+
+  let test_validate_offered_items () =
+    let gear entity_type key = make_entity_reference ~entity_type ~key () in
+    let shell = gear `Equipment "shell" in
+    let sword = gear `Weapon "sword" in
+    let crown = gear `Equipment "crown" in
+    let ring = gear `Equipment "ring" in
+    check bool "one piece" true (validate_offered_items [ shell ]);
+    check bool "armour and a weapon" true (validate_offered_items [ shell; sword; crown ]);
+    check bool "nothing" false (validate_offered_items []);
+    check bool "four" false (validate_offered_items [ shell; sword; crown; ring ]);
+    check bool "the same twice" false (validate_offered_items [ shell; shell ]);
+    check bool "no gear" false (validate_offered_items [ gear `Skill "bolt" ])
+  ;;
 end
 
 (* File validation tests *)
@@ -899,6 +913,13 @@ module MoveNodeValidationTests = struct
     check bool "absent" true (validate_charges None);
     check bool "two" true (validate_charges (Some 2));
     check bool "zero" false (validate_charges (Some 0))
+  ;;
+
+  let test_validate_ring () =
+    check bool "absent" true (validate_ring None);
+    check bool "eight" true (validate_ring (Some 8));
+    check bool "one is no ring" false (validate_ring (Some 1));
+    check bool "too many marks" false (validate_ring (Some 17))
   ;;
 
   let test_share_if_some () =
@@ -1277,6 +1298,7 @@ let presentation_validation_tests =
 let move_node_validation_tests =
   [ "validate_move_node", `Quick, MoveNodeValidationTests.test_validate_move_node;
     "validate_charges", `Quick, MoveNodeValidationTests.test_validate_charges;
+    "validate_ring", `Quick, MoveNodeValidationTests.test_validate_ring;
     "share_if_some", `Quick, MoveNodeValidationTests.test_share_if_some
   ]
 ;;
@@ -1380,8 +1402,8 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1389,7 +1411,9 @@ module ChannelValidationTests = struct
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
-    check bool "no pulse cost: mana would not be the limit" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost, but a duration" true (valid (channel ~pulse_cost:0 ~duration:6. ()));
+    check bool "a duration of nothing" false (valid (channel ~duration:0. ()));
     check bool "a pulse faster than a tenth of a second" false (valid (channel ~pulse_interval:0.05 ()));
     check bool "a negative turn rate" false (valid (channel ~turn_rate:(-1.) ()))
   ;;
@@ -2762,15 +2786,15 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?max_chain ?skip_ticks ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; repeats;
-      max_range; label_skill = None; terminal = None; effects }
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+      max_range; label_skill = None; terminal; effects }
   ;;
 
   let test_validate_trigger_effect () =
@@ -2786,6 +2810,34 @@ module TriggerValidationTests = struct
       false
       (validate_trigger_effect
          { hit_only with skill = Some (make_entity_reference ~entity_type:`Skill ()) })
+  ;;
+
+  let test_validate_a_summon_and_an_echo () =
+    let summon : Data.Trigger_t.trigger_summon =
+      { character = make_entity_reference ~entity_type:`Character (); lifetime = 10.; health_share = 0.4;
+        damage_share = 0.5; max_alive = 1; seek = None }
+    in
+    let ok name = check bool name true and refused name = check bool name false in
+    ok "a summon" (validate_trigger_summon summon);
+    ok "a hunter" (validate_trigger_summon { summon with seek = Some 10. });
+    refused "lives no time" (validate_trigger_summon { summon with lifetime = 0. });
+    refused "no health" (validate_trigger_summon { summon with health_share = 0. });
+    refused "none may stand" (validate_trigger_summon { summon with max_alive = 0 });
+    refused "hunts nowhere" (validate_trigger_summon { summon with seek = Some 0. });
+    ok "an echo" (validate_trigger_echo { delay = 1.; share = 0.5 });
+    refused "an echo of nothing" (validate_trigger_echo { delay = 1.; share = 0. });
+    let calls = { hit_only with hit = None; summon = Some summon } in
+    ok "one summon" (validate_trigger_effect calls);
+    refused "a hit and a summon" (validate_trigger_effect { hit_only with summon = Some summon });
+    let echo = [ { hit_only with hit = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5 } } ] in
+    ok "the echo of a finished cast" (validate_trigger (trigger ~terminal:true ~every:4 ~effects:echo `CastFinish));
+    refused "an echo that could start another" (validate_trigger (trigger ~effects:echo `CastFinish));
+    refused "the echo of a hit" (validate_trigger (trigger ~terminal:true ~effects:echo `Hit));
+    refused "every one is no count" (validate_trigger (trigger ~every:1 `CastFinish));
+    List.iter
+      (fun on -> ok "no boss, no summon" (validate_trigger (trigger ~skip_bosses:true ~skip_summons:true on)))
+      [ `Kill; `EnemyDeath ];
+    refused "a hit asks no rank" (validate_trigger (trigger ~skip_bosses:true `Hit))
   ;;
 
   let burn : Data.Effect_t.status_effect =
@@ -2835,6 +2887,8 @@ module TriggerValidationTests = struct
               status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4. } }
             } ]
       };
+    refused "an echo"
+      { patch with effects = [ { pulse with status = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5 } } ] };
     refused "a skill"
       { patch with
         effects = [ { pulse with status = None; skill = Some (make_entity_reference ~entity_type:`Skill ()) } ]
@@ -3003,6 +3057,7 @@ let trigger_validation_tests =
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
+    ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
@@ -3027,7 +3082,10 @@ let entity_validation_tests =
       EntityValidationTests.test_entity_reference_of_type_if_some );
     ( "entity_reference_list_of_type",
       `Quick,
-      EntityValidationTests.test_entity_reference_list_of_type )
+      EntityValidationTests.test_entity_reference_list_of_type );
+    ( "validate_offered_items",
+      `Quick,
+      EntityValidationTests.test_validate_offered_items )
   ]
 ;;
 

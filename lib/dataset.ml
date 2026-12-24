@@ -124,6 +124,7 @@ let extract_entity_reference_from_trigger_effect (e : Data.Trigger_t.trigger_eff
   Option.fold ~none:[] ~some:(fun (h : Data.Effect_t.hit_effect) -> [ h.hit_sound ]) e.hit
   @ Option.fold ~none:[] ~some:(fun (s : Data.Effect_t.status_effect) -> [ s.status ]) e.status
   @ extract_from_option_entity_reference e.skill
+  @ Option.fold ~none:[] ~some:(fun (s : Data.Trigger_t.trigger_summon) -> [ s.character ]) e.summon
 ;;
 
 let extract_entity_reference_from_triggers
@@ -175,7 +176,7 @@ let extract_entity_reference_from_quest_condition
   (condition : Data.Quest_t.quest_condition_internal)
   =
   match condition with
-  | `KillSpecific { character; _ } -> Option.fold ~none:[] ~some:(fun x -> [ x ]) character
+  | `KillSpecific { characters; _ } -> Option.value ~default:[] characters
   | `RemainingAtMost { characters; _ } -> characters
   | `LitAtLeast { anchors; _ } -> anchors
   | `PickQuest _
@@ -195,7 +196,7 @@ let extract_entity_reference_from_quest_action
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]
   | `ActivatePortalToStage { anchor; destination; remains_of; _ } ->
-    anchor :: destination :: Option.to_list remains_of
+    anchor :: destination :: Option.value ~default:[] remains_of
   | `StartEscalation { nest; spawn; _ } -> [ nest; spawn ]
   | `StartDrains { anchor; spawn; call_anchor; flanker; flanker_arrives_under; _ } ->
     let arrival =
@@ -206,6 +207,10 @@ let extract_entity_reference_from_quest_action
   | `SpawnAtRemains { character; remains_of; _ } -> [ character; remains_of ]
   | `Call { anchors; _ } -> anchors
   | `Rehome { character; anchor; _ } -> [ character; anchor ]
+  | `QuietArea { anchor; fells; _ } -> anchor :: fells
+  | `OfferItems { items; _ } -> items
+  | `ApplyEffects { characters; effects; _ } ->
+    characters @ List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects
   | `Message _
   | `EnableQuestBoardQuest _
   | `OpenGate _
@@ -369,6 +374,10 @@ let extract_entity_reference_from_entity_definition
   | `Image _
   | `Model _ -> []
   | `Status { entity; _ } ->
+    (match entity.mechanic with
+     | `Swallow { carrier = Some e; _ } -> [ e.status ]
+     | _ -> [])
+    @
     extract_entity_reference_from_triggers entity.triggers
     @ List.concat_map
         (fun (p : Data.Status_t.patch) ->

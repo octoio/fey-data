@@ -36,6 +36,76 @@ let farthest r = Option.value (placement r).farthest ~default:false
 let min_depth r = Option.value (placement r).min_depth ~default:0
 let chokepoint r = Option.value (placement r).chokepoint ~default:false
 
+(* The boss rooms a layout has for certain: what the spec's hard requirements ask for *)
+let boss_rooms (spec : generator_spec) =
+  List.fold_left
+    (fun n (r : room_requirement) -> if r.role = `Boss && hard r then n + r.min else n)
+    0
+    spec.requirements
+;;
+
+(* Where a nest may stand on a main path of [rooms] rooms (fey-rs nests::places): the depth its branch leaves the path
+   at and the branch's length (0: on the path itself). *)
+let nest_places (spec : generator_spec) (nest : room_requirement) rooms =
+  let last = rooms - 1 in
+  if farthest nest
+  then [ last, 0 ]
+  else (
+    let c = spec.connections in
+    let from_to a b = List.init (max 0 (b - a + 1)) (fun i -> a + i) in
+    let lengths =
+      (if path nest = `Branch then [] else [ 0 ])
+      @ if path nest = `MainPath then [] else from_to (max 1 c.branch_len.min) (max 1 c.branch_len.max)
+    in
+    let deepest =
+      if List.exists farthest spec.requirements
+      then last - Option.value c.branch_slack ~default:1
+      else max_int
+    in
+    List.concat_map (fun len -> List.map (fun at -> at, len) (from_to 1 (last - 1))) lengths
+    |> List.filter (fun (at, len) ->
+      at + len >= min_depth nest && (len = 0 || at + len <= deepest)))
+;;
+
+(* Why no seed can keep the nests [nests_apart] rooms apart (fey-rs nests::apart_problem): a length of the main path the
+   spec allows has no such places for them. The problem names the shortest main path that has. *)
+let nests_apart_problem (spec : generator_spec) =
+  let nests =
+    List.concat_map
+      (fun (r : room_requirement) ->
+        if r.role = `Boss && hard r then List.init r.min (fun _ -> r) else [])
+      spec.requirements
+  in
+  match spec.nests_apart with
+  | Some apart when apart > 0 && Option.is_none spec.maze && List.length nests > 1 ->
+    let rec carried left stand rooms =
+      match left with
+      | [] -> true
+      | nest :: rest ->
+        List.exists
+          (fun (at, len) ->
+            List.for_all (fun (o, l) -> abs (at - o) + len + l > apart) stand
+            && carried rest ((at, len) :: stand) rooms)
+          (nest_places spec nest rooms)
+    in
+    let rec first ok rooms last =
+      if rooms > last then None else if ok rooms then Some rooms else first ok (rooms + 1) last
+    in
+    let c = spec.connections in
+    first (fun rooms -> not (carried nests [] rooms)) c.main_path.min c.main_path.max
+    |> Option.map (fun short ->
+      Printf.sprintf
+        "%d nests %d rooms apart: a main path of %d rooms with branches of at most %d does not carry them, %s"
+        (List.length nests)
+        apart
+        short
+        (max 1 c.branch_len.max)
+        (match first (carried nests []) short 64 with
+         | Some rooms -> Printf.sprintf "%d would" rooms
+         | None -> "no length does"))
+  | _ -> None
+;;
+
 (* The kinds of anchor every room of a role carries: fey-rs layout::role_anchors (role_slots), the reference *)
 let role_slots : room_role -> anchor_slot list = function
   | `Entrance -> [ `PlayerSpawn; `EntryPortal ]
@@ -201,9 +271,14 @@ let spec_problems
           (role_name pin.role))
     (Option.value spec.pinned ~default:[]);
   (match spec.par with
-   | Some { boss_path = { min; max } } when min < 0. || min > max ->
+   | Some { boss_path = { min; max }; _ } when min < 0. || min > max ->
      pushf "par boss_path [%g, %g]: needs 0 <= min <= max" min max
    | _ -> ());
+  (match Option.bind spec.par (fun (p : par_rule) -> p.tour) with
+   | Some { min; max } when min < 0. || min > max ->
+     pushf "par tour [%g, %g]: needs 0 <= min <= max" min max
+   | _ -> ());
+  Option.iter push (nests_apart_problem spec);
   if Option.is_some spec.gates && spec.generator <> `Crypt
   then push "only a Crypt generator places gates";
   if Option.is_some spec.sewer
@@ -291,6 +366,7 @@ let slot_order : anchor_slot -> int = function
   | `ForestDeepThicket -> 20
   | `Sacrifice -> 21
   | `PatrolLoop -> 22
+  | `NestGuard -> 23
 ;;
 
 type slot_demand =
@@ -330,6 +406,7 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
        | `Spawn { spawn; _ } -> note spawn.anchor.id optional
        | `ActivateAnchor { anchor; _ }
        | `DeactivateAnchor { anchor; _ }
+       | `QuietArea { anchor; _ }
        | `ActivatePortalToStage { anchor; _ }
        | `ActivatePortalToQuestStage { anchor; _ } -> note anchor.id optional
        | `Call { anchors; _ } ->
@@ -383,6 +460,7 @@ let default_role_of_slot : anchor_slot -> room_role option = function
   | `Healing
   | `Sacrifice
   | `PatrolLoop
+  | `NestGuard
   | `Lever
   | `GatePack
   | `CallSpawn

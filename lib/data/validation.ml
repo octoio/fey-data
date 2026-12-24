@@ -179,6 +179,20 @@ let validate_projectile_arc (p : Projectile_t.projectile_arc) = p.flight_time <=
 (* A beam never ends by itself (its channel ends it): nodes at its end would never run *)
 let validate_projectile_beam (p : Projectile_t.projectile_beam) = p.on_end = []
 
+(* A ring of shots: two at least (one is a plain shot), few enough that a client keeps the mark of each *)
+let validate_ring = function
+  | Some n -> int_between 2 16 n
+  | None -> true
+;;
+
+(* The shots of a node go round the caster at once or over the floor one by one, not both *)
+let validate_projectile_node (n : Skill_t.skill_action_projectile_node) =
+  Option.is_none n.ring || Option.is_none n.scatter
+;;
+
+(* A channel that costs nothing to hold ends by its duration *)
+let validate_channel (c : Skill_t.skill_channel) = c.pulse_cost > 0 || Option.is_some c.duration
+
 let validate_charges = function
   | Some n -> n >= 1
   | None -> true
@@ -325,6 +339,26 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+;;
+
+(* The projectile references of the Projectile nodes that launch a ring of shots *)
+let rec ring_projectiles (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Projectile { ring = Some _; projectile; _ } -> [ projectile ]
+  | `Sequence n -> List.concat_map ring_projectiles n.children
+  | `Parallel n -> List.concat_map ring_projectiles n.children
+  | `Requirement n -> ring_projectiles n.child
+  | _ -> []
+;;
+
+(* The Projectile nodes that scatter their shots, with how far *)
+let rec scattered_projectiles (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Projectile { scatter = Some s; projectile; _ } -> [ projectile, s.spread ]
+  | `Sequence n -> List.concat_map scattered_projectiles n.children
+  | `Parallel n -> List.concat_map scattered_projectiles n.children
+  | `Requirement n -> scattered_projectiles n.child
+  | _ -> []
 ;;
 
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
@@ -663,14 +697,14 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
   && (Option.is_some s.kind
       ||
       match s.mechanic, s.vfx with
-      | `HitOverTime _, _ | _, Some _ -> false
+      | (`HitOverTime _ | `Swallow _), _ | _, Some _ -> false
       | _, None -> true)
 ;;
 
@@ -696,8 +730,23 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        [ Option.is_some effect.hit
        ; Option.is_some effect.status
        ; Option.is_some effect.skill
+       ; Option.is_some effect.summon
+       ; Option.is_some effect.echo
        ])
   = 1
+;;
+
+(* A trigger's summon lives for a while, has some Health, and at least one may stand *)
+let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
+  float_positive summon.lifetime
+  && float_positive summon.health_share
+  && float_min 0. summon.damage_share
+  && int_min 1 summon.max_alive
+  && Option.fold ~none:true ~some:float_positive summon.seek
+;;
+
+let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
+  float_min 0. echo.delay && float_positive echo.share
 ;;
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
@@ -714,6 +763,8 @@ let validate_patch (patch : Status_t.patch) =
   let pulse (e : Trigger_t.trigger_effect) =
     e.card_combo = None
     && e.exclude_other = None
+    && e.summon = None
+    && e.echo = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -759,9 +810,16 @@ let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
   not (Option.value ~default:0 trigger.repeats > 0 && trigger.terminal = Some true)
 ;;
 
+(* An echo repeats the cast that raised the trigger, so only a finished cast has one; terminal: an echo starts no other *)
+let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
+  List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.echo) trigger.effects
+  || (trigger.on = `CastFinish && trigger.terminal = Some true)
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
-   filter; skip_ticks only on the events a tick raises; a Death trigger aims at no Selected *)
+   filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -777,7 +835,11 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
   && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
   && (Option.is_none trigger.min_stacks || Option.is_some trigger.status)
+  && Option.fold ~none:true ~some:(int_min 2) trigger.every
+  && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)
+      || List.mem trigger.on [ `Kill; `EnemyDeath ])
   && death_aims_at_no_selected trigger
+  && echo_answers_a_finished_cast trigger
   && repeats_need_a_running_chain trigger
 ;;
 
@@ -934,6 +996,17 @@ let entity_reference_list_of_type
   =
   list_min_length min_length entity_references
   && List.for_all (entity_reference_of_type expected) entity_references
+;;
+
+(* What a quest offers a hero to pick from: one to three different pieces of gear *)
+let validate_offered_items (items : entity_reference list) =
+  let ids = List.map (fun (r : entity_reference) -> r.id) items in
+  items <> []
+  && List.length items <= 3
+  && List.length (List.sort_uniq String.compare ids) = List.length ids
+  && List.for_all
+       (fun (r : entity_reference) -> r.entity_type = `Equipment || r.entity_type = `Weapon)
+       items
 ;;
 
 let entity_reference_list_of_type_if_some

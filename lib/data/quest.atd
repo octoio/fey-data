@@ -8,6 +8,7 @@ type stat_type <ocaml from="Stat"> = abstract
 type monster_rank <ocaml from="Character"> = abstract
 type spawn <ocaml from="Spawn"> = abstract
 type status_duration <ocaml from="Effect"> = abstract
+type status_effect <ocaml from="Effect"> = abstract
 
 (* Normal is the base run the lobby offers. Custom is the lobby's own: its [tier] record is where the knobs start,
    and the party sets every one of them before the run (fey-rs docs/systems/tiers.md). *)
@@ -53,9 +54,13 @@ type quest_difficulty = {
   ?tier: quest_tier option;
 }
 
+(* Where a quest comes from: picked on the board, or started by its stage. A [Parked] quest is kept for later: its
+   content stays in the data and is validated, but the game does not load the quest, so nothing offers or starts it
+   (fey-rs docs/design/lore.md, "Parked"). *)
 type quest_origin =
   [ QuestBoard
   | Stage
+  | Parked
   ]
 
 (* Conditions: single event-driven checks tracked by the server. The node tree combines them. *)
@@ -73,8 +78,8 @@ type quest_condition_type =
 type quest_condition_kill_specific = {
   condition_type <json name="type">: quest_condition_type;
   character_types: character_type list <ocaml valid="Validation.list_min_length 1">;
-  (* when set, only kills of this character definition count (the type must still match) *)
-  ?character: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  (* when set, only kills of these character definitions count (the type must still match) *)
+  ?characters: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Character">;
   amount: int <ocaml valid="Validation.int_min 1">;
 }
 
@@ -157,6 +162,9 @@ type quest_action_type =
   | Call
   | Rehome
   | SetLight
+  | ApplyEffects
+  | QuietArea
+  | OfferItems
   ]
 
 type quest_action = {
@@ -178,12 +186,12 @@ type quest_action_deactivate_anchor = {
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
 }
 
-(* [remains_of] set: the portal [anchor] opens where the latest dead [remains_of] character fell (moved to the nearest free
+(* [remains_of] set: the portal [anchor] opens where the latest dead of the [remains_of] characters fell (moved to the nearest free
    ground), the way spawn_at_remains names its source. Unset: it opens where the anchor stands. *)
 type quest_action_activate_portal_to_stage = {
   action_type <json name="type">: quest_action_type;
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
-  ?remains_of: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  ?remains_of: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Character">;
   destination: entity_reference <ocaml valid="Validation.entity_reference_of_type `Stage">;
 }
 
@@ -324,6 +332,31 @@ type quest_action_rehome = {
   anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
 }
 
+(* Every living character of [characters] gets the [effects] (each one must target [Self]; the character is also the
+   source), once. A character that is spawned later gets nothing. *)
+type quest_action_apply_effects = {
+  action_type <json name="type">: quest_action_type;
+  characters: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Character">;
+  effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
+}
+
+(* From now until the party leaves the stage nothing arrives within [radius] of [anchor]: no wave appears there, none
+   is sent after a player who stands there, and no reinforcement arrives there. The living characters of [fells] that
+   stand there go with it: no drops, no XP. *)
+type quest_action_quiet_area = {
+  action_type <json name="type">: quest_action_type;
+  anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
+  radius: float <ocaml valid="Validation.float_min 1.">;
+  fells: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Character">;
+}
+
+(* Every run member picks one of [items] (Equipment or Weapon definitions), each rolled for them; the first is taken
+   when the time runs out. What stands before the action in the tree decides when the pick opens. *)
+type quest_action_offer_items = {
+  action_type <json name="type">: quest_action_type;
+  items: entity_reference list <ocaml valid="Validation.validate_offered_items">;
+}
+
 type quest_action_internal =
   [ Spawn of quest_action_spawn
   | ActivateAnchor of quest_action_activate_anchor
@@ -341,6 +374,9 @@ type quest_action_internal =
   | Call of quest_action_call
   | Rehome of quest_action_rehome
   | SetLight of quest_action_set_light
+  | ApplyEffects of quest_action_apply_effects
+  | QuietArea of quest_action_quiet_area
+  | OfferItems of quest_action_offer_items
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Execution tree — mirrors the skill action node pattern.
@@ -444,11 +480,13 @@ type quest = {
   root: quest_node_internal;
   achievement_on_complete: achievement_type;
   (* the board offers the quest to a party whose every member owns ANY ONE of these (None is no requirement).
-     The flags are run state: they are granted by clearing a quest and start over with the run (fey-rs
-     docs/design/runs.md) *)
+     The flags are run state: they are granted by clearing a quest and start over with every round of the run
+     (fey-rs docs/design/runs.md) *)
   required_achievements: achievement_type list <ocaml valid="Validation.list_min_length 1">;
-  (* absent = false: clearing this quest ends the run as a win (the party goes home with the starting kit and
-     the quest chain starts over). At least one board quest must end the run and be reachable from the start *)
+  (* absent = false: clearing this quest closes a ROUND of the run, won: the party goes home with all it has
+     and the board asks it to rest (the run ends as a win) or to play the quest chain again, one curse dearer
+     (fey-rs docs/design/runs.md "The ending"). At least one board quest must close the round and be reachable
+     from the start *)
   ?ends_run: bool option;
   (* gold every player of the party gets when the quest is won, times the tier's gold multiplier; shown on the
      board and in the quest panel (absent: none) *)

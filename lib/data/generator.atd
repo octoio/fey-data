@@ -62,6 +62,9 @@ type anchor_slot =
   (* a maze only: the first waypoint of the maze's [ordinal]-th patrol circuit (a loop of its paths, longest first);
      a monster spawned there walks the circuit (fey-rs #541) *)
   | PatrolLoop
+  (* a Crypt with several Boss rooms only: the middle of the last room before each of them, in the order of the Boss
+     rooms' BossSpawn ordinals (fey-rs #859); it takes the place of that room's own pack *)
+  | NestGuard
   ]
 
 (* The theme turns it into units *)
@@ -163,9 +166,11 @@ type pinned_prefab = {
 }
 
 (* Difficulty bounds measured on the finished layout; a layout outside them is re-rolled. [boss_path]: walking distance
-   in units from the player spawn to the boss. *)
+   in units from the player spawn to the (first) boss. [tour]: the shortest walk from the player spawn past every boss,
+   whatever the order (a stage with several; absent = not bounded). *)
 type par_rule = {
   boss_path: float_range;
+  ?tour: float_range option;
 }
 
 (* The pack that appears when the locked gate opens: each spawn is put at the anchor bound to the GatePack slot. *)
@@ -259,6 +264,9 @@ type generator_spec = {
   requirements: room_requirement list <ocaml valid="Validation.list_min_length 1">;
   connections: connection_rules;
   ?forbidden_adjacent: role_pair list option;
+  (* The fewest rooms on the shortest way between any two Boss rooms, whatever requirement each comes from (fey-rs#859).
+     Every length of [main_path] must carry it. Absent = not bounded. *)
+  ?nests_apart: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?pinned: pinned_prefab list option;
   ?party_size: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;

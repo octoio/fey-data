@@ -167,6 +167,9 @@ type character =
     ?level_growth: level_growth option;
     (* Normal (absent), Strong or Boss: drop tables gate and tilt their rewards by it *)
     ?rank: monster_rank option;
+    (* The share of a kill's XP this monster pays, for one of several bosses that are one fight's worth together;
+       absent = all of it *)
+    ?kill_xp_share: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_open_share">;
     (* What the director (fey-rs docs/systems/director.md) pays in credits to spawn this monster in a wave; absent =
        fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Strong, Boss or nest. *)
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;

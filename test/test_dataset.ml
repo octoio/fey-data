@@ -985,15 +985,15 @@ let test_status_ramp_and_decay_round_trip () =
   check bool "an empty list is not" false (Data.Validation.validate_stack_magnitudes (Some []))
 ;;
 
-let test_kill_condition_character_is_a_reference () =
+let test_kill_condition_characters_are_references () =
   let reference =
     { minimal_entity_reference with Data.Common_t.entity_type = `Character }
   in
-  let condition character =
+  let condition characters =
     `KillSpecific
       { Data.Quest_t.condition_type = `KillSpecific;
         character_types = [ `Slime ];
-        character;
+        characters;
         amount = 1
       }
   in
@@ -1004,10 +1004,11 @@ let test_kill_condition_character_is_a_reference () =
     (List.length (Dataset.extract_entity_reference_from_quest_condition (condition None)));
   check
     int
-    "A kill condition with a character names it"
-    1
+    "A kill condition with characters names each"
+    2
     (List.length
-       (Dataset.extract_entity_reference_from_quest_condition (condition (Some reference))))
+       (Dataset.extract_entity_reference_from_quest_condition
+          (condition (Some [ reference; { reference with id = "other" } ]))))
 ;;
 
 
@@ -1104,7 +1105,26 @@ let test_nest_and_escalation_name_their_references () =
   in
   check int "a portal names its anchor and its stage" 2 (refs (portal None));
   check int "a portal at remains also names the character it opens on" 3
-    (refs (portal (Some (reference `Character))))
+    (refs (portal (Some [ reference `Character ])));
+  check int "quieting an area names its anchor and who falls with it" 2
+    (refs
+       (`QuietArea
+           { Data.Quest_t.action_type = `QuietArea;
+             anchor = reference `Anchor;
+             radius = 12.;
+             fells = [ reference `Character ]
+           }));
+  check int "an effect on characters names them" 2
+    (refs
+       (`ApplyEffects
+           { Data.Quest_t.action_type = `ApplyEffects;
+             characters = [ reference `Character; reference `Character ];
+             effects = []
+           }));
+  check int "an offer names its items" 1
+    (refs
+       (`OfferItems
+           { Data.Quest_t.action_type = `OfferItems; items = [ reference `Equipment ] }))
 ;;
 
 let test_merchant_keeper_is_a_reference () =
@@ -1509,8 +1529,8 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; card_combo = None } ] }
+      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None;
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; card_combo = None } ] }
   in
   let owner =
     skill "O"
@@ -1572,7 +1592,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; repeats = None; label_skill = None; terminal = None; effects = [] }
+    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
 (* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
@@ -2438,6 +2458,47 @@ let test_run_ending () =
     (List.length (ending_errors []))
 ;;
 
+(* A parked quest is not in the game: nothing may name one, and it opens nothing on the board *)
+let test_parked_quest () =
+  let clears (quest : Data.Entity_t.entity_definition_internal)
+    : Data.Entity_t.entity_definition_internal
+    =
+    `Achievement
+      { Data.Entity_t.owner = "ownr";
+        entity_type = `Achievement;
+        key = "Clears";
+        version = 1;
+        id = "ownr:Achievement:Clears:1";
+        entity =
+          { minimal_achievement with
+            condition =
+              `Stat
+                { Data.Achievement_t.condition_type = `Stat;
+                  key = "quest_cleared";
+                  subject = Some (Dataset.entity_reference_of_entity_definition quest);
+                  subject_tag = None;
+                  op = `Ge;
+                  value = 1;
+                  scope = `Lifetime
+                }
+          }
+      }
+  in
+  let errors quest = Validate.parked_quest_error_messages [ quest; clears quest ] in
+  check int "an achievement may name a board quest" 0
+    (List.length (errors (ending_quest "Forest" `None [ `None ])));
+  check
+    (list string)
+    "an achievement that names a parked quest is reported"
+    [ "Parked quest: ownr:Achievement:Clears:1 names ownr:Quest:Hollow:1, which no player can reach" ]
+    (errors (ending_quest ~origin:`Parked "Hollow" `None [ `None ]));
+  let forest = ending_quest "Forest" `SlimeExterminator [ `None ] in
+  let hollow = ending_quest ~origin:`Parked "Hollow" `ActTwoCleared [ `SlimeExterminator ] in
+  let crypt = ending_quest ~ends_run:true "Crypt" `None [ `ActTwoCleared ] in
+  check int "an ending only a parked quest opens is unreachable" 1
+    (List.length (ending_errors [ forest; hollow; crypt ]))
+;;
+
 (* Quest completability: KillSpecific objectives need preceding spawns *)
 let completability_errors dataset =
   let validated = Validate.validate_entity_definitions dataset in
@@ -2452,7 +2513,7 @@ let completability_errors dataset =
     validated.errors
 ;;
 
-let kill_objective_node ?(amount = 1) id =
+let kill_objective_node ?(amount = 1) ?characters id =
   { Data.Quest_t.node_type = `Objective;
     id;
     name = "kill";
@@ -2462,7 +2523,7 @@ let kill_objective_node ?(amount = 1) id =
       `KillSpecific
         { Data.Quest_t.condition_type = `KillSpecific;
           character_types = [ `Adventurer ];
-          character = None;
+          characters;
           amount
         }
   }
@@ -2827,7 +2888,9 @@ let strike_skill_definition key ~strikes ~hit_delay =
           projectile = minimal_entity_reference;
           spawn_position =
             { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
-          direction = minimal_vector3
+          direction = minimal_vector3;
+          ring = None;
+          scatter = None
         }
   in
   let base = minimal_skill in
@@ -2852,9 +2915,9 @@ let test_card_combo () =
     let trigger : Data.Trigger_t.trigger =
       { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
-        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; repeats = None;
+        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
         label_skill = None; terminal = None;
-        effects = [ { hit = None; status = None; skill; exclude_other = None; card_combo = Some true } ] }
+        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; card_combo = Some true } ] }
     in
     let owner =
       match minimal_skill_entity_definition with
@@ -3002,7 +3065,9 @@ let channel_skill_definition key ~beam_key ~cast_distance =
           };
         spawn_position =
           { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
-        direction = minimal_vector3
+        direction = minimal_vector3;
+        ring = None;
+        scatter = None
       }
   in
   let base = minimal_skill in
@@ -3018,7 +3083,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120. }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3043,6 +3108,100 @@ let test_preview_projectile () =
        check int "channel previews its beam" 0 (List.length (errors `None s.entity.channel));
        check int "no beam as a ground preview" 1 (List.length (errors `Position None))
      | _ -> fail "expected a launch")
+;;
+
+let test_ring_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def with
+  | `Skill s ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let errors ring projectile =
+         let child = `Projectile { n with ring } in
+         let entity = { s.entity with execution_root = { root with child } } in
+         List.length (Validate.ring_projectile_error_messages [ projectile; `Skill { s with entity } ])
+       in
+       let straight pair_shock =
+         match beam with
+         | `Projectile ({ entity = `Beam b; _ } as p) ->
+           `Projectile
+             { p with
+               entity =
+                 `Straight
+                   { Data.Projectile_t.metadata = b.metadata;
+                     projectile_type = `Straight;
+                     model = b.model;
+                     lifetime = 1.;
+                     spawn_offset = b.spawn_offset;
+                     max_hit_count = 99;
+                     extra_hits_from_levels = [];
+                     pair_shock;
+                     on_impact = b.on_impact;
+                     on_end = [];
+                     vfx = None;
+                     speed = 16.;
+                     max_range = 8.;
+                     radius = 0.25
+                   }
+             }
+         | _ -> fail "expected a beam"
+       in
+       check int "a ring of straight shots" 0 (errors (Some 8) (straight None));
+       check int "no ring of beams" 1 (errors (Some 8) beam);
+       check int "no pair shock in a ring" 1
+         (errors (Some 8) (straight (Some { Data.Projectile_t.radius = 3.; impact = [] })));
+       check int "one aimed beam is no ring" 0 (errors None beam)
+     | _ -> fail "expected a launch")
+;;
+
+let test_scatter_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def, beam with
+  | `Skill s, `Projectile ({ entity = `Beam b; _ } as p) ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let node scatter = { n with scatter } in
+       let over spread : Data.Skill_t.scatter option =
+         Some { count = 5; interval = 0.5; spread }
+       in
+       let errors scatter projectile =
+         let entity = { s.entity with execution_root = { root with child = `Projectile (node scatter) } } in
+         List.length (Validate.scatter_projectile_error_messages [ projectile; `Skill { s with entity } ])
+       in
+       let arc =
+         `Projectile
+           { p with
+             entity =
+               `Arc
+                 { Data.Projectile_t.metadata = b.metadata;
+                   projectile_type = `Arc;
+                   model = b.model;
+                   lifetime = 3.;
+                   spawn_offset = b.spawn_offset;
+                   max_hit_count = 9;
+                   on_impact = b.on_impact;
+                   on_end = [];
+                   vfx = None;
+                   flight_time = 1.5;
+                   max_range = 20.;
+                   radius = 2.;
+                   arc_height = 6.
+                 }
+           }
+       in
+       check int "lobs that reach the farthest place" 0 (errors (over 20.) arc);
+       check int "lobs that fall short" 1 (errors (over 21.) arc);
+       check int "a beam lands on no place" 1 (errors (over 5.) beam);
+       check int "one shot is no scatter" 0 (errors None beam);
+       let valid n = Data.Skill_v.validate_skill_action_projectile_node [] n = None in
+       check bool "a scatter" true (valid (node (over 20.)));
+       check bool "not a ring too" false (valid { (node (over 20.)) with ring = Some 8 })
+     | _ -> fail "expected a launch")
+  | _ -> fail "expected a beam"
 ;;
 
 let channel_errors defs =
@@ -3088,7 +3247,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0. }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3337,6 +3496,21 @@ let test_kill_objective_concurrent_with_spawn_is_completable () =
     "Spawn concurrent with the kill objective counts"
     0
     (List.length (completability_errors (completability_dataset root)))
+;;
+
+let test_kill_objective_counts_only_the_characters_it_names () =
+  let errors characters =
+    let root =
+      sequence_node
+        0
+        [ `Action (spawn_action_node 1); `Objective (kill_objective_node ~characters 2) ]
+    in
+    List.length (completability_errors (completability_dataset root))
+  in
+  let other = { minimal_character_reference with id = "ownr:Character:Other:1"; key = "Other" } in
+  check int "the spawned character is one of those named" 0
+    (errors [ other; minimal_character_reference ]);
+  check int "no spawn is of the one named" 1 (errors [ other ])
 ;;
 
 let test_kill_objective_amount_exceeding_spawns_is_not_completable () =
@@ -3788,7 +3962,7 @@ let dataset_tests =
     test_case
       "Kill condition character is a reference"
       `Quick
-      test_kill_condition_character_is_a_reference;
+      test_kill_condition_characters_are_references;
     test_case
       "Nests and escalations name their references"
       `Quick
@@ -3925,6 +4099,7 @@ let dataset_tests =
     test_case "a_tiered_quest_of_bandits_only_flags_a_spawn" `Quick test_a_tiered_quest_of_bandits_only_flags_a_spawn;
     test_case "a_starting_kit_is_all_worn_at_once" `Quick test_a_starting_kit_is_all_worn_at_once;
     test_case "Run ending" `Quick test_run_ending;
+    test_case "Parked quest" `Quick test_parked_quest;
     (* Quest Completability *)
     test_case
       "Kill objective without spawn is not completable"
@@ -3955,6 +4130,8 @@ let dataset_tests =
     test_case "Strike cue timing follows loops" `Quick test_strike_cues;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
+    test_case "A ring launches straight shots without a pair shock" `Quick test_ring_projectile;
+    test_case "A scatter launches lobs that reach" `Quick test_scatter_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;
@@ -3969,6 +4146,10 @@ let dataset_tests =
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
     test_case "Drain tuning and warning cues" `Quick test_drain_tuning;
     test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
+    test_case
+      "A kill objective counts only the characters it names"
+      `Quick
+      test_kill_objective_counts_only_the_characters_it_names;
     test_case
       "Kill amount exceeding spawns is not completable"
       `Quick

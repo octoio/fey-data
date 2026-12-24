@@ -726,7 +726,7 @@ let bonus_chest_guards definitions =
 ;;
 
 (* A KillSpecific objective is only completable if enough characters of the
-   required types are spawned by actions that are not strictly after it in
+   required types (and definitions, when it names any) are spawned by actions that are not strictly after it in
    execution order. Sequence children run in order; Parallel branches run
    concurrently, so every spawn inside the same concurrent subtree counts. *)
 let quest_completability_error_messages definitions =
@@ -764,7 +764,7 @@ let quest_completability_error_messages definitions =
       let anchors =
         Option.value (List.assoc_opt anchor min_anchors_by_reference) ~default:1
       in
-      [ character_type, count * anchors ]
+      [ character, character_type, count * anchors ]
   in
   let spawn_counts (spawn : Data.Spawn_t.spawn) =
     counts_at spawn.character spawn.anchor spawn.spawn_count
@@ -775,6 +775,12 @@ let quest_completability_error_messages definitions =
     (* the least a drain pours: its fewest batches of the smallest size *)
     | `StartDrains { spawn; anchor; batch; batches; _ } ->
       counts_at spawn anchor (batch.min * batches.min)
+    (* one rises where the other fell *)
+    | `SpawnAtRemains { character; _ } ->
+      Option.to_list
+        (Option.map
+           (fun character_type -> character, character_type, 1)
+           (List.assoc_opt character character_type_by_reference))
     | _ -> []
   in
   let rec subtree_spawns (node : Data.Quest_t.quest_node_internal) =
@@ -785,10 +791,13 @@ let quest_completability_error_messages definitions =
     | `Protect { child; _ } -> subtree_spawns child
     | `Objective _ | `Wait _ -> []
   in
-  let available_count character_types available =
+  let available_count character_types characters available =
     List.fold_left
-      (fun acc (character_type, count) ->
-        if List.mem character_type character_types then acc + count else acc)
+      (fun acc (character, character_type, count) ->
+        if List.mem character_type character_types
+           && Option.fold ~none:true ~some:(List.mem character) characters
+        then acc + count
+        else acc)
       0
       available
   in
@@ -797,8 +806,8 @@ let quest_completability_error_messages definitions =
     | `Action _ | `Wait _ -> []
     | `Objective { condition; name; id; _ } ->
       (match condition with
-       | `KillSpecific { Data.Quest_t.character_types; amount; _ } ->
-         let spawned = available_count character_types available in
+       | `KillSpecific { Data.Quest_t.character_types; characters; amount; _ } ->
+         let spawned = available_count character_types characters available in
          if spawned >= amount
          then []
          else
@@ -1210,6 +1219,28 @@ let run_ending_error_messages definitions =
                "Run ending: quest %s ends the run but the board never offers it (none of its required achievements can be earned)"
                id))
       endings
+;;
+
+(* A parked quest is not in the game (quest.atd [quest_origin]), so nothing a player meets may ask for one: no
+   achievement, stage or balance names it. *)
+let parked_quest_error_messages definitions =
+  let parked =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Quest { id; entity; _ } when entity.Data.Quest_t.origin = `Parked -> Some id
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun definition ->
+      let source = Dataset.entity_reference_of_entity_definition definition in
+      Dataset.extract_entity_reference_from_entity_definition definition
+      |> List.filter_map (fun (target : Data.Common_t.entity_reference) ->
+        if List.mem target.id parked
+        then Some (Printf.sprintf "Parked quest: %s names %s, which no player can reach" source.id target.id)
+        else None))
+    definitions
 ;;
 
 let basic_attack_swing_error_messages definitions =
@@ -1668,6 +1699,58 @@ let preview_projectile_error_messages definitions =
              | None, _ -> None (* reference check *)
              | _ -> Some (Printf.sprintf "Skill %s: incompatible Preview projectile %s" s.key n.projectile.key))
           | _ -> None)
+      | _ -> [])
+    definitions
+;;
+
+(* A ring flies along lines marked from the cast on, and a body takes one shot of it: only a Straight shot has such
+   a line, and a pair shock would count the bodies the other shots of the ring hit *)
+let ring_projectile_error_messages definitions =
+  let projectiles =
+    List.filter_map
+      (function
+        | `Projectile (p : Data.Entity_t.projectile_entity_definition) -> Some (p.id, p.entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (function
+      | `Skill (s : Data.Entity_t.skill_entity_definition) ->
+        Data.Validation.ring_projectiles (`Requirement s.entity.execution_root)
+        |> List.filter_map (fun (reference : Data.Common_t.entity_reference) ->
+          match List.assoc_opt reference.id projectiles with
+          | None (* reference check *) | Some (`Straight { pair_shock = None; _ }) -> None
+          | Some _ ->
+            Some
+              (Printf.sprintf
+                 "Skill %s: a ring launches Straight projectiles without a pair shock, %s is not one"
+                 s.key reference.key))
+      | _ -> [])
+    definitions
+;;
+
+(* A scattered shot lands on the place chosen for it: only an Arc lands on a place, and it must reach the farthest one *)
+let scatter_projectile_error_messages definitions =
+  let projectiles =
+    List.filter_map
+      (function
+        | `Projectile (p : Data.Entity_t.projectile_entity_definition) -> Some (p.id, p.entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (function
+      | `Skill (s : Data.Entity_t.skill_entity_definition) ->
+        Data.Validation.scattered_projectiles (`Requirement s.entity.execution_root)
+        |> List.filter_map (fun ((reference : Data.Common_t.entity_reference), spread) ->
+          match List.assoc_opt reference.id projectiles with
+          | None (* reference check *) -> None
+          | Some (`Arc (a : Data.Projectile_t.projectile_arc)) when a.max_range >= spread -> None
+          | Some _ ->
+            Some
+              (Printf.sprintf
+                 "Skill %s: a scatter over %g units launches Arc projectiles that reach as far, %s is not one"
+                 s.key spread reference.key))
       | _ -> [])
     definitions
 ;;
@@ -2405,6 +2488,28 @@ let generator_error_messages definitions =
                               s.anchor.id))
                      wake)
           in
+          (* the guards of a nest stand in the room before it, in a crypt with several boss rooms (fey-rs #859) *)
+          let nest_guard_errors =
+            let nests =
+              if spec.generator = `Crypt && spec.maze = None && spec.sewer = None
+              then Mapgen_check.boss_rooms spec
+              else 0
+            in
+            List.filter_map
+              (fun (id, (b : Data.Generator_t.anchor_binding)) ->
+                let ordinal = Option.value b.ordinal ~default:0 in
+                if b.slot <> `NestGuard || (nests >= 2 && ordinal < nests)
+                then None
+                else
+                  Some
+                    (Printf.sprintf
+                       "Stage %s: anchor %s is bound to NestGuard %d, but its generator lays %d nests (a crypt with two or more Boss rooms)"
+                       stage_name
+                       id
+                       ordinal
+                       nests))
+              bindings
+          in
           (* a patrol circuit is a loop of a maze's paths (fey-rs #541): no other generator lays one, a maze lays at most
              [patrol_circuits], and the spawn point bound to one is a point where one monster spawns, once *)
           let patrol_errors =
@@ -2542,7 +2647,7 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ patrol_errors @ ordinal_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ nest_guard_errors @ patrol_errors @ ordinal_errors
           @ quest_errors
         | _ -> [])
       definitions
@@ -2615,6 +2720,7 @@ let validate_entity_definitions dataset =
   let anchor_scale_errors = anchor_scale_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
+  let parked_quest_errors = parked_quest_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
   let escalation_errors = escalation_error_messages (take_definitions dataset) in
   let aggro_spawn_errors = aggro_spawn_error_messages (take_definitions dataset) in
@@ -2662,8 +2768,11 @@ let validate_entity_definitions dataset =
        @ carried_body_errors
        @ anchor_scale_errors
        @ preview_projectile_error_messages (take_definitions dataset)
+       @ ring_projectile_error_messages (take_definitions dataset)
+       @ scatter_projectile_error_messages (take_definitions dataset)
        @ channel_errors
        @ run_ending_errors
+       @ parked_quest_errors
        @ rehome_errors
        @ escalation_errors
        @ aggro_spawn_errors

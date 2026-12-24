@@ -192,6 +192,17 @@ type skill_action_requirement_node = {
   child: skill_action_node_internal;
 }
 
+(* Shots one after another at places round the caster: [count] of them, [interval] seconds apart, the first as the node
+   starts; the node lasts until the last one leaves. Each lands at a random place chosen as it leaves, within [spread] units
+   of the caster, on free floor of the room it stands in (without rooms: in its sight), clear of the marks of its shots
+   still in the air. No place left: no shot. Its mark shows from then until it lands: the delay is the projectile's
+   [flight_time]. An interrupt stops the shots to come while an Animation node still runs *)
+type scatter = {
+  count: int <ocaml valid="Validation.int_between 2 100">;
+  interval: float <ocaml valid="Validation.float_min 0.05">;
+  spread: float <ocaml valid="Validation.float_min 1.">;
+}
+
 type skill_action_projectile_node = {
   ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
@@ -199,7 +210,15 @@ type skill_action_projectile_node = {
   projectile: entity_reference <ocaml valid="Validation.entity_reference_of_type `Projectile">;
   spawn_position: projectile_spawn_position;
   direction: vector3;
-}
+  (* That many shots at once, spread evenly over the full circle around the place where the caster stood when the
+     cast started (a Move before the node does not take it along). The first one flies the way the cast was aimed
+     then, so the pattern is known from the start of the cast and marked from it. A body is hit by at
+     most one shot of a ring. The projectile must be Straight, without [pair_shock]. Absent: one shot, aimed *)
+  ?ring: int option <ocaml valid="Validation.validate_ring">;
+  (* Several shots over time at places round the caster. The projectile must be an Arc that reaches [spread]; never with a
+     [ring]. Absent: one shot, aimed *)
+  ?scatter: scatter option;
+} <ocaml valid="Validation.validate_projectile_node">
 
 (* Movement of the caster (docs/systems/movement.md in fey-rs). [Dash] runs [distance] units towards the aimed
    ground point over [duration] seconds, through bodies, and ends outside them. [Blink] appears at the aimed ground
@@ -286,7 +305,8 @@ type cast_distance = {
 }
 
 (* A channelled skill: the caster stands still and the skill keeps working until the mana cannot pay the next pulse,
-   the caster moves, casts, is stunned or silenced, or cancels. [cost.mana] is the start cost, paid when the cast
+   [duration] seconds have passed, the caster moves, casts, is stunned or silenced, or cancels. An Animation node before
+   the beam is its wind-up: the line it starts on is marked from the start of the cast. [cost.mana] is the start cost, paid when the cast
    starts. Every [pulse_interval] seconds the channel pays [pulse_cost] mana (it ends when it cannot) and the
    skill's Beam projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
    the direction it started in). The cooldown starts when the channel ends. *)
@@ -294,9 +314,15 @@ type skill_channel = {
   (* The bot keeps its aim on the selected target during the channel. *)
   ?track_target: bool option;
   pulse_interval: float <ocaml valid="Validation.float_min 0.1">;
-  pulse_cost: int <ocaml valid="Validation.int_min 1">;
+  (* 0 needs a [duration]: something must end the channel *)
+  pulse_cost: int <ocaml valid="Validation.int_min 0">;
   turn_rate: float <ocaml valid="Validation.float_min 0.">;
-}
+  (* The longest it lasts, in seconds; absent = as long as the mana pays *)
+  ?duration: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  (* What a model that stages the skill plays while it is held, and once when it ends *)
+  ?hold_animation: skill_animation_key option;
+  ?end_animation: skill_animation_key option;
+} <ocaml valid="Validation.validate_channel">
 
 type charge_stage = {
   after: float <ocaml valid="Validation.float_positive">;

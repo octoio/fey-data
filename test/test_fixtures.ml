@@ -737,7 +737,8 @@ let minimal_character =
     model_family = None;
     model_key = None;
     visual_layers = None;
-    carried_prop = None
+    carried_prop = None;
+    kill_xp_share = None
   }
 ;;
 
