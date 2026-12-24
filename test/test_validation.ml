@@ -188,6 +188,10 @@ let test_balance_combat_refuses_a_diminishing_window_not_above_zero () =
     (balance_ok (combat_with (fun c -> { c with diminishing = { c.diminishing with window_secs = 0.0 } })))
 ;;
 
+let test_balance_combat_refuses_no_trap () =
+  check bool "no trap out" false (balance_ok (combat_with (fun c -> { c with traps_out = 0 })))
+;;
+
 let test_balance_combat_refuses_bad_diminishing_steps () =
   let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
   check bool "no step" false (balance_ok (steps []));
@@ -866,7 +870,7 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
@@ -874,7 +878,7 @@ module SummonControlValidationTests = struct
       lifetime;
       max_alive = None;
       controlled;
-      along = None; renews = None; under = None }
+      along = None; renews = None; doorways; under = None }
   ;;
 
   let test_validate_summon_control () =
@@ -893,7 +897,11 @@ module SummonControlValidationTests = struct
       bool
       "uncontrolled without a lifetime"
       true
-      (validate_summon_control (summon ~controlled:false ()))
+      (validate_summon_control (summon ~controlled:false ()));
+    check bool "in the doorways for a while" true (validate_summon_control (summon ~doorways:true ~lifetime:5. ()));
+    check bool "in the doorways for good" false (validate_summon_control (summon ~doorways:true ()));
+    check bool "in the doorways and steered" false
+      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()))
   ;;
 end
 
@@ -1605,6 +1613,7 @@ module ReviveHitValidationTests = struct
     ?knockback
     ?pull
     ?hook
+    ?gather
     ?mana_on_hit
     ?drain
     ?trigger_share
@@ -1624,6 +1633,7 @@ module ReviveHitValidationTests = struct
       knockback;
       pull;
       hook;
+      gather;
       mana_on_hit;
       drain;
       kind = None;
@@ -1801,6 +1811,63 @@ module ReviveHitValidationTests = struct
       (validate_hit_effect (effect ~hit_type:`Heal ~target:`Ally ~hook:3. [ scaler 5. ]))
   ;;
 
+  let circle : Data.Effect_t.effect_target_mechanic_internal =
+    `Circle { mechanic_type = `Circle; hit_count = 9; radius = 4.; inner = None; floor = None }
+  ;;
+
+  let test_gather () =
+    let damage = effect ~hit_type:`Damage ~target:`Enemy in
+    check bool "a circle gathers" true (validate_hit_effect (damage ~mechanic:circle ~gather:4. [ scaler 5. ]));
+    check bool "no gather distance" false (validate_hit_effect (damage ~mechanic:circle ~gather:0. [ scaler 5. ]));
+    check bool "a selected target has no middle" false (validate_hit_effect (damage ~gather:4. [ scaler 5. ]));
+    check bool "a gather and a pull" false
+      (validate_hit_effect (damage ~mechanic:circle ~gather:4. ~pull:3. [ scaler 5. ]));
+    check bool "a gather on a heal" false
+      (validate_hit_effect (effect ~hit_type:`Heal ~mechanic:circle ~gather:3. [ scaler 5. ]))
+  ;;
+
+  (* fey-rs#902: what a trap does happens at its place, without the body of its owner *)
+  let test_trap () =
+    let open Data.Skill_t in
+    let hit ?along mechanic : skill_action_node_internal =
+      `Hit
+        { combo_summary = None; presentation_roles = None; strike_cue = None; zone = None; subdued_impact = None;
+          skill_action_node_type = `Hit; name = "burst"; along; once = None;
+          hit_effect = effect ~hit_type:`Damage ~target:`Enemy ~mechanic [ scaler 5. ]
+        }
+    in
+    let trap child : skill_action_trap_node =
+      { skill_action_node_type = `Trap; name = "trap"; model = "jar"; flight = 0.5; arm = 1.; lifetime = 60.;
+        radius = 0.8; set_off_by = `Enemy; child }
+    in
+    let delay : skill_action_node_internal = `Delay { skill_action_node_type = `Delay; name = "wait"; delay = 1. } in
+    let sequence children : skill_action_node_internal =
+      `Sequence { skill_action_node_type = `Sequence; name = "all"; children; loop = 1 }
+    in
+    let animation : skill_action_node_internal =
+      `Animation
+        { skill_action_node_type = `Animation; name = "wave"; show_progress = false; duration = 1.; animations = [ "A" ] }
+    in
+    let cone : Data.Effect_t.effect_target_mechanic_internal =
+      `Cone { mechanic_type = `Cone; hit_count = 1; radius = 3.; angle = 60.; turned = None }
+    in
+    let ok child = validate_trap_node (trap child) in
+    check bool "a circle" true (ok (hit circle));
+    check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
+    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
+    check bool "a hit on the selected target" false (ok (hit selected));
+    check bool "a cone starts at the caster" false (ok (hit cone));
+    check bool "a hit along the aim" false (ok (hit ~along:2. circle));
+    check bool "a cast time" false (ok (sequence [ animation; hit circle ]));
+    check bool "a trap in a trap" false (ok (`Trap (trap (hit circle))));
+    let skill target_type : skill =
+      let base = Test_fixtures.minimal_skill in
+      { base with target_type; execution_root = { base.execution_root with child = `Trap (trap (hit circle)) } }
+    in
+    check bool "thrown at the ground" true (validate_skill (skill `Position));
+    check bool "thrown at an enemy" false (validate_skill (skill `Enemy))
+  ;;
+
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
     `Hit
       { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None; strike_cue = None;
@@ -1854,6 +1921,8 @@ let revive_hit_validation_tests =
     "execute and knockback", `Quick, ReviveHitValidationTests.test_execute_and_knockback;
     "pull", `Quick, ReviveHitValidationTests.test_pull;
     "hook", `Quick, ReviveHitValidationTests.test_hook;
+    "gather", `Quick, ReviveHitValidationTests.test_gather;
+    "trap", `Quick, ReviveHitValidationTests.test_trap;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
     "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
@@ -2822,6 +2891,7 @@ module TriggerValidationTests = struct
       knockback = None;
       pull = None;
       hook = None;
+      gather = None;
       mana_on_hit = None;
       drain = None;
       kind = None;
@@ -3302,6 +3372,7 @@ let () =
           ("a combat rate not above 0", `Quick, test_balance_combat_refuses_a_rate_not_above_zero);
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
+          ("no trap out", `Quick, test_balance_combat_refuses_no_trap);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);

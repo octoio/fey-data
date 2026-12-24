@@ -153,11 +153,14 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
-(* A controlled summon is steered for its lifetime, so it needs one *)
+(* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
+   steers, counts or aims *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
-  match node.controlled with
-  | Some true -> Option.is_some node.lifetime
-  | Some false | None -> true
+  let controlled = node.controlled = Some true in
+  if node.doorways = Some true
+  then
+    Option.is_some node.lifetime && (not controlled) && Option.is_none node.max_alive && Option.is_none node.along
+  else (not controlled) || Option.is_some node.lifetime
 ;;
 
 (* A dash or a retreat needs a length and a duration; the instant moves take none *)
@@ -229,6 +232,7 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map cleanse_nodes n.children
   | `Parallel n -> List.concat_map cleanse_nodes n.children
   | `Requirement n -> cleanse_nodes n.child
+  | `Trap n -> cleanse_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
   | `Interrupt _ -> []
 ;;
@@ -240,6 +244,7 @@ let rec hit_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map hit_nodes n.children
   | `Parallel n -> List.concat_map hit_nodes n.children
   | `Requirement n -> hit_nodes n.child
+  | `Trap n -> hit_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
@@ -345,6 +350,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map projectile_nodes n.children
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
+  | `Trap n -> projectile_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
@@ -355,6 +361,7 @@ let rec ring_projectiles (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map ring_projectiles n.children
   | `Parallel n -> List.concat_map ring_projectiles n.children
   | `Requirement n -> ring_projectiles n.child
+  | `Trap n -> ring_projectiles n.child
   | _ -> []
 ;;
 
@@ -427,6 +434,7 @@ let rec action_leaves (node : Skill_t.skill_action_node_internal) =
   | `Sequence n -> List.concat_map action_leaves n.children
   | `Parallel n -> List.concat_map action_leaves n.children
   | `Requirement n -> action_leaves n.child
+  | `Trap n -> action_leaves n.child
   | _ -> [ node ]
 ;;
 
@@ -533,6 +541,42 @@ let valid_triggered_release (v : Vfx_t.skill_vfx) =
       && Option.fold ~none:true ~some:valid_release_scale r.duration_scale
 ;;
 
+(* What a trap does when it goes off happens at its place, wherever its owner is: nothing that needs or starts at the
+   body of the caster. It happens at once: the sim drops the effects still to come of an owner that falls, so a delay
+   would let the fall of the owner cut the trap short *)
+let validate_trap_node (n : Skill_t.skill_action_trap_node) =
+  let at_a_place (m : Effect_t.effect_target_mechanic_internal) =
+    match m with
+    | `Circle _ | `Self _ | `Team _ -> true
+    | `Selected _ | `Rectangle _ | `Cone _ -> false
+  in
+  let rec allowed (node : Skill_t.skill_action_node_internal) =
+    match node with
+    | `Sequence n -> List.for_all allowed n.children
+    | `Parallel n -> List.for_all allowed n.children
+    | `Hit n -> n.along = None && at_a_place n.hit_effect.target_mechanic
+    | `Status n -> n.along = None && at_a_place n.status_effect.target_mechanic
+    | `Interrupt n -> at_a_place n.target_mechanic
+    | `Cleanse n -> at_a_place n.target_mechanic
+    | `Sound _ | `Bubble _ -> true
+    | `Delay _ | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
+  in
+  allowed n.child
+;;
+
+(* A trap is thrown at a point of the ground *)
+let trap_is_aimed (skill : Skill_t.skill) =
+  let rec has_trap (node : Skill_t.skill_action_node_internal) =
+    match node with
+    | `Trap _ -> true
+    | `Sequence n -> List.exists has_trap n.children
+    | `Parallel n -> List.exists has_trap n.children
+    | `Requirement n -> has_trap n.child
+    | _ -> false
+  in
+  (not (has_trap skill.execution_root.child)) || skill.target_type = `Position
+;;
+
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
@@ -543,6 +587,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(charge_strike_fits skill) skill.charge
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
+  && trap_is_aimed skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -554,8 +599,8 @@ let validate_execute_bonus (b : Effect_t.execute_bonus) = b.below > 0. && b.belo
 let drain_share (share : float option) = Option.fold ~none:true ~some:(fun d -> d > 0. && d <= 5.) share
 
 (* A revive stands up the selected dead ally: one scaler whose base is the percent (above 0, at most 100) of its
-   maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls, hooks or drains (a share in (0, 5]); a knockback, a
-   pull or a hook is a positive distance and a hit has at most one of them *)
+   maximum health and mana it returns with. Only a Damage hit executes, hits harder from behind (a factor in [1, 5]), knocks back, pulls, hooks, gathers or drains (a share in (0, 5]); a knockback, a
+   pull, a hook or a gather is a positive distance and a hit has at most one of them; only a circle has a middle to gather to *)
 let validate_hit_effect (effect : Effect_t.hit_effect) =
   let damage_only =
     effect.execute = None
@@ -563,6 +608,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.knockback = None
     && effect.pull = None
     && effect.hook = None
+    && effect.gather = None
     && effect.mana_on_hit = None
     && effect.drain = None
   in
@@ -585,10 +631,12 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     positive effect.knockback
     && positive effect.pull
     && positive effect.hook
+    && positive effect.gather
+    && (effect.gather = None || match effect.target_mechanic with `Circle _ -> true | _ -> false)
     && positive effect.mana_on_hit
     && drain_share effect.drain
     && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
-    && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook ]) <= 1
+    && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook; effect.gather ]) <= 1
     && share_ok
   | `Heal -> damage_only && share_ok
   | `Threat | `Mana -> effect.school = None && damage_only && no_share
