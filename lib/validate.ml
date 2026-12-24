@@ -1221,6 +1221,28 @@ let run_ending_error_messages definitions =
       endings
 ;;
 
+(* A parked quest is not in the game (quest.atd [quest_origin]), so nothing a player meets may ask for one: no
+   achievement, stage or balance names it. *)
+let parked_quest_error_messages definitions =
+  let parked =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Quest { id; entity; _ } when entity.Data.Quest_t.origin = `Parked -> Some id
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun definition ->
+      let source = Dataset.entity_reference_of_entity_definition definition in
+      Dataset.extract_entity_reference_from_entity_definition definition
+      |> List.filter_map (fun (target : Data.Common_t.entity_reference) ->
+        if List.mem target.id parked
+        then Some (Printf.sprintf "Parked quest: %s names %s, which no player can reach" source.id target.id)
+        else None))
+    definitions
+;;
+
 let basic_attack_swing_error_messages definitions =
   let skills =
     List.filter_map
@@ -1677,6 +1699,32 @@ let preview_projectile_error_messages definitions =
              | None, _ -> None (* reference check *)
              | _ -> Some (Printf.sprintf "Skill %s: incompatible Preview projectile %s" s.key n.projectile.key))
           | _ -> None)
+      | _ -> [])
+    definitions
+;;
+
+(* A ring flies along lines marked from the cast on, and a body takes one shot of it: only a Straight shot has such
+   a line, and a pair shock would count the bodies the other shots of the ring hit *)
+let ring_projectile_error_messages definitions =
+  let projectiles =
+    List.filter_map
+      (function
+        | `Projectile (p : Data.Entity_t.projectile_entity_definition) -> Some (p.id, p.entity)
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (function
+      | `Skill (s : Data.Entity_t.skill_entity_definition) ->
+        Data.Validation.ring_projectiles (`Requirement s.entity.execution_root)
+        |> List.filter_map (fun (reference : Data.Common_t.entity_reference) ->
+          match List.assoc_opt reference.id projectiles with
+          | None (* reference check *) | Some (`Straight { pair_shock = None; _ }) -> None
+          | Some _ ->
+            Some
+              (Printf.sprintf
+                 "Skill %s: a ring launches Straight projectiles without a pair shock, %s is not one"
+                 s.key reference.key))
       | _ -> [])
     definitions
 ;;
@@ -2616,6 +2664,7 @@ let validate_entity_definitions dataset =
   let anchor_scale_errors = anchor_scale_error_messages (take_definitions dataset) in
   let channel_errors = channel_error_messages (take_definitions dataset) in
   let run_ending_errors = run_ending_error_messages (take_definitions dataset) in
+  let parked_quest_errors = parked_quest_error_messages (take_definitions dataset) in
   let rehome_errors = rehome_error_messages (take_definitions dataset) in
   let escalation_errors = escalation_error_messages (take_definitions dataset) in
   let aggro_spawn_errors = aggro_spawn_error_messages (take_definitions dataset) in
@@ -2662,8 +2711,10 @@ let validate_entity_definitions dataset =
        @ carried_body_errors
        @ anchor_scale_errors
        @ preview_projectile_error_messages (take_definitions dataset)
+       @ ring_projectile_error_messages (take_definitions dataset)
        @ channel_errors
        @ run_ending_errors
+       @ parked_quest_errors
        @ rehome_errors
        @ escalation_errors
        @ aggro_spawn_errors

@@ -915,6 +915,13 @@ module MoveNodeValidationTests = struct
     check bool "zero" false (validate_charges (Some 0))
   ;;
 
+  let test_validate_ring () =
+    check bool "absent" true (validate_ring None);
+    check bool "eight" true (validate_ring (Some 8));
+    check bool "one is no ring" false (validate_ring (Some 1));
+    check bool "too many marks" false (validate_ring (Some 17))
+  ;;
+
   let test_share_if_some () =
     check bool "absent" true (share_if_some None);
     check bool "half" true (share_if_some (Some 0.5));
@@ -1291,6 +1298,7 @@ let presentation_validation_tests =
 let move_node_validation_tests =
   [ "validate_move_node", `Quick, MoveNodeValidationTests.test_validate_move_node;
     "validate_charges", `Quick, MoveNodeValidationTests.test_validate_charges;
+    "validate_ring", `Quick, MoveNodeValidationTests.test_validate_ring;
     "share_if_some", `Quick, MoveNodeValidationTests.test_share_if_some
   ]
 ;;

@@ -179,6 +179,12 @@ let validate_projectile_arc (p : Projectile_t.projectile_arc) = p.flight_time <=
 (* A beam never ends by itself (its channel ends it): nodes at its end would never run *)
 let validate_projectile_beam (p : Projectile_t.projectile_beam) = p.on_end = []
 
+(* A ring of shots: two at least (one is a plain shot), few enough that a client keeps the mark of each *)
+let validate_ring = function
+  | Some n -> int_between 2 16 n
+  | None -> true
+;;
+
 let validate_charges = function
   | Some n -> n >= 1
   | None -> true
@@ -325,6 +331,16 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+;;
+
+(* The projectile references of the Projectile nodes that launch a ring of shots *)
+let rec ring_projectiles (node : Skill_t.skill_action_node_internal) =
+  match node with
+  | `Projectile { ring = Some _; projectile; _ } -> [ projectile ]
+  | `Sequence n -> List.concat_map ring_projectiles n.children
+  | `Parallel n -> List.concat_map ring_projectiles n.children
+  | `Requirement n -> ring_projectiles n.child
+  | _ -> []
 ;;
 
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
