@@ -554,8 +554,7 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   allowed n.child
 ;;
 
-(* A trap is thrown at a point of the ground *)
-let trap_is_aimed (skill : Skill_t.skill) =
+let throws_trap (skill : Skill_t.skill) =
   let rec has_trap (node : Skill_t.skill_action_node_internal) =
     match node with
     | `Trap _ -> true
@@ -564,7 +563,17 @@ let trap_is_aimed (skill : Skill_t.skill) =
     | `Requirement n -> has_trap n.child
     | _ -> false
   in
-  (not (has_trap skill.execution_root.child)) || skill.target_type = `Position
+  has_trap skill.execution_root.child
+;;
+
+(* A trap is thrown at a point of the ground *)
+let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
+
+(* What shows on the one a trap holds needs a trap *)
+let held_effect_has_a_trap (skill : Skill_t.skill) =
+  match skill.vfx with
+  | Some { held = Some _; _ } -> throws_trap skill
+  | _ -> true
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -578,6 +587,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
+  && held_effect_has_a_trap skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;

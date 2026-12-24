@@ -1835,7 +1835,13 @@ module ReviveHitValidationTests = struct
       { base with target_type; execution_root = { base.execution_root with child = `Trap (trap (hit circle)) } }
     in
     check bool "thrown at the ground" true (validate_skill (skill `Position));
-    check bool "thrown at an enemy" false (validate_skill (skill `Enemy))
+    check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
+    let held : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = Some "frost/held" }
+    in
+    check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
+    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -2429,7 +2435,7 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None;
       triggered_release = None; show_all_links = None }
   ;;
 
