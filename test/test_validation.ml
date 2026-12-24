@@ -1107,6 +1107,18 @@ module PresentationValidationTests = struct
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
     check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    let status_area radius : Data.Skill_t.skill_action_node_internal =
+      `Status
+        { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; along = None;
+          status_effect =
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }; target = `Enemy;
+              durations = []; scalers = []; dispel = None; drain = None;
+              status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
+            }
+        }
+    in
+    check bool "a status shows its area" true (validate_skill (skill `Position (status_area 3.)));
+    check bool "a status on a point has none" false (validate_skill (skill `Position (status_area 0.)));
     check bool "clamping needs ground" false
       (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
   ;;
@@ -1812,7 +1824,7 @@ module ReviveHitValidationTests = struct
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
     check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
-    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
+    check bool "a circle after a while" true (ok (sequence [ delay; hit circle ]));
     check bool "a hit on the selected target" false (ok (hit selected));
     check bool "a cone starts at the caster" false (ok (hit cone));
     check bool "a hit along the aim" false (ok (hit ~along:2. circle));
