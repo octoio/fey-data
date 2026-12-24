@@ -350,7 +350,8 @@ let minimal_combat : Data.Balance_t.combat =
   { mitigation = { cap = 0.7; decay = 0.01 };
     level_difference = { damage_step = 0.03; damage_limit = 0.3 };
     attack_speed = { min = 0.25; max = 4.0 };
-    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] }
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] };
+    traps_out = 3
   }
 ;;
 
