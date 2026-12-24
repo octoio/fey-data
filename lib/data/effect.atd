@@ -180,4 +180,9 @@ type status_effect = {
   (* the share of the Health each damage tick of this application takes that heals the one who applied it, as
      hit_effect's [drain]; only on a status that ticks damage (Status_check) *)
   ?drain: float option;
+  (* true: a zone or a beam holds this application and renews it at every pulse. A pulse renews the application the
+     same caster and skill already has on the target instead of adding another; it ends [durations] after the last
+     pulse that reached the target, whatever the caster's power, so give it a Chrono duration a little longer than the
+     time between two pulses *)
+  ?pulsed: bool option;
 } <ocaml valid="Validation.validate_status_effect">

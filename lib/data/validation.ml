@@ -646,9 +646,20 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
    such hit *)
 let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
+(* What a pulse renews lasts a time of its own, one Chrono duration, and a dispel leaves nothing to renew *)
+let pulsed_is_timed (effect : Effect_t.status_effect) =
+  effect.pulsed <> Some true
+  || (effect.dispel <> Some true
+      &&
+      match effect.durations with
+      | [ { duration = `Chrono; value } ] -> value > 0.
+      | _ -> false)
+;;
+
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
   drain_share effect.drain
+  && pulsed_is_timed effect
   &&
   match effect.dispel with
   | Some true -> effect.scalers = [] && effect.durations = [] && effect.drain = None

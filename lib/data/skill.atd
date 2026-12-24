@@ -140,6 +140,8 @@ type skill_action_hit_effect_node = {
 
 type skill_action_status_effect_node = {
   ?presentation_roles: presentation_role list option;
+  (* Pulses in the same zone share a single visual for the life of this cast. *)
+  ?zone: string option;
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   status_effect: status_effect;
