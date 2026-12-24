@@ -1240,11 +1240,28 @@ let validate_drain_warning (w : Stage_t.drain_warning) =
        && ordered (-1) s.offset_ticks) w.sounds
 ;;
 
+(* The rings of a poured stage run from the inner one out: each reaches further than the one before. Every number that says
+   how much is a share; a floor's weight is any amount from 0. *)
+let validate_pour (rings : Stage_t.pour_ring list) =
+  let share n = n >= 0. && n <= 1. in
+  let ring (r : Stage_t.pour_ring) =
+    List.for_all share [ r.within; r.cover; r.sheet; r.drip; r.torch; r.pool; r.candles ]
+    && List.for_all (fun w -> Float.is_finite w && w >= 0.) r.floors
+  in
+  let rec outward = function
+    | (a : Stage_t.pour_ring) :: (b :: _ as rest) -> b.within > a.within && outward rest
+    | _ -> true
+  in
+  List.for_all ring rings && outward rings
+;;
+
 let validate_stage_look (look : Stage_t.stage_look option) =
   Option.fold ~none:true ~some:(fun (l : Stage_t.stage_look) ->
     Option.fold ~none:true ~some:(fun xs -> List.length xs = 3) l.grass
     && Option.fold ~none:true ~some:validate_drain_warning l.drain_warning
     && validate_stage_light l.light
+    && Option.fold ~none:true ~some:(fun (d : Stage_t.stage_dress) ->
+         Option.fold ~none:true ~some:validate_pour d.pour) l.dress
     && Option.fold ~none:true ~some:(fun (b : Stage_t.brazier) -> b.anchors <> []) l.brazier
     && Option.fold ~none:true ~some:(fun (w : Stage_t.water_look) -> w.stretch > 0.) l.water) look
 
