@@ -316,6 +316,8 @@ type combat = {
   attack_speed: attack_speed;
   (* the diminishing returns of crowd control *)
   diminishing: diminishing;
+  (* how many traps one character may have out at once, over all kinds: one more takes its oldest away (fey-rs #902) *)
+  traps_out: int <ocaml valid="Validation.int_min 1">;
 }
 
 type vfx_element <ocaml from="Vfx"> = abstract

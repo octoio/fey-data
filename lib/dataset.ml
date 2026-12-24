@@ -66,7 +66,7 @@ let extract_entity_reference_definition dataset : Data.Common_t.entity_reference
 ;;
 
 let extract_entity_reference_from_skill_entity
-  Data.Skill_t.{ icon_reference; execution_root; releases_status; _ }
+  Data.Skill_t.{ icon_reference; execution_root; releases_status; channel; _ }
   =
   let rec extract_entity_reference_from_skill_action_node
     (node : Data.Skill_t.skill_action_node_internal)
@@ -79,6 +79,7 @@ let extract_entity_reference_from_skill_entity
         []
         children
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
+    | `Trap { child; _ } -> extract_entity_reference_from_skill_action_node child
     | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
     | `AttackVoice _ -> []
@@ -96,6 +97,7 @@ let extract_entity_reference_from_skill_entity
   in
   [ icon_reference ]
   @ Option.to_list releases_status
+  @ Option.to_list (Option.bind channel (fun (c : Data.Skill_t.skill_channel) -> c.hold_sound))
   @ extract_entity_reference_from_skill_action_node execution_root.child
 ;;
 
@@ -156,6 +158,11 @@ let extract_entity_reference_from_projectile_entity
     | `Arc { on_impact; on_end; _ }
     | `Beam { on_impact; on_end; _ } -> on_impact, on_end
   in
+  let land_refs =
+    match projectile with
+    | `Arc { land_sound; _ } -> Option.to_list land_sound
+    | `Homing _ | `Straight _ | `Beam _ -> []
+  in
   begin
     let impact_refs =
       List.concat_map extract_entity_reference_from_projectile_impact on_impact
@@ -164,7 +171,7 @@ let extract_entity_reference_from_projectile_entity
       List.concat_map extract_entity_reference_from_projectile_impact on_end
     in
     (* model_type is now an enum, not an entity reference *)
-    impact_refs @ end_refs
+    impact_refs @ end_refs @ land_refs
   end
 ;;
 
@@ -384,6 +391,8 @@ let extract_entity_reference_from_entity_definition
           List.concat_map extract_entity_reference_from_trigger_effect p.effects)
         (Option.value entity.patches ~default:[])
     @ extract_from_option_entity_reference entity.apply_sound
+    @ extract_from_option_entity_reference entity.hold_sound
+    @ extract_from_option_entity_reference entity.end_sound
 ;;
 
 let extract_entity_reference dataset : Data.Common_t.entity_reference list =
