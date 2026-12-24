@@ -53,9 +53,13 @@ type quest_difficulty = {
   ?tier: quest_tier option;
 }
 
+(* Where a quest comes from: picked on the board, or started by its stage. A [Parked] quest is kept for later: its
+   content stays in the data and is validated, but the game does not load the quest, so nothing offers or starts it
+   (fey-rs docs/design/lore.md, "Parked"). *)
 type quest_origin =
   [ QuestBoard
   | Stage
+  | Parked
   ]
 
 (* Conditions: single event-driven checks tracked by the server. The node tree combines them. *)
