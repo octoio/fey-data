@@ -22,18 +22,10 @@ projectile.projectile_arc.on_end: built: projectile runtime executes on_end impa
 projectile.projectile_beam.on_end: for #439: beam projectiles never end by themselves and validation requires this empty
 projectile.projectile_homing.on_end: built: projectile runtime executes on_end impacts; retained for tested behavior
 quest.protect_cost.Run: default: an absent `costs` costs the run, the farm and barn quests (reader quest/tree.rs node_shape)
-quest.quest_action_apply_effects.characters: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_apply_effects.effects: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_type.ApplyEffects: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_internal.ApplyEffects: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_quiet_area.fells: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_type.QuietArea: for #859: the crypt's sisters use it once their quest is in
-quest.quest_action_internal.QuietArea: for #859: the crypt's sisters use it once their quest is in
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
 quest.quest_wait_node.bonus_achievement: default: absent unless a Wait node earns a bonus (reader quest/tree.rs:577)
 quest.quest_wait_node.optional: default: absent for a required node (reader quest/tree.rs:577)
-skill.skill.needs_status_stacks: for #859: the shuffle of the crypt's last sister uses it once she is in
 skill.skill.interruptible: default: interruptible when the field is absent (casting.rs:224)
 skill.skill_action_node_internal.Requirement: built: fey_core parses and executes Requirement nodes in skill trees
 skill.skill_experience.cooldown_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
