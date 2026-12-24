@@ -1339,7 +1339,8 @@ module ProjectileKindValidationTests = struct
       flight_time;
       max_range = 12.;
       radius = 2.;
-      arc_height = 3.
+      arc_height = 3.;
+      land_sound = None
     }
   ;;
 
@@ -1403,7 +1404,7 @@ let projectile_kind_validation_tests =
 
 module ChannelValidationTests = struct
   let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None }
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
