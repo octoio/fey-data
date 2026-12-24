@@ -123,6 +123,7 @@ let extract_entity_reference_from_trigger_effect (e : Data.Trigger_t.trigger_eff
   Option.fold ~none:[] ~some:(fun (h : Data.Effect_t.hit_effect) -> [ h.hit_sound ]) e.hit
   @ Option.fold ~none:[] ~some:(fun (s : Data.Effect_t.status_effect) -> [ s.status ]) e.status
   @ extract_from_option_entity_reference e.skill
+  @ Option.fold ~none:[] ~some:(fun (s : Data.Trigger_t.trigger_summon) -> [ s.character ]) e.summon
 ;;
 
 let extract_entity_reference_from_triggers

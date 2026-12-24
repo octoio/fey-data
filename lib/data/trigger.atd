@@ -18,6 +18,7 @@ type trigger_on =
   | DamageTaken    (* the owner took damage that was not dodged; other = the attacker *)
   | Death          (* the owner died; other = the killer (equipment and skill triggers only: statuses are gone); its effects centre on the corpse, with no selected target: a hit or status effect aimed at Selected is refused *)
   | AllyDeath      (* a living teammate of the owner died; other = the dead *)
+  | EnemyDeath     (* an enemy of the living owner died, whoever killed it; other = the dead. A creature: a structure and a nest raise none. Kill is the owner's own blow only *)
   | CastStart      (* the owner started a cast; other = its target (the owner when untargeted) *)
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
@@ -40,7 +41,37 @@ type trigger_centre =
   | Owner  (* the one who holds the trigger: an area "around you" *)
   ]
 
-(* One effect of a firing trigger: exactly one of hit, status, skill. Targets come from the effect's own
+(* A character called to the owner's side. It appears at the trigger's centre (beside the owner, or where the other party
+   stands or fell), on free ground, and is the owner's summon like one a skill called: no loot, no experience, its deeds
+   are credited to the owner. *)
+type trigger_summon = {
+  character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  (* seconds it lives *)
+  lifetime: float;
+  (* its maximum Health, as a share of the owner's *)
+  health_share: float;
+  (* its Attack Power, as a share of the damage one blow of the owner's weapon deals: a skill of its own that scales
+     1 to 1 on Attack Power deals that share *)
+  damage_share: float;
+  (* how many called by this trigger may stand per owner; at the limit the trigger does not fire *)
+  max_alive: int;
+  (* it hunts the enemy nearest to itself within this many metres and follows its owner while there is none; absent: it
+     fights beside its owner like any summon *)
+  ?seek: float option;
+} <ocaml valid="Validation.validate_trigger_summon">
+
+(* The cast that raised the trigger goes off once more: the whole skill (projectiles, areas, every hit) without its
+   movement and its summons, from where the owner stood when the cast finished, at the remembered target, point and
+   direction. No mana, no cooldown, no cast time, and it is no finished cast itself. *)
+type trigger_echo = {
+  (* seconds after the cast *)
+  delay: float;
+  (* the share of its damage, healing, wards and effects over time; any other status the owner already has on the target
+     only has its time renewed *)
+  share: float;
+} <ocaml valid="Validation.validate_trigger_echo">
+
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
@@ -53,6 +84,10 @@ type trigger_effect = {
   (* the instant Hit and Status nodes of this skill run as if cast for free by the owner; delays, animations,
      projectiles and summons are ignored *)
   ?skill: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
+  ?summon: trigger_summon option;
+  (* only on a terminal CastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
+     neither fires nor counts *)
+  ?echo: trigger_echo option;
   (* leave "other" out of the targets (a chain jump to a different character) *)
   ?exclude_other: bool option;
 } <ocaml valid="Validation.validate_trigger_effect">
@@ -90,6 +125,12 @@ type trigger = {
   ?max_range: float option;
   (* only events raised by effects of chain depth up to this one (0: direct effects only) *)
   ?max_chain: int option;
+  (* fire only on every n-th event that passed the filters above (at least 2); the count is the owner's, one per trigger *)
+  ?every: int option;
+  (* true: not for a boss as "other" (Kill, EnemyDeath) *)
+  ?skip_bosses: bool option;
+  (* true: not for a summon as "other" (Kill, EnemyDeath) *)
+  ?skip_summons: bool option;
   (* true: not raised by a tick of a status (a damage or a heal over time), whoever started it: a Hit trigger that
      answers the owner's hits only. Valid on Hit, DamageTaken, Heal and Overheal, the events a tick raises *)
   ?skip_ticks: bool option;
