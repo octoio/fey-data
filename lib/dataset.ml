@@ -205,6 +205,7 @@ let extract_entity_reference_from_quest_action
   | `SpawnAtRemains { character; remains_of; _ } -> [ character; remains_of ]
   | `Call { anchors; _ } -> anchors
   | `Rehome { character; anchor; _ } -> [ character; anchor ]
+  | `QuietArea { anchor; fells; _ } -> anchor :: fells
   | `ApplyEffects { characters; effects; _ } ->
     characters @ List.map (fun (e : Data.Effect_t.status_effect) -> e.status) effects
   | `Message _

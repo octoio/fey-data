@@ -159,6 +159,7 @@ type quest_action_type =
   | Rehome
   | SetLight
   | ApplyEffects
+  | QuietArea
   ]
 
 type quest_action = {
@@ -334,6 +335,16 @@ type quest_action_apply_effects = {
   effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
 }
 
+(* From now until the party leaves the stage nothing arrives within [radius] of [anchor]: no wave appears there, none
+   is sent after a player who stands there, and no reinforcement arrives there. The living characters of [fells] that
+   stand there go with it: no drops, no XP. *)
+type quest_action_quiet_area = {
+  action_type <json name="type">: quest_action_type;
+  anchor: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
+  radius: float <ocaml valid="Validation.float_min 1.">;
+  fells: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 0 `Character">;
+}
+
 type quest_action_internal =
   [ Spawn of quest_action_spawn
   | ActivateAnchor of quest_action_activate_anchor
@@ -352,6 +363,7 @@ type quest_action_internal =
   | Rehome of quest_action_rehome
   | SetLight of quest_action_set_light
   | ApplyEffects of quest_action_apply_effects
+  | QuietArea of quest_action_quiet_area
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Execution tree — mirrors the skill action node pattern.

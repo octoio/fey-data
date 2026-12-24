@@ -330,6 +330,7 @@ let quest_anchors (quest : Data.Quest_t.quest) : (string * bool) list =
        | `Spawn { spawn; _ } -> note spawn.anchor.id optional
        | `ActivateAnchor { anchor; _ }
        | `DeactivateAnchor { anchor; _ }
+       | `QuietArea { anchor; _ }
        | `ActivatePortalToStage { anchor; _ }
        | `ActivatePortalToQuestStage { anchor; _ } -> note anchor.id optional
        | `Call { anchors; _ } ->

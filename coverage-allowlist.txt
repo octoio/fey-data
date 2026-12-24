@@ -26,6 +26,9 @@ quest.quest_action_apply_effects.characters: for #859: the crypt's sisters use i
 quest.quest_action_apply_effects.effects: for #859: the crypt's sisters use it once their quest is in
 quest.quest_action_type.ApplyEffects: for #859: the crypt's sisters use it once their quest is in
 quest.quest_action_internal.ApplyEffects: for #859: the crypt's sisters use it once their quest is in
+quest.quest_action_quiet_area.fells: for #859: the crypt's sisters use it once their quest is in
+quest.quest_action_type.QuietArea: for #859: the crypt's sisters use it once their quest is in
+quest.quest_action_internal.QuietArea: for #859: the crypt's sisters use it once their quest is in
 quest.quest_protect_node.bonus_achievement: default: absent unless a Protect node earns a bonus (reader quest/tree.rs:577)
 quest.quest_protect_node.optional: default: absent for a required node (reader quest/tree.rs:577)
 quest.quest_wait_node.bonus_achievement: default: absent unless a Wait node earns a bonus (reader quest/tree.rs:577)
