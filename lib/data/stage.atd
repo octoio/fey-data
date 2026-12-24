@@ -47,6 +47,13 @@ type stage_dress = {
   rock_shell: bool; slab_floor: bool; door_frames: bool;
   channel_dress: bool; growth: bool
 }
+(* Colours a stage brings of its own: [swatches] join the palette its picture is drawn with, [fill] is the light of
+   its rooms in place of a torch's ember, [lantern] the light the party carries. *)
+type stage_tint = {
+  swatches: (float * float * float) list;
+  ?fill: (float * float * float) option;
+  ?lantern: (float * float * float) option
+}
 type music_scene = [ Explore | Village ]
 type drain_sound = {
   sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
@@ -70,6 +77,7 @@ type stage_look = {
   ?grass: (float * float * float) list option;
   ?water: water_look option;
   ?dress: stage_dress option;
+  ?tint: stage_tint option;
   ?pack_parent: stage_theme option;
   ?dry_step: step_surface option; ?water_step: step_surface option;
   ?wade_depth: float option <ocaml valid="Validation.float_min_if_some 0.0">;
