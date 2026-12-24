@@ -43,3 +43,4 @@ stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generat
 vfx.vfx_element.Fire: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
+skill.trap_setter.HurtAlly: for #902: the Holy trap waits for a hurt ally; read by fey_core sim/traps.rs, tested in tests/it/weapon_skills/traps.rs
