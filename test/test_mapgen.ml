@@ -104,6 +104,7 @@ let crypt : G.generator_spec =
     connections =
       { main_path = range 8 10; loops = range 1 2; maze = None; dead_ends = true; branch_len = range 1 2; branch_slack = None };
     forbidden_adjacent = Some [ { a = `Rest; b = `Boss }; { a = `Entrance; b = `Ambush } ];
+    nests_apart = None;
     pinned = Some [ { prefab = shrine; role = `Rest } ];
     party_size = Some 4;
     corridor_width = Some 8.0;
@@ -1148,6 +1149,33 @@ let test_a_nest_guard_needs_several_boss_rooms () =
   check bool "one nest keeps the pack of its room" true (refused (stage [ guard 0 ] crypt))
 ;;
 
+(* The Rust test of the same cases: mapgen/tests.rs nests_too_far_apart_for_the_map_are_refused_with_the_size_that_carries_them *)
+let test_nests_too_far_apart_for_the_map_are_refused () =
+  let side = requirement `Boss 1 1 `Huge ~path:`Branch ~placement:(placement ~min_depth:3 ()) in
+  let spec nests_apart main_path =
+    { crypt with
+      requirements =
+        replace_role
+          `Boss
+          (requirement `Boss 1 1 `Huge ~path:`MainPath ~placement:(placement ~farthest:true ~min_depth:4 ()))
+          crypt.requirements
+        @ [ side; side ];
+      connections = { crypt.connections with main_path };
+      nests_apart
+    }
+  in
+  let problem spec = Mapgen_check.nests_apart_problem spec in
+  check (option string) "not asked" None (problem (spec None (range 6 7)));
+  check (option string) "carried" None (problem (spec (Some 4) (range 6 7)));
+  check
+    (option string)
+    "too far apart"
+    (Some
+       "3 nests 5 rooms apart: a main path of 6 rooms with branches of at most 2 does not carry them, 8 would")
+    (problem (spec (Some 5) (range 6 7)));
+  check bool "a problem of the spec" true (has_problem ~substring:"nests 5 rooms apart" (spec (Some 5) (range 6 7)))
+;;
+
 let test_the_tour_of_the_bosses_has_a_range () =
   let par min max : G.par_rule =
     { boss_path = { min = 0.; max = 1. }; tour = Some { min; max } }
@@ -1410,6 +1438,7 @@ let () =
           test_case "Every binds a template lamp post only" `Quick test_every_binds_a_template_lamp_post_or_spawn_point_only;
           test_case "A gated stage needs its levers and gate pack" `Quick test_a_gated_stage_needs_its_levers_and_its_gate_pack;
           test_case "A nest guard needs several boss rooms" `Quick test_a_nest_guard_needs_several_boss_rooms;
+          test_case "Nests too far apart for the map are refused" `Quick test_nests_too_far_apart_for_the_map_are_refused;
           test_case "The tour of the bosses has a range" `Quick test_the_tour_of_the_bosses_has_a_range;
           test_case "A chest and its guard belong together" `Quick test_a_chest_and_its_guard_belong_together;
           test_case "An infeasible spec is a build error" `Quick test_an_infeasible_spec_on_a_stage_is_a_build_error;

@@ -264,6 +264,9 @@ type generator_spec = {
   requirements: room_requirement list <ocaml valid="Validation.list_min_length 1">;
   connections: connection_rules;
   ?forbidden_adjacent: role_pair list option;
+  (* The fewest rooms on the shortest way between any two Boss rooms, whatever requirement each comes from (fey-rs#859).
+     Every length of [main_path] must carry it. Absent = not bounded. *)
+  ?nests_apart: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?pinned: pinned_prefab list option;
   ?party_size: int option <ocaml valid="Validation.int_min_if_some 1">;
   ?corridor_width: float option <ocaml valid="Validation.float_min_if_some 1.">;
