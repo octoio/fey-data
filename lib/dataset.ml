@@ -371,6 +371,10 @@ let extract_entity_reference_from_entity_definition
   | `Image _
   | `Model _ -> []
   | `Status { entity; _ } ->
+    (match entity.mechanic with
+     | `Swallow { carrier = Some e; _ } -> [ e.status ]
+     | _ -> [])
+    @
     extract_entity_reference_from_triggers entity.triggers
     @ List.concat_map
         (fun (p : Data.Status_t.patch) ->

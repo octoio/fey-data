@@ -679,14 +679,14 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
   && (Option.is_some s.kind
       ||
       match s.mechanic, s.vfx with
-      | `HitOverTime _, _ | _, Some _ -> false
+      | (`HitOverTime _ | `Swallow _), _ | _, Some _ -> false
       | _, None -> true)
 ;;
 
