@@ -69,6 +69,7 @@ type skill_action_node_type =
   | Move
   | Interrupt
   | Cleanse
+  | Trap
   ]
 
 type skill_action_sequence_node = {
@@ -259,6 +260,32 @@ type skill_action_cleanse_node = {
   target: effect_target;
 }
 
+(* Who sets a trap off: an enemy of its owner, or a hurt ally of it (the owner included) *)
+type trap_setter =
+  [ Enemy
+  | HurtAlly
+  ]
+
+(* A trap thrown at the aimed ground point (docs/systems/skills.md "Traps" in fey-rs). It flies [flight] seconds, lies
+   there and arms [arm] seconds after it landed, then waits [lifetime] seconds. The first character of [set_off_by]
+   whose body touches the circle of [radius] around it sets it off: [child] runs once at that place as an effect of
+   the cast, its owner the source, and the trap is gone. A structure sets nothing off. The balance's
+   [combat.traps_out] caps how many traps of all kinds one owner has out: one more takes the oldest away.
+   [model] is the look of the trap on the ground (a key of the client's trap models).
+   [child] holds only what can happen at a place without its caster: no delay, cast time, movement, shot, summon or other
+   trap, and no line or cone, which start at the caster *)
+type skill_action_trap_node = {
+  skill_action_node_type <json name="type">: skill_action_node_type;
+  name: string;
+  model: string <ocaml valid="Validation.vfx_key">;
+  flight: float <ocaml valid="Validation.float_min 0.">;
+  arm: float <ocaml valid="Validation.float_min 0.">;
+  lifetime: float <ocaml valid="Validation.float_positive">;
+  radius: float <ocaml valid="Validation.float_positive">;
+  set_off_by: trap_setter;
+  child: skill_action_node_internal;
+} <ocaml valid="Validation.validate_trap_node">
+
 type skill_action_node_internal = 
   [ Sequence of skill_action_sequence_node
   | Parallel of skill_action_parallel_node
@@ -275,6 +302,7 @@ type skill_action_node_internal =
   | Move of skill_action_move_node
   | Interrupt of skill_action_interrupt_node
   | Cleanse of skill_action_cleanse_node
+  | Trap of skill_action_trap_node
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Skill progression: a skill earns [xp_per_use] XP for its caster each time a cast of it completes;

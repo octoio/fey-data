@@ -124,6 +124,9 @@ type damage_kind =
    [hook] (Damage hits only, not with a knockback or a pull): up to this many units a target that survives the hit is
    dragged straight toward the caster, ending at contact in front of it (the two bodies touching). It moves like a
    pull, stopped short of obstacles; a boss or a structure takes the hit but is not moved (positive).
+   [gather] (Damage hits with a Circle mechanic only, not with a knockback, a pull or a hook): up to this many units a
+   target that survives the hit is dragged toward the middle of the circle, and stops there. It moves like a pull,
+   stopped short of obstacles; a boss or a structure takes the hit but is not moved (positive).
    [mana_on_hit] (Damage hits only): mana the caster gets for each target this hit lands on (not dodged), added to
    its mana up to the maximum (positive).
    [drain] (Damage hits only): the share of the Health this hit takes from each target that heals the dealer; 1.0 = all
@@ -144,6 +147,7 @@ type hit_effect = {
   ?knockback: float option;
   ?pull: float option;
   ?hook: float option;
+  ?gather: float option;
   ?mana_on_hit: float option;
   ?drain: float option;
   ?kind: damage_kind option;
