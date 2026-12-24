@@ -576,6 +576,20 @@ module EntityValidationTests = struct
       false
       (entity_reference_list_of_type 1 `Weapon [])
   ;;
+
+  let test_validate_offered_items () =
+    let gear entity_type key = make_entity_reference ~entity_type ~key () in
+    let shell = gear `Equipment "shell" in
+    let sword = gear `Weapon "sword" in
+    let crown = gear `Equipment "crown" in
+    let ring = gear `Equipment "ring" in
+    check bool "one piece" true (validate_offered_items [ shell ]);
+    check bool "armour and a weapon" true (validate_offered_items [ shell; sword; crown ]);
+    check bool "nothing" false (validate_offered_items []);
+    check bool "four" false (validate_offered_items [ shell; sword; crown; ring ]);
+    check bool "the same twice" false (validate_offered_items [ shell; shell ]);
+    check bool "no gear" false (validate_offered_items [ gear `Skill "bolt" ])
+  ;;
 end
 
 (* File validation tests *)
@@ -1405,8 +1419,8 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?max_seconds () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; max_seconds }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1414,11 +1428,9 @@ module ChannelValidationTests = struct
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
-    check bool "no pulse cost and no longest time: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
-    check bool "no pulse cost, six seconds at most" true (valid (channel ~pulse_cost:0 ~max_seconds:6. ()));
-    check bool "both limits" true (valid (channel ~max_seconds:6. ()));
-    check bool "no time at all" false (valid (channel ~max_seconds:0. ()));
-    check bool "a negative cost" false (valid (channel ~pulse_cost:(-1) ~max_seconds:6. ()));
+    check bool "no pulse cost: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
+    check bool "no pulse cost, but a duration" true (valid (channel ~pulse_cost:0 ~duration:6. ()));
+    check bool "a duration of nothing" false (valid (channel ~duration:0. ()));
     check bool "a pulse faster than a tenth of a second" false (valid (channel ~pulse_interval:0.05 ()));
     check bool "a negative turn rate" false (valid (channel ~turn_rate:(-1.) ()))
   ;;
@@ -3096,7 +3108,10 @@ let entity_validation_tests =
       EntityValidationTests.test_entity_reference_of_type_if_some );
     ( "entity_reference_list_of_type",
       `Quick,
-      EntityValidationTests.test_entity_reference_list_of_type )
+      EntityValidationTests.test_entity_reference_list_of_type );
+    ( "validate_offered_items",
+      `Quick,
+      EntityValidationTests.test_validate_offered_items )
   ]
 ;;
 
