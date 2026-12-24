@@ -312,6 +312,30 @@ let release_status_error_messages definitions =
     definitions
 ;;
 
+(* A skill that needs [needs_status_stacks] of a status names the status, and the status can hold that many: else no
+   cast of it could ever start *)
+let needs_stacks_error_messages definitions =
+  let targets = statuses definitions in
+  List.filter_map
+    (fun (definition : entity_definition_internal) -> match definition with
+      | `Skill { key; entity = { needs_status_stacks = Some stacks; needs_status; _ }; _ } ->
+        (match needs_status with
+         | None -> Some (Printf.sprintf "Skill %s: needs_status_stacks without needs_status" key)
+         | Some target ->
+           (match List.find_opt (fun (id, _, _) -> id = target.id) targets with
+            | Some (_, _, (s : Data.Status_t.status)) when s.stack.size < stacks ->
+              Some
+                (Printf.sprintf
+                   "Skill %s: needs_status_stacks %d, but %s holds %d at most"
+                   key
+                   stacks
+                   target.id
+                   s.stack.size)
+            | _ -> None))
+      | _ -> None)
+    definitions
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -322,4 +346,5 @@ let error_messages files =
   @ drain_error_messages files
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions
+  @ needs_stacks_error_messages definitions
 ;;

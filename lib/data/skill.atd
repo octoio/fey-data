@@ -367,6 +367,8 @@ type skill = {
   ?releases_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* the caster must carry this status to cast the skill (a lunge that only follows a dive) *)
   ?needs_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
+  (* how many stacks of [needs_status] the caster must carry at least; absent = 1 *)
+  ?needs_status_stacks: int option <ocaml valid="Validation.int_min_if_some 2">;
   (* the caster may cast the skill only while its health is below this share of its maximum, in (0, 1] (a boss's
      last-stand cast; with a cooldown longer than the fight it is cast once, the first time the health is under it) *)
   ?needs_health_below: float option <ocaml valid="Validation.share_if_some">;
