@@ -36,6 +36,14 @@ let farthest r = Option.value (placement r).farthest ~default:false
 let min_depth r = Option.value (placement r).min_depth ~default:0
 let chokepoint r = Option.value (placement r).chokepoint ~default:false
 
+(* The boss rooms a layout has for certain: what the spec's hard requirements ask for *)
+let boss_rooms (spec : generator_spec) =
+  List.fold_left
+    (fun n (r : room_requirement) -> if r.role = `Boss && hard r then n + r.min else n)
+    0
+    spec.requirements
+;;
+
 (* The kinds of anchor every room of a role carries: fey-rs layout::role_anchors (role_slots), the reference *)
 let role_slots : room_role -> anchor_slot list = function
   | `Entrance -> [ `PlayerSpawn; `EntryPortal ]
@@ -204,6 +212,10 @@ let spec_problems
    | Some { boss_path = { min; max } } when min < 0. || min > max ->
      pushf "par boss_path [%g, %g]: needs 0 <= min <= max" min max
    | _ -> ());
+  (match Option.bind spec.par (fun (p : par_rule) -> p.tour) with
+   | Some { min; max } when min < 0. || min > max ->
+     pushf "par tour [%g, %g]: needs 0 <= min <= max" min max
+   | _ -> ());
   if Option.is_some spec.gates && spec.generator <> `Crypt
   then push "only a Crypt generator places gates";
   if Option.is_some spec.sewer
@@ -291,6 +303,7 @@ let slot_order : anchor_slot -> int = function
   | `ForestDeepThicket -> 20
   | `Sacrifice -> 21
   | `PatrolLoop -> 22
+  | `NestGuard -> 23
 ;;
 
 type slot_demand =
@@ -384,6 +397,7 @@ let default_role_of_slot : anchor_slot -> room_role option = function
   | `Healing
   | `Sacrifice
   | `PatrolLoop
+  | `NestGuard
   | `Lever
   | `GatePack
   | `CallSpawn

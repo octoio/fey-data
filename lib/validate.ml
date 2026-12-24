@@ -2384,6 +2384,28 @@ let generator_error_messages definitions =
                               s.anchor.id))
                      wake)
           in
+          (* the guards of a nest stand in the room before it, in a crypt with several boss rooms (fey-rs #859) *)
+          let nest_guard_errors =
+            let nests =
+              if spec.generator = `Crypt && spec.maze = None && spec.sewer = None
+              then Mapgen_check.boss_rooms spec
+              else 0
+            in
+            List.filter_map
+              (fun (id, (b : Data.Generator_t.anchor_binding)) ->
+                let ordinal = Option.value b.ordinal ~default:0 in
+                if b.slot <> `NestGuard || (nests >= 2 && ordinal < nests)
+                then None
+                else
+                  Some
+                    (Printf.sprintf
+                       "Stage %s: anchor %s is bound to NestGuard %d, but its generator lays %d nests (a crypt with two or more Boss rooms)"
+                       stage_name
+                       id
+                       ordinal
+                       nests))
+              bindings
+          in
           (* a patrol circuit is a loop of a maze's paths (fey-rs #541): no other generator lays one, a maze lays at most
              [patrol_circuits], and the spawn point bound to one is a point where one monster spawns, once *)
           let patrol_errors =
@@ -2521,7 +2543,7 @@ let generator_error_messages definitions =
                 | _ -> [])
               definitions
           in
-          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ patrol_errors @ ordinal_errors
+          spec_errors @ class_errors @ unbound_errors @ every_errors @ gate_errors @ nest_guard_errors @ patrol_errors @ ordinal_errors
           @ quest_errors
         | _ -> [])
       definitions

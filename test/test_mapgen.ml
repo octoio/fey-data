@@ -224,7 +224,7 @@ let test_par_must_not_be_upside_down () =
     true
     (has_problem
        ~substring:"par boss_path"
-       { crypt with par = Some { boss_path = { min = 200.; max = 150. } } })
+       { crypt with par = Some { boss_path = { min = 200.; max = 150. }; tour = None } })
 ;;
 
 (* ---- quest demands ---- *)
@@ -1135,6 +1135,28 @@ let test_a_gated_stage_needs_its_levers_and_its_gate_pack () =
        (errors (prefabs @ [ lever; pack; elsewhere; stage_definition [ "Lever"; "GatePack"; "Pack" ] (Some wrong) ])))
 ;;
 
+let test_a_nest_guard_needs_several_boss_rooms () =
+  let guard n = anchor_definition (Printf.sprintf "Guard%d" n) (Some (binding `NestGuard n)) in
+  let branch = requirement `Boss 1 1 `Huge ~path:`Branch ~placement:(placement ~min_depth:3 ()) in
+  let nests = { crypt with requirements = crypt.requirements @ [ branch; branch ] } in
+  let stage guards spec =
+    errors (prefabs @ guards @ [ stage_definition (List.map key_of guards) (Some spec) ])
+  in
+  let refused = mentions ~substring:"is bound to NestGuard" in
+  check (list string) "one before each of three nests" [] (stage [ guard 0; guard 1; guard 2 ] nests);
+  check bool "no fourth" true (refused (stage [ guard 3 ] nests));
+  check bool "one nest keeps the pack of its room" true (refused (stage [ guard 0 ] crypt))
+;;
+
+let test_the_tour_of_the_bosses_has_a_range () =
+  let par min max : G.par_rule =
+    { boss_path = { min = 0.; max = 1. }; tour = Some { min; max } }
+  in
+  let problem min max = has_problem ~substring:"par tour" { crypt with par = Some (par min max) } in
+  check bool "a range" false (problem 200. 300.);
+  check bool "upside down" true (problem 300. 200.)
+;;
+
 let test_a_chest_and_its_guard_belong_together () =
   let chest = chest_definition "Chest" "Guards" (Some (binding `Chest 0)) in
   let guards = anchor_definition "Guards" (Some (binding `ChestGuard 0)) in
@@ -1387,6 +1409,8 @@ let () =
           test_case "Ordinals must be contiguous" `Quick test_ordinals_must_be_contiguous;
           test_case "Every binds a template lamp post only" `Quick test_every_binds_a_template_lamp_post_or_spawn_point_only;
           test_case "A gated stage needs its levers and gate pack" `Quick test_a_gated_stage_needs_its_levers_and_its_gate_pack;
+          test_case "A nest guard needs several boss rooms" `Quick test_a_nest_guard_needs_several_boss_rooms;
+          test_case "The tour of the bosses has a range" `Quick test_the_tour_of_the_bosses_has_a_range;
           test_case "A chest and its guard belong together" `Quick test_a_chest_and_its_guard_belong_together;
           test_case "An infeasible spec is a build error" `Quick test_an_infeasible_spec_on_a_stage_is_a_build_error;
           test_case "A missing prefab is an error" `Quick test_a_missing_prefab_is_an_error;
