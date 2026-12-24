@@ -2789,7 +2789,8 @@ let strike_skill_definition key ~strikes ~hit_delay =
           projectile = minimal_entity_reference;
           spawn_position =
             { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
-          direction = minimal_vector3
+          direction = minimal_vector3;
+          ring = None
         }
   in
   let base = minimal_skill in
@@ -2964,7 +2965,8 @@ let channel_skill_definition key ~beam_key ~cast_distance =
           };
         spawn_position =
           { position_type = `Character; position = minimal_vector3; offset = minimal_vector3 };
-        direction = minimal_vector3
+        direction = minimal_vector3;
+        ring = None
       }
   in
   let base = minimal_skill in
@@ -3004,6 +3006,52 @@ let test_preview_projectile () =
             { s.entity with target_type = `Position; execution_root = { root with child } });
        check int "channel previews its beam" 0 (List.length (errors `None s.entity.channel));
        check int "no beam as a ground preview" 1 (List.length (errors `Position None))
+     | _ -> fail "expected a launch")
+;;
+
+let test_ring_projectile () =
+  let _, def = channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. in
+  let beam = snd (beam_definition "Ray" 10.) in
+  match def with
+  | `Skill s ->
+    let root = s.entity.execution_root in
+    (match root.child with
+     | `Projectile n ->
+       let errors ring projectile =
+         let child = `Projectile { n with ring } in
+         let entity = { s.entity with execution_root = { root with child } } in
+         List.length (Validate.ring_projectile_error_messages [ projectile; `Skill { s with entity } ])
+       in
+       let straight pair_shock =
+         match beam with
+         | `Projectile ({ entity = `Beam b; _ } as p) ->
+           `Projectile
+             { p with
+               entity =
+                 `Straight
+                   { Data.Projectile_t.metadata = b.metadata;
+                     projectile_type = `Straight;
+                     model = b.model;
+                     lifetime = 1.;
+                     spawn_offset = b.spawn_offset;
+                     max_hit_count = 99;
+                     extra_hits_from_levels = [];
+                     pair_shock;
+                     on_impact = b.on_impact;
+                     on_end = [];
+                     vfx = None;
+                     speed = 16.;
+                     max_range = 8.;
+                     radius = 0.25
+                   }
+             }
+         | _ -> fail "expected a beam"
+       in
+       check int "a ring of straight shots" 0 (errors (Some 8) (straight None));
+       check int "no ring of beams" 1 (errors (Some 8) beam);
+       check int "no pair shock in a ring" 1
+         (errors (Some 8) (straight (Some { Data.Projectile_t.radius = 3.; impact = [] })));
+       check int "one aimed beam is no ring" 0 (errors None beam)
      | _ -> fail "expected a launch")
 ;;
 
@@ -3914,6 +3962,7 @@ let dataset_tests =
     test_case "Strike cue timing follows loops" `Quick test_strike_cues;
     test_case "A striking basic attack has a hit_delay" `Quick test_a_striking_basic_attack_has_a_hit_delay;
     test_case "A preview uses compatible projectile geometry" `Quick test_preview_projectile;
+    test_case "A ring launches straight shots without a pair shock" `Quick test_ring_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;
