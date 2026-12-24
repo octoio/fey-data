@@ -158,9 +158,9 @@ let test_every_carrier_of_an_application_is_found () =
       min_amount = None; min_amount_share = None;
       status = None;
       min_stacks = None; max_range = None;
-      kind = None; max_chain = None; skip_ticks = None; repeats = None;
+      kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; card_combo = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; card_combo = None } ]
     }
   in
   pinned (skill_with "T" ~triggers:[ trigger ] minimal_skill.execution_root.child) [ swift, -1 ];
@@ -278,7 +278,7 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None;
+            exclude_other = None; summon = None; echo = None;
             card_combo = None
           }
         ];

@@ -696,8 +696,23 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        [ Option.is_some effect.hit
        ; Option.is_some effect.status
        ; Option.is_some effect.skill
+       ; Option.is_some effect.summon
+       ; Option.is_some effect.echo
        ])
   = 1
+;;
+
+(* A trigger's summon lives for a while, has some Health, and at least one may stand *)
+let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
+  float_positive summon.lifetime
+  && float_positive summon.health_share
+  && float_min 0. summon.damage_share
+  && int_min 1 summon.max_alive
+  && Option.fold ~none:true ~some:float_positive summon.seek
+;;
+
+let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
+  float_min 0. echo.delay && float_positive echo.share
 ;;
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
@@ -714,6 +729,8 @@ let validate_patch (patch : Status_t.patch) =
   let pulse (e : Trigger_t.trigger_effect) =
     e.card_combo = None
     && e.exclude_other = None
+    && e.summon = None
+    && e.echo = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -759,9 +776,16 @@ let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
   not (Option.value ~default:0 trigger.repeats > 0 && trigger.terminal = Some true)
 ;;
 
+(* An echo repeats the cast that raised the trigger, so only a finished cast has one; terminal: an echo starts no other *)
+let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
+  List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.echo) trigger.effects
+  || (trigger.on = `CastFinish && trigger.terminal = Some true)
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
-   filter; skip_ticks only on the events a tick raises; a Death trigger aims at no Selected *)
+   filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -777,7 +801,11 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && (Option.is_none trigger.status || trigger.on = `StatusApplied)
   && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
   && (Option.is_none trigger.min_stacks || Option.is_some trigger.status)
+  && Option.fold ~none:true ~some:(int_min 2) trigger.every
+  && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)
+      || List.mem trigger.on [ `Kill; `EnemyDeath ])
   && death_aims_at_no_selected trigger
+  && echo_answers_a_finished_cast trigger
   && repeats_need_a_running_chain trigger
 ;;
 
