@@ -79,6 +79,7 @@ let extract_entity_reference_from_skill_entity
         []
         children
     | `Requirement { child; _ } -> extract_entity_reference_from_skill_action_node child
+    | `Trap { child; _ } -> extract_entity_reference_from_skill_action_node child
     | `Animation _ -> []
     | `Sound { sound; _ } -> [ sound ]
     | `AttackVoice _ -> []
