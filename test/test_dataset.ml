@@ -1103,7 +1103,7 @@ let test_nest_and_escalation_name_their_references () =
   in
   check int "a portal names its anchor and its stage" 2 (refs (portal None));
   check int "a portal at remains also names the character it opens on" 3
-    (refs (portal (Some (reference `Character))))
+    (refs (portal (Some [ reference `Character ])))
 ;;
 
 let test_merchant_keeper_is_a_reference () =

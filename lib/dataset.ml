@@ -194,7 +194,7 @@ let extract_entity_reference_from_quest_action
   | `DeactivateAnchor { anchor; _ }
   | `ActivatePortalToQuestStage { anchor; _ } -> [ anchor ]
   | `ActivatePortalToStage { anchor; destination; remains_of; _ } ->
-    anchor :: destination :: Option.to_list remains_of
+    anchor :: destination :: Option.value ~default:[] remains_of
   | `StartEscalation { nest; spawn; _ } -> [ nest; spawn ]
   | `StartDrains { anchor; spawn; call_anchor; flanker; flanker_arrives_under; _ } ->
     let arrival =
