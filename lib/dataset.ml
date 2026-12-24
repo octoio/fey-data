@@ -174,7 +174,7 @@ let extract_entity_reference_from_quest_condition
   (condition : Data.Quest_t.quest_condition_internal)
   =
   match condition with
-  | `KillSpecific { character; _ } -> Option.fold ~none:[] ~some:(fun x -> [ x ]) character
+  | `KillSpecific { characters; _ } -> Option.value ~default:[] characters
   | `RemainingAtMost { characters; _ } -> characters
   | `LitAtLeast { anchors; _ } -> anchors
   | `PickQuest _

@@ -983,15 +983,15 @@ let test_status_ramp_and_decay_round_trip () =
   check bool "an empty list is not" false (Data.Validation.validate_stack_magnitudes (Some []))
 ;;
 
-let test_kill_condition_character_is_a_reference () =
+let test_kill_condition_characters_are_references () =
   let reference =
     { minimal_entity_reference with Data.Common_t.entity_type = `Character }
   in
-  let condition character =
+  let condition characters =
     `KillSpecific
       { Data.Quest_t.condition_type = `KillSpecific;
         character_types = [ `Slime ];
-        character;
+        characters;
         amount = 1
       }
   in
@@ -1002,10 +1002,11 @@ let test_kill_condition_character_is_a_reference () =
     (List.length (Dataset.extract_entity_reference_from_quest_condition (condition None)));
   check
     int
-    "A kill condition with a character names it"
-    1
+    "A kill condition with characters names each"
+    2
     (List.length
-       (Dataset.extract_entity_reference_from_quest_condition (condition (Some reference))))
+       (Dataset.extract_entity_reference_from_quest_condition
+          (condition (Some [ reference; { reference with id = "other" } ]))))
 ;;
 
 
@@ -2414,7 +2415,7 @@ let completability_errors dataset =
     validated.errors
 ;;
 
-let kill_objective_node ?(amount = 1) id =
+let kill_objective_node ?(amount = 1) ?characters id =
   { Data.Quest_t.node_type = `Objective;
     id;
     name = "kill";
@@ -2424,7 +2425,7 @@ let kill_objective_node ?(amount = 1) id =
       `KillSpecific
         { Data.Quest_t.condition_type = `KillSpecific;
           character_types = [ `Adventurer ];
-          character = None;
+          characters;
           amount
         }
   }
@@ -3301,6 +3302,21 @@ let test_kill_objective_concurrent_with_spawn_is_completable () =
     (List.length (completability_errors (completability_dataset root)))
 ;;
 
+let test_kill_objective_counts_only_the_characters_it_names () =
+  let errors characters =
+    let root =
+      sequence_node
+        0
+        [ `Action (spawn_action_node 1); `Objective (kill_objective_node ~characters 2) ]
+    in
+    List.length (completability_errors (completability_dataset root))
+  in
+  let other = { minimal_character_reference with id = "ownr:Character:Other:1"; key = "Other" } in
+  check int "the spawned character is one of those named" 0
+    (errors [ other; minimal_character_reference ]);
+  check int "no spawn is of the one named" 1 (errors [ other ])
+;;
+
 let test_kill_objective_amount_exceeding_spawns_is_not_completable () =
   let root =
     sequence_node
@@ -3748,7 +3764,7 @@ let dataset_tests =
     test_case
       "Kill condition character is a reference"
       `Quick
-      test_kill_condition_character_is_a_reference;
+      test_kill_condition_characters_are_references;
     test_case
       "Nests and escalations name their references"
       `Quick
@@ -3928,6 +3944,10 @@ let dataset_tests =
       test_a_kill_objective_may_lean_on_the_least_the_drains_pour;
     test_case "Drain tuning and warning cues" `Quick test_drain_tuning;
     test_case "A drain arrival needs a flanker" `Quick test_a_drain_arrival_needs_a_flanker;
+    test_case
+      "A kill objective counts only the characters it names"
+      `Quick
+      test_kill_objective_counts_only_the_characters_it_names;
     test_case
       "Kill amount exceeding spawns is not completable"
       `Quick

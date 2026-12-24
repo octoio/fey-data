@@ -726,7 +726,7 @@ let bonus_chest_guards definitions =
 ;;
 
 (* A KillSpecific objective is only completable if enough characters of the
-   required types are spawned by actions that are not strictly after it in
+   required types (and definitions, when it names any) are spawned by actions that are not strictly after it in
    execution order. Sequence children run in order; Parallel branches run
    concurrently, so every spawn inside the same concurrent subtree counts. *)
 let quest_completability_error_messages definitions =
@@ -764,7 +764,7 @@ let quest_completability_error_messages definitions =
       let anchors =
         Option.value (List.assoc_opt anchor min_anchors_by_reference) ~default:1
       in
-      [ character_type, count * anchors ]
+      [ character, character_type, count * anchors ]
   in
   let spawn_counts (spawn : Data.Spawn_t.spawn) =
     counts_at spawn.character spawn.anchor spawn.spawn_count
@@ -775,6 +775,12 @@ let quest_completability_error_messages definitions =
     (* the least a drain pours: its fewest batches of the smallest size *)
     | `StartDrains { spawn; anchor; batch; batches; _ } ->
       counts_at spawn anchor (batch.min * batches.min)
+    (* one rises where the other fell *)
+    | `SpawnAtRemains { character; _ } ->
+      Option.to_list
+        (Option.map
+           (fun character_type -> character, character_type, 1)
+           (List.assoc_opt character character_type_by_reference))
     | _ -> []
   in
   let rec subtree_spawns (node : Data.Quest_t.quest_node_internal) =
@@ -785,10 +791,13 @@ let quest_completability_error_messages definitions =
     | `Protect { child; _ } -> subtree_spawns child
     | `Objective _ | `Wait _ -> []
   in
-  let available_count character_types available =
+  let available_count character_types characters available =
     List.fold_left
-      (fun acc (character_type, count) ->
-        if List.mem character_type character_types then acc + count else acc)
+      (fun acc (character, character_type, count) ->
+        if List.mem character_type character_types
+           && Option.fold ~none:true ~some:(List.mem character) characters
+        then acc + count
+        else acc)
       0
       available
   in
@@ -797,8 +806,8 @@ let quest_completability_error_messages definitions =
     | `Action _ | `Wait _ -> []
     | `Objective { condition; name; id; _ } ->
       (match condition with
-       | `KillSpecific { Data.Quest_t.character_types; amount; _ } ->
-         let spawned = available_count character_types available in
+       | `KillSpecific { Data.Quest_t.character_types; characters; amount; _ } ->
+         let spawned = available_count character_types characters available in
          if spawned >= amount
          then []
          else

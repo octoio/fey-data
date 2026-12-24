@@ -73,8 +73,8 @@ type quest_condition_type =
 type quest_condition_kill_specific = {
   condition_type <json name="type">: quest_condition_type;
   character_types: character_type list <ocaml valid="Validation.list_min_length 1">;
-  (* when set, only kills of this character definition count (the type must still match) *)
-  ?character: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Character">;
+  (* when set, only kills of these character definitions count (the type must still match) *)
+  ?characters: entity_reference list option <ocaml valid="Validation.entity_reference_list_of_type_if_some `Character">;
   amount: int <ocaml valid="Validation.int_min 1">;
 }
 
