@@ -1103,7 +1103,26 @@ let test_nest_and_escalation_name_their_references () =
   in
   check int "a portal names its anchor and its stage" 2 (refs (portal None));
   check int "a portal at remains also names the character it opens on" 3
-    (refs (portal (Some [ reference `Character ])))
+    (refs (portal (Some [ reference `Character ])));
+  check int "quieting an area names its anchor and who falls with it" 2
+    (refs
+       (`QuietArea
+           { Data.Quest_t.action_type = `QuietArea;
+             anchor = reference `Anchor;
+             radius = 12.;
+             fells = [ reference `Character ]
+           }));
+  check int "an effect on characters names them" 2
+    (refs
+       (`ApplyEffects
+           { Data.Quest_t.action_type = `ApplyEffects;
+             characters = [ reference `Character; reference `Character ];
+             effects = []
+           }));
+  check int "an offer names its items" 1
+    (refs
+       (`OfferItems
+           { Data.Quest_t.action_type = `OfferItems; items = [ reference `Equipment ] }))
 ;;
 
 let test_merchant_keeper_is_a_reference () =

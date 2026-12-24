@@ -209,7 +209,7 @@ let spec_problems
           (role_name pin.role))
     (Option.value spec.pinned ~default:[]);
   (match spec.par with
-   | Some { boss_path = { min; max } } when min < 0. || min > max ->
+   | Some { boss_path = { min; max }; _ } when min < 0. || min > max ->
      pushf "par boss_path [%g, %g]: needs 0 <= min <= max" min max
    | _ -> ());
   (match Option.bind spec.par (fun (p : par_rule) -> p.tour) with
