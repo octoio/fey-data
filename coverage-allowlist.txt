@@ -34,10 +34,6 @@ skill.skill_experience.power_per_level: default: when the field is absent (progr
 skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
-stage.stage_look.tint: for #896: the maze of the wax boss brings its own colours (reader stage_look.rs tint)
-stage.stage_tint.fill: for #896: the maze of the wax boss brings its own colours (reader stage_look.rs tint)
-stage.stage_tint.lantern: for #896: the maze of the wax boss brings its own colours (reader stage_look.rs tint)
-stage.stage_tint.swatches: for #896: the maze of the wax boss brings its own colours (reader stage_look.rs tint)
 stage.stage_prop.scale: default: absent = the model at its own size (reader render_props.rs spawn_decor)
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
 trigger.trigger_centre.Other: default: an absent centre is Other, the other party of the event (fey_core sim/triggers.rs run_trigger_effects)
