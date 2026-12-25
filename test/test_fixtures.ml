@@ -634,6 +634,7 @@ let minimal_status =
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
     break_burst = None;
+    way_out = None;
     triggers = None;
     patches = None;
     vfx = None;
