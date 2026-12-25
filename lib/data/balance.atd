@@ -11,6 +11,7 @@ type stat_affix <ocaml from="Affix"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
 type light_look <ocaml from="Quest"> = abstract
+type gloom <ocaml from="Stage"> = abstract
 type int_range <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
@@ -401,6 +402,8 @@ type light_look_def = {
   sun: (float * float) <ocaml valid="Validation.sun_angles">;
   ?sky: (float * float * float) option <ocaml valid="Validation.colour_share_if_some">;
   ~dark: bool;
+  (* The gloom a [dark] look brings; none: the stage's own, if any *)
+  ?gloom: gloom option;
 }
 
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
