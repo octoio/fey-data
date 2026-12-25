@@ -161,7 +161,7 @@ let test_every_carrier_of_an_application_is_found () =
       min_stacks = None; max_range = None;
       kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; card_combo = None; whole = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = None } ]
     }
   in
   pinned (skill_with "T" ~triggers:[ trigger ] minimal_skill.execution_root.child) [ swift, -1 ];
@@ -256,7 +256,7 @@ let test_a_control_status_owns_no_duration () =
    | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
    | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
   check int "a Control status too" 1
-    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; possess_hostile = None; swap_guard = None }) ]));
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; possess_hostile = None; swap_guard = None; windup_secs = None }) ]));
   check int "a StatChange status may own one" 0
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
 ;;
@@ -279,8 +279,8 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None; summon = None; echo = None;
-            card_combo = None; whole = None
+            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None;
+            card_combo = None
           }
         ];
       vfx = "fire/zone"; shelter = None }
@@ -306,10 +306,51 @@ let test_only_a_damage_tick_can_be_drained () =
   | other -> fail (Printf.sprintf "%d errors for a drain on a stat change" (List.length other))
 ;;
 
+(* fey-rs#967: a mark says which element a cast left on its owner *)
+let test_a_mark_is_one_element_that_stays () =
+  let mark ?duration ?(decay = false) key kind =
+    match status key key `AttackPower with
+    | `Status ({ entity; _ } as d) ->
+      let stack = { entity.stack with decay = Some decay } in
+      `Status { d with entity = { entity with kind; duration; stack } }
+    | other -> other
+  in
+  let imbues marks =
+    let trigger : Data.Trigger_t.trigger =
+      { key = "leaves-it"; text = None; on = `CastFinish; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; max_chain = None; skip_ticks = None;
+        every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; max_range = None; label_skill = None;
+        terminal = Some true;
+        effects =
+          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None;
+              imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
+              card_combo = None; whole = None } ] }
+    in
+    let owner =
+      match status "Blade" "Blade" `AttackPower with
+      | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with triggers = Some [ trigger ] } }
+      | other -> other
+    in
+    check int "every mark is a reference of its owner" (List.length marks)
+      (List.length (Gamedata.Dataset.extract_entity_reference_from_entity_definition owner));
+    List.length (Gamedata.Status_check.imbue_error_messages (files (owner :: marks)))
+  in
+  let fire = mark "FireMark" (Some `Fire) in
+  check int "two elements" 0 (imbues [ fire; mark "FrostMark" (Some `Frost) ]);
+  check int "one element twice" 2 (imbues [ fire; mark "EmberMark" (Some `Fire) ]);
+  check int "no element" 1 (imbues [ mark "Blank" None ]);
+  check int "Physical is none" 1 (imbues [ mark "Iron" (Some `Physical) ]);
+  check int "it runs out" 1 (imbues [ mark ~duration:5. "Brief" (Some `Fire) ]);
+  check int "it fades" 1 (imbues [ mark ~decay:true "Fading" (Some `Fire) ])
+;;
+
 let test_only_swap_with_source_accepts_a_guard () =
   let swap_guard = Some { Data.Status_t.effects = [ effect "Ward" 1. ]; recall_fraction = 0.2 } in
   let accepts mode =
-    let mechanic = `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard } in
+    let windup_secs = if mode = `Shuffle then None else Some 2.0 in
+    let mechanic =
+      `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard; windup_secs }
+    in
     Data.Validation.validate_status { minimal_status with mechanic }
   in
   check bool "swap" true (accepts `SwapWithSource);
@@ -317,9 +358,28 @@ let test_only_swap_with_source_accepts_a_guard () =
   check bool "dominate" false (accepts `Dominate)
 ;;
 
+(* H209 (fey-rs #565): a takeover's wind-up is its status's: Dominate and SwapWithSource name a positive one,
+   Shuffle none *)
+let test_a_takeover_names_its_windup () =
+  let valid mode windup_secs =
+    let mechanic =
+      `Control
+        { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None; windup_secs }
+    in
+    Data.Validation.validate_status { minimal_status with mechanic }
+  in
+  check bool "dominate with 2 s" true (valid `Dominate (Some 2.0));
+  check bool "swap with 2 s" true (valid `SwapWithSource (Some 2.0));
+  check bool "dominate without" false (valid `Dominate None);
+  check bool "swap of 0 s" false (valid `SwapWithSource (Some 0.0));
+  check bool "shuffle without" true (valid `Shuffle None);
+  check bool "shuffle with" false (valid `Shuffle (Some 2.0))
+;;
+
 let test_release_status () =
   let control mode =
-    `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None }
+    let windup_secs = if mode = `Shuffle then None else Some 2.0 in
+    `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None; windup_secs }
   in
   let check_target key mechanic expected =
     let target =
@@ -348,6 +408,7 @@ let () =
     [ ( "status_check",
         [ test_case "Release requires Dominate" `Quick test_release_status;
           test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
+          test_case "A takeover names its wind-up" `Quick test_a_takeover_names_its_windup;
           test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
           test_case "A mechanism named after a stat is caught" `Quick test_a_mechanism_named_after_a_stat_is_caught;
           test_case "Gain and loss are two meanings" `Quick test_a_status_applied_as_gain_and_loss_is_two_meanings;
@@ -356,6 +417,7 @@ let () =
           test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails;
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
           test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
+          test_case "A mark is one element that stays" `Quick test_a_mark_is_one_element_that_stays;
           test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
         ] )
     ]

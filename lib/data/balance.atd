@@ -10,6 +10,8 @@ type quality_type <ocaml from="Quality"> = abstract
 type stat_affix <ocaml from="Affix"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
+type light_look <ocaml from="Quest"> = abstract
+type gloom <ocaml from="Stage"> = abstract
 type int_range <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
@@ -200,6 +202,10 @@ type threat = {
   timeout_secs: float <ocaml valid="Validation.float_positive">;
   (* the seconds a hit to or from a boss keeps it in that fight (the leash rule) *)
   boss_fight_secs: float <ocaml valid="Validation.float_positive">;
+  (* how far above the table's highest threat a Taunt puts its taunter, as a multiplier (1.1: 10% above) *)
+  taunt_lead: float <ocaml valid="Validation.float_positive">;
+  (* the seconds a monster whose last attacker vanished searches for it before its fight ends *)
+  search_secs: float <ocaml valid="Validation.float_positive">;
 }
 
 (* What a kill drops, how many cards a pick offers and how close one stands to loot a corpse (#38) *)
@@ -217,6 +223,8 @@ type loot = {
   reward_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
   (* the lowest rarity of that book (fey-rs#791) *)
   reward_book_quality: quality_type;
+  (* the best rarity a skill book's raise lifts an offered skill to *)
+  raise_cap: quality_type;
   (* the drop table whose unlocked equipment and weapons the merchant stocks and commissions and an armour cache
      rolls, with or without a merchant in the world (fey-rs#791) *)
   gear_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
@@ -268,11 +276,15 @@ type revive = {
   mana_fraction: float <ocaml valid="Validation.float_share">;
   (* the share of its maximum health a reviver must have to start a revive, and pays when it completes *)
   cost_fraction: float <ocaml valid="Validation.float_share">;
+  (* how close, in metres on the ground, a reviver must stand to the fallen player to start a revive *)
+  range: float <ocaml valid="Validation.float_positive">;
 }
 
 type globe = {
   (* how long a health globe lies before it fades, in seconds *)
   lifetime_secs: float <ocaml valid="Validation.float_positive">;
+  (* how close, in metres, a player's centre must come to a globe to pick it up *)
+  touch_radius: float <ocaml valid="Validation.float_positive">;
 }
 
 type survival = {
@@ -314,6 +326,8 @@ type diminishing = {
   (* the share of its duration the 1st, 2nd, ... application of one kind of crowd control within the window
      keeps; an application past the list is resisted *)
   steps: float list <ocaml valid="Validation.validate_diminishing_steps">;
+  (* the share of its duration a Stun, Root or Silence keeps on a boss, after the steps *)
+  boss_scale: float <ocaml valid="Validation.float_share">;
 }
 
 type combat = {
@@ -360,6 +374,19 @@ type hero_bare = {
   haircolor: string;
 }
 
+(* The rules of the quest conditions that stay the same on every stage (fey-rs H209 of #565) *)
+type quest_rules = {
+  (* how long lighting a lamp post takes, in seconds *)
+  light_secs: float <ocaml valid="Validation.float_positive">;
+  (* a living nest this close to a lamp post keeps it from being lit, in metres *)
+  smother_radius: float <ocaml valid="Validation.float_positive">;
+  (* how far a lit lamp post lights the ground, in metres: the client draws it, and a generated boardwalk keeps
+     every plank within it of a post *)
+  post_range: float <ocaml valid="Validation.float_positive">;
+  (* how far ahead along an escort's route the party leads, beyond the escort's own proximity limit, in metres *)
+  lead_clearance: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The options of a hero's born look (fey-rs H202 of #565), the layer keys of the hero pack's `hero.look.json`, in its
    order: the hairs, the beards with the bodies each fits, the skins with the hair colours allowed on each, and the bare
    look. A hero or companion is rolled from them and a saved look is checked against them; the fey-rs client checks
@@ -402,6 +429,24 @@ type director_pacing = {
   pack_spread: float <ocaml valid="Validation.float_nonnegative">;
 } <ocaml valid="Validation.validate_director_pacing">
 
+(* What a light look a quest sends a stage to is (fey-rs H205 of #565): the stage's own light moved. Its brightness (the
+   sun as [moon], the shade as [ambient], the lamps) is a share of the stage's; its colours and the sun's angles
+   ([sun]: elevation and turn, in degrees) are the look's own; [sky] replaces the stage's sky when set; [dark] turns
+   the stage dark, as the Mire, with the party's lanterns. *)
+type light_look_def = {
+  look: light_look;
+  moon: float <ocaml valid="Validation.float_nonnegative">;
+  ambient: float <ocaml valid="Validation.float_nonnegative">;
+  lamps: float <ocaml valid="Validation.float_nonnegative">;
+  moon_colour: (float * float * float) <ocaml valid="Validation.colour_share">;
+  ambient_colour: (float * float * float) <ocaml valid="Validation.colour_share">;
+  sun: (float * float) <ocaml valid="Validation.sun_angles">;
+  ?sky: (float * float * float) option <ocaml valid="Validation.colour_share_if_some">;
+  ~dark: bool;
+  (* The gloom a [dark] look brings; none: the stage's own, if any *)
+  ?gloom: gloom option;
+}
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -418,6 +463,8 @@ type balance = {
   nest_speed_per_level: float <ocaml valid="Validation.float_nonnegative">;
   (* the pace of the wave director *)
   director: director_pacing;
+  (* the four light looks a quest can send a stage to, each once *)
+  light_looks: light_look_def list <ocaml valid="Validation.validate_light_looks">;
   (* Maximum derived Health for a priority healer add. Absent = 100. *)
   ?priority_add_max_health: float option <ocaml valid="Validation.float_min_if_some 0.">;
   ?ward_factions: faction list option;
@@ -455,4 +502,6 @@ type balance = {
   combat: combat;
   (* the options of a hero's born look (fey-rs H202 of #565) *)
   hero_look: hero_look;
+  (* the lamp post and escort rules every quest shares (fey-rs H209 of #565) *)
+  quest_rules: quest_rules;
 }

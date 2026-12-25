@@ -72,6 +72,27 @@ let validate_hero_look (look : Balance_t.hero_look) =
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
 
+(* A colour as shares of red, green and blue, each within 0..1. *)
+let colour_share ((r, g, b) : float * float * float) = List.for_all (float_between 0. 1.) [ r; g; b ]
+
+let colour_share_if_some = function
+  | None -> true
+  | Some c -> colour_share c
+;;
+
+(* A sun over the horizon (elevation 0..90 degrees) turned at most half a turn either way. *)
+let sun_angles ((elevation, turn) : float * float) = float_between 0. 90. elevation && float_between (-180.) 180. turn
+
+(* The hero sees farther in no gloom than in the deepest (fey-rs H205 of #565). *)
+let validate_gloom (g : Stage_t.gloom) = g.sight_near <= g.sight_far
+
+(* Each of the four light looks a quest can name is said once (fey-rs H205 of #565). *)
+let validate_light_looks (defs : Balance_t.light_look_def list) =
+  let looks = List.map (fun (d : Balance_t.light_look_def) -> d.look) defs in
+  List.for_all (fun l -> List.length (List.filter (( = ) l) looks) = 1) [ `Sunset; `Dusk; `Lamplit; `Night ]
+  && List.length looks = 4
+;;
+
 (* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
 let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
@@ -788,10 +809,15 @@ let curse_shells_named (e : Curse_t.curse_effect) =
   Option.value e.shells ~default:0 > 0 = Option.is_some e.shell_status
 ;;
 
+(* A rank that leaves bombs says what its bomb is, and a rank that leaves none says no bomb (fey-rs H208 of #565) *)
+let curse_bomb_named (e : Curse_t.curse_effect) = Option.value e.volatile ~default:0. > 0. = Option.is_some e.bomb
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
-  n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
+  n >= 1
+  && n <= 4
+  && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e && curse_bomb_named e) ranks
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
@@ -833,6 +859,11 @@ let validate_status (s : Status_t.status) =
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
+  && (match s.mechanic with
+      | `Control { mode = `Dominate | `SwapWithSource; windup_secs; _ } ->
+        Option.fold ~none:false ~some:float_positive windup_secs
+      | `Control { mode = `Shuffle; windup_secs; _ } -> Option.is_none windup_secs
+      | _ -> true)
   && (Option.is_some s.kind
       ||
       match s.mechanic, s.vfx with
@@ -864,9 +895,13 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.skill
        ; Option.is_some effect.summon
        ; Option.is_some effect.echo
+       ; Option.is_some effect.spread
+       ; Option.is_some effect.imbue
        ])
   = 1
   && (Option.is_none effect.whole || Option.is_some effect.skill)
+  && (effect.imbued <> Some true
+      || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
 
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
@@ -879,6 +914,15 @@ let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
 
 let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
   float_min 0. echo.delay && float_positive echo.share
+;;
+
+(* A stack that ticks for nothing carries no wound *)
+let validate_trigger_spread (spread : Trigger_t.trigger_spread) = spread.scalers <> []
+
+let validate_trigger_imbue (imbue : Trigger_t.trigger_imbue) =
+  let ids = List.map (fun (r : Common_t.entity_reference) -> r.id) imbue.marks in
+  imbue.marks <> []
+  && List.length ids = List.length (List.sort_uniq compare ids)
 ;;
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
@@ -894,6 +938,9 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.exclude_other = None
     && e.summon = None
     && e.echo = None
+    && e.spread = None
+    && e.imbue = None
+    && e.imbued = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -953,10 +1000,19 @@ let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
   || (trigger.on = `CastFinish && trigger.terminal = Some true)
 ;;
 
+(* Only a hit has others struck by the same blow, and only a finished cast has an element to leave *)
+let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
+  List.for_all
+    (fun (e : Trigger_t.trigger_effect) ->
+      (Option.is_none e.spread || trigger.on = `Hit) && (Option.is_none e.imbue || trigger.on = `CastFinish))
+    trigger.effects
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied and Hit, and min_stacks only with a status
    filter; skip_ticks only on the events a tick raises, skip_bosses on a Hit and the death of another, skip_summons
-   and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo answers a finished cast *)
+   and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo answers a finished cast, and so
+   does an imbue; a spread answers a hit *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -978,6 +1034,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && (Option.is_none trigger.hurt_by_owner || trigger.on = `EnemyDeath)
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
+  && spread_and_imbue_have_their_event trigger
   && repeats_need_a_running_chain trigger
 ;;
 
@@ -1001,13 +1058,15 @@ let stat_attribute (stat : Stat_t.stat_type) =
   | _ -> false
 ;;
 
-(* The keys of the triggers of one owner are unique *)
+(* The keys of the triggers of one owner are unique, and one with an imbued hit has the imbue that gives it its kind *)
 let validate_triggers (triggers : Trigger_t.trigger list option) =
   match triggers with
   | None -> true
   | Some triggers ->
     let keys = List.map (fun (t : Trigger_t.trigger) -> t.key) triggers in
+    let any what = List.exists (fun (t : Trigger_t.trigger) -> List.exists what t.effects) triggers in
     List.length keys = List.length (List.sort_uniq compare keys)
+    && ((not (any (fun e -> e.imbued = Some true))) || any (fun e -> Option.is_some e.imbue))
 ;;
 
 (* A trigger's card sentence: present and not blank *)

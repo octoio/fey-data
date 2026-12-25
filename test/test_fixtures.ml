@@ -320,7 +320,8 @@ let minimal_progression : Data.Balance_t.progression =
 ;;
 
 let minimal_threat : Data.Balance_t.threat =
-  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
+  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0;
+    taunt_lead = 1.1; search_secs = 5.0 }
 ;;
 
 (* A reference of [kind] to the minimal entity of that kind ("ownr:<Kind>:Minimal<Kind>:1") *)
@@ -336,14 +337,15 @@ let minimal_loot : Data.Balance_t.loot =
     personal_book = minimal_ref `SkillBook "SkillBook";
     reward_table = minimal_ref `DropTable "DropTable";
     gear_table = minimal_ref `DropTable "DropTable";
-    reward_book_quality = `Rare
+    reward_book_quality = `Rare;
+    raise_cap = `Rare
   }
 ;;
 
 let minimal_survival : Data.Balance_t.survival =
   { flask = { charges = 3; heal_fraction = 0.4; heal_secs = 2.0; cooldown_secs = 10.0 };
-    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5 };
-    globe = { lifetime_secs = 20.0 }
+    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5; range = 3.0 };
+    globe = { lifetime_secs = 20.0; touch_radius = 1.2 }
   }
 ;;
 
@@ -351,7 +353,7 @@ let minimal_combat : Data.Balance_t.combat =
   { mitigation = { cap = 0.7; decay = 0.01 };
     level_difference = { damage_step = 0.03; damage_limit = 0.3 };
     attack_speed = { min = 0.25; max = 4.0 };
-    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] };
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25]; boss_scale = 0.5 };
     traps_out = 3
   }
 ;;
@@ -402,6 +404,36 @@ let minimal_hero_look : Data.Balance_t.hero_look =
     skins = [ { key = "skin.fair"; haircolors = [ "haircolor.brown" ] } ];
     bare = { hair = "hair.bald"; beard = "beard.none"; skin = "skin.fair"; haircolor = "haircolor.brown" }
   }
+;;
+
+(* The Mire's gloom *)
+let minimal_gloom : Data.Stage_t.gloom =
+  { levels = 10.;
+    gain_seconds = 0.8;
+    clear_seconds = 0.5;
+    sight_far = 24.;
+    sight_near = 2.5;
+    sight_soft = 1.;
+    shade_max = 1.;
+    hide_shade = 0.95
+  }
+;;
+
+(* The shipped light looks: the four a quest can name, each once *)
+let minimal_light_looks : Data.Balance_t.light_look_def list =
+  let look look ~moon ~ambient ~lamps ~moon_colour ~ambient_colour ~sun ?sky ?(dark = false) ?gloom () =
+    { Data.Balance_t.look; moon; ambient; lamps; moon_colour; ambient_colour; sun; sky; dark; gloom }
+  in
+  [ look `Sunset ~moon:0.8 ~ambient:0.85 ~lamps:1.75 ~moon_colour:(1.0, 0.80, 0.58)
+      ~ambient_colour:(0.50, 0.52, 0.56) ~sun:(18., 20.) ();
+    look `Dusk ~moon:0.4 ~ambient:0.8 ~lamps:3.0 ~moon_colour:(0.90, 0.50, 0.34)
+      ~ambient_colour:(0.38, 0.43, 0.62) ~sun:(8., 20.) ~sky:(0.075, 0.106, 0.220) ();
+    look `Lamplit ~moon:0.5 ~ambient:(4. /. 9.) ~lamps:4.5 ~moon_colour:(0.55, 0.65, 0.95)
+      ~ambient_colour:(0.30, 0.38, 0.62) ~sun:(50., 26.) ~sky:(0.075, 0.106, 0.220) ();
+    look `Night ~moon:0.3 ~ambient:(1. /. 3.) ~lamps:1.0 ~moon_colour:(0.55, 0.65, 0.95)
+      ~ambient_colour:(0.20, 0.28, 0.55) ~sun:(50., 26.) ~sky:(0.030, 0.042, 0.090) ~dark:true
+      ~gloom:minimal_gloom ()
+  ]
 ;;
 
 let minimal_balance =
@@ -455,7 +487,9 @@ let minimal_balance =
       };
     survival = minimal_survival;
     combat = minimal_combat;
-    hero_look = minimal_hero_look
+    hero_look = minimal_hero_look;
+    quest_rules = { light_secs = 1.5; smother_radius = 2.5; post_range = 10.0; lead_clearance = 3.0 };
+    light_looks = minimal_light_looks
   }
 ;;
 
@@ -559,7 +593,8 @@ let minimal_curse =
           price_multiplier = None;
           shells = None;
           shell_status = None;
-          volatile = None
+          volatile = None;
+          bomb = None
         }
       ]
   }
@@ -956,7 +991,8 @@ let minimal_projectile_homing =
     on_end = [];
     vfx = None;
     speed = 10.0;
-    rotation_speed = 180.0
+    rotation_speed = 180.0;
+    radius = 0.25
   }
 ;;
 
