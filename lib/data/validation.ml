@@ -67,6 +67,24 @@ let validate_hero_look (look : Balance_t.hero_look) =
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
 
+(* A colour as shares of red, green and blue, each within 0..1. *)
+let colour_share ((r, g, b) : float * float * float) = List.for_all (float_between 0. 1.) [ r; g; b ]
+
+let colour_share_if_some = function
+  | None -> true
+  | Some c -> colour_share c
+;;
+
+(* A sun over the horizon (elevation 0..90 degrees) turned at most half a turn either way. *)
+let sun_angles ((elevation, turn) : float * float) = float_between 0. 90. elevation && float_between (-180.) 180. turn
+
+(* Each of the four light looks a quest can name is said once (fey-rs H205 of #565). *)
+let validate_light_looks (defs : Balance_t.light_look_def list) =
+  let looks = List.map (fun (d : Balance_t.light_look_def) -> d.look) defs in
+  List.for_all (fun l -> List.length (List.filter (( = ) l) looks) = 1) [ `Sunset; `Dusk; `Lamplit; `Night ]
+  && List.length looks = 4
+;;
+
 (* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
 let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 

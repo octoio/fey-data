@@ -2415,6 +2415,15 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    (* fey-rs H205 of #565: what each light look is, a quest only names it *)
+    let looks f = balance_ok { Test_fixtures.minimal_balance with light_looks = f Test_fixtures.minimal_light_looks } in
+    let first = List.hd Test_fixtures.minimal_light_looks in
+    check bool "the four looks" true (looks Fun.id);
+    check bool "a look missing" false (looks List.tl);
+    check bool "a look twice" false (looks (fun l -> first :: List.tl l @ [ first ]));
+    check bool "a colour past full" false (looks (fun l -> { first with moon_colour = (1.2, 0.5, 0.5) } :: List.tl l));
+    check bool "a sun under the ground" false (looks (fun l -> { first with sun = (-5., 20.) } :: List.tl l));
+    check bool "a sky past full" false (looks (fun l -> { first with sky = Some (0., 0., 2.) } :: List.tl l));
     let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
     check bool "the shipped pace" true (pace Fun.id);
     check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));

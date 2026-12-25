@@ -403,6 +403,22 @@ let minimal_hero_look : Data.Balance_t.hero_look =
   }
 ;;
 
+(* The shipped light looks: the four a quest can name, each once *)
+let minimal_light_looks : Data.Balance_t.light_look_def list =
+  let look look ~moon ~ambient ~lamps ~moon_colour ~ambient_colour ~sun ?sky ?(dark = false) () =
+    { Data.Balance_t.look; moon; ambient; lamps; moon_colour; ambient_colour; sun; sky; dark }
+  in
+  [ look `Sunset ~moon:0.8 ~ambient:0.85 ~lamps:1.75 ~moon_colour:(1.0, 0.80, 0.58)
+      ~ambient_colour:(0.50, 0.52, 0.56) ~sun:(18., 20.) ();
+    look `Dusk ~moon:0.4 ~ambient:0.8 ~lamps:3.0 ~moon_colour:(0.90, 0.50, 0.34)
+      ~ambient_colour:(0.38, 0.43, 0.62) ~sun:(8., 20.) ~sky:(0.075, 0.106, 0.220) ();
+    look `Lamplit ~moon:0.5 ~ambient:(4. /. 9.) ~lamps:4.5 ~moon_colour:(0.55, 0.65, 0.95)
+      ~ambient_colour:(0.30, 0.38, 0.62) ~sun:(50., 26.) ~sky:(0.075, 0.106, 0.220) ();
+    look `Night ~moon:0.3 ~ambient:(1. /. 3.) ~lamps:1.0 ~moon_colour:(0.55, 0.65, 0.95)
+      ~ambient_colour:(0.20, 0.28, 0.55) ~sun:(50., 26.) ~sky:(0.030, 0.042, 0.090) ~dark:true ()
+  ]
+;;
+
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
     projectile_absorbed_fx = None;
@@ -446,7 +462,8 @@ let minimal_balance =
     personal = { oath_broken = { status = minimal_ref `Status "Status"; durations = [] } };
     survival = minimal_survival;
     combat = minimal_combat;
-    hero_look = minimal_hero_look
+    hero_look = minimal_hero_look;
+    light_looks = minimal_light_looks
   }
 ;;
 
