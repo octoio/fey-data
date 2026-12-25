@@ -348,6 +348,26 @@ type hero_bare = {
   haircolor: string;
 }
 
+(* How close a player must stand to use an anchor of each kind, in metres from its centre (fey-rs H209 of #565). A
+   zone's reach is its radius and a corpse's is loot.loot_range. *)
+type interact = {
+  (* how far outside an interactive anchor's reach the interact key still works: a zone's radius, a lamp post's,
+     a shrine's, a lever's or a chest's reach below *)
+  margin: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a lamp post (a post is a point) *)
+  lamp_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a shrine, a sacrifice shrine's too; a merchant's stall is used from it and the margin *)
+  shrine_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a gate's lever *)
+  lever_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a chest *)
+  chest_reach: float <ocaml valid="Validation.float_positive">;
+  (* how close to a portal a player uses it, with no margin *)
+  portal_range: float <ocaml valid="Validation.float_positive">;
+  (* how close to the quest board a player opens it, with no margin *)
+  board_range: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The rules of the quest conditions that stay the same on every stage (fey-rs H209 of #565) *)
 type quest_rules = {
   (* how long lighting a lamp post takes, in seconds *)
@@ -474,4 +494,6 @@ type balance = {
   hero_look: hero_look;
   (* the lamp post and escort rules every quest shares (fey-rs H209 of #565) *)
   quest_rules: quest_rules;
+  (* how close a player uses an anchor of each kind (fey-rs H209 of #565) *)
+  interact: interact;
 }

@@ -213,6 +213,19 @@ let test_balance_refuses_quest_rules_not_above_zero () =
   check bool "a lead clearance of 0" false (rules (fun r -> { r with lead_clearance = 0.0 }))
 ;;
 
+(* H209 (#565 on fey-rs): the interact reaches are positive *)
+let test_balance_refuses_an_interact_reach_not_above_zero () =
+  let reach f = balance_ok { shipped_balance with interact = f shipped_balance.interact } in
+  check bool "the shipped reaches" true (reach Fun.id);
+  check bool "a margin of 0" false (reach (fun r -> { r with margin = 0.0 }));
+  check bool "a lamp reach of 0" false (reach (fun r -> { r with lamp_reach = 0.0 }));
+  check bool "a shrine reach of 0" false (reach (fun r -> { r with shrine_reach = 0.0 }));
+  check bool "a lever reach of 0" false (reach (fun r -> { r with lever_reach = 0.0 }));
+  check bool "a chest reach of 0" false (reach (fun r -> { r with chest_reach = 0.0 }));
+  check bool "a portal range of 0" false (reach (fun r -> { r with portal_range = 0.0 }));
+  check bool "a board range of 0" false (reach (fun r -> { r with board_range = 0.0 }))
+;;
+
 let test_balance_combat_refuses_bad_diminishing_steps () =
   let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
   check bool "no step" false (balance_ok (steps []));
@@ -3208,6 +3221,7 @@ let () =
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
           ("quest rules not above 0", `Quick, test_balance_refuses_quest_rules_not_above_zero);
+          ("an interact reach not above 0", `Quick, test_balance_refuses_an_interact_reach_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
