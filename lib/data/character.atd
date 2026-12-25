@@ -199,9 +199,9 @@ type character =
     ?level_growth: level_growth option;
     (* Normal (absent), Strong or Boss: drop tables gate and tilt their rewards by it *)
     ?rank: monster_rank option;
-    (* The share of a kill's XP this monster pays, for one of several bosses that are one fight's worth together;
-       absent = all of it *)
-    ?kill_xp_share: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_open_share">;
+    (* The share of a kill's XP this monster pays, for one of several bosses that are one fight's worth together; 0: a
+       part of another's fight, its kill pays nothing at all, no loot either. Absent = all of it *)
+    ?kill_xp_share: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_share_below_one">;
     (* What the director (fey-rs docs/systems/director.md) pays in credits to spawn this monster in a wave; absent =
        fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Strong, Boss or nest. *)
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;
@@ -233,6 +233,9 @@ type character =
     (* true: the character fights but never leaves its place: it is placed exactly, never walks and is not pushed,
        pulled or carried (a structure never does either, and has no brain). Absent = false. *)
     ?rooted: bool option;
+    (* true, of a [rooted] character only: nothing from outside the room it stands in reaches it, harm or help (it cannot
+       step out of a line through a doorway). A stage without rooms: no bound. Absent = false. *)
+    ?own_room_only: bool option;
     (* true: the character is background life: other characters walk through it (and it keeps apart from the other
        ambient bodies by the soft push), it has no name, shows a health bar only once hurt, has no mark on the small
        map, and takes its id from its own range so that it never renumbers the fight. Only Folk or Neutral (a monster

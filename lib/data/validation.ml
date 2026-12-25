@@ -13,6 +13,7 @@ let float_share (x : float) = float_positive x && x <= 1.
 
 (* An open share: above 0 and below 1 *)
 let float_open_share (x : float) = float_positive x && x < 1.
+let float_share_below_one (x : float) = x = 0. || float_open_share x
 
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
@@ -510,6 +511,7 @@ let valid_presentation (skill : Skill_t.skill) =
   let compatible (role, (node : Skill_t.skill_action_node_internal)) =
     match role, node with
     | `Preview, `Hit n -> preview n.hit_effect.target_mechanic
+    | `Preview, `Status n -> preview n.status_effect.target_mechanic
     | `Preview, `Interrupt n -> preview n.target_mechanic
     | `Preview, `Bubble n -> ground && n.radius > 0.
     | `Preview, `Projectile _ -> ground || (skill.target_type = `None && Option.is_some skill.channel)
@@ -553,8 +555,7 @@ let valid_triggered_release (v : Vfx_t.skill_vfx) =
 ;;
 
 (* What a trap does when it goes off happens at its place, wherever its owner is: nothing that needs or starts at the
-   body of the caster. It happens at once: the sim drops the effects still to come of an owner that falls, so a delay
-   would let the fall of the owner cut the trap short *)
+   body of the caster. It may take its time (a Delay): the sim runs it to its end, also when the owner falls *)
 let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   let at_a_place (m : Effect_t.effect_target_mechanic_internal) =
     match m with
@@ -569,14 +570,13 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
     | `Status n -> n.along = None && at_a_place n.status_effect.target_mechanic
     | `Interrupt n -> at_a_place n.target_mechanic
     | `Cleanse n -> at_a_place n.target_mechanic
-    | `Sound _ | `Bubble _ -> true
-    | `Delay _ | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
+    | `Delay _ | `Sound _ | `Bubble _ -> true
+    | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
   in
   allowed n.child
 ;;
 
-(* A trap is thrown at a point of the ground *)
-let trap_is_aimed (skill : Skill_t.skill) =
+let throws_trap (skill : Skill_t.skill) =
   let rec has_trap (node : Skill_t.skill_action_node_internal) =
     match node with
     | `Trap _ -> true
@@ -585,7 +585,17 @@ let trap_is_aimed (skill : Skill_t.skill) =
     | `Requirement n -> has_trap n.child
     | _ -> false
   in
-  (not (has_trap skill.execution_root.child)) || skill.target_type = `Position
+  has_trap skill.execution_root.child
+;;
+
+(* A trap is thrown at a point of the ground *)
+let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
+
+(* What shows on the one a trap holds needs a trap *)
+let held_effect_has_a_trap (skill : Skill_t.skill) =
+  match skill.vfx with
+  | Some { held = Some _; _ } -> throws_trap skill
+  | _ -> true
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -599,6 +609,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
+  && held_effect_has_a_trap skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -657,9 +668,20 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
    such hit *)
 let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
+(* What a pulse renews lasts a time of its own, one Chrono duration, and a dispel leaves nothing to renew *)
+let pulsed_is_timed (effect : Effect_t.status_effect) =
+  effect.pulsed <> Some true
+  || (effect.dispel <> Some true
+      &&
+      match effect.durations with
+      | [ { duration = `Chrono; value } ] -> value > 0.
+      | _ -> false)
+;;
+
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
   drain_share effect.drain
+  && pulsed_is_timed effect
   &&
   match effect.dispel with
   | Some true -> effect.scalers = [] && effect.durations = [] && effect.drain = None
@@ -1028,9 +1050,10 @@ let validate_character_body (c : Character_t.character) =
     (not (flag c.rooted))
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
+  let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

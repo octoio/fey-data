@@ -737,7 +737,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None; rota = None; rooted = None }
+    kill_xp_share = None; rota = None; rooted = None; own_room_only = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -1204,7 +1204,8 @@ let minimal_anchor_merchant keeper : Data.Anchor_t.anchor_merchant =
     sell_fraction = 0.2;
     commission_price = 1;
     stock = { size = 1; rarity = weights; kinds = { equipment = 1; weapon = 1 } };
-    showcase = { rarity = weights }
+    showcase = { rarity = weights };
+    grateful = { extra_stock = 2; discount = 0.1 }
   }
 ;;
 
