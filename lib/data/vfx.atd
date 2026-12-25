@@ -40,8 +40,9 @@ type called_vfx = {
    - [release]: on the caster at the landing tick (a dash or blink: at the point it left from)
    - [impact]: on every character this skill hits (a blink or dash: at the arrival point)
    - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph)
-   - [held]: on the one that set the skill's trap off, for as long as the crowd control of the trap holds it; beside
-     the effect of the status itself. Only for a skill that throws a trap
+   - [held]: on a body for as long as a status of the skill is on it, beside the effect of the status itself: on the
+     one that set the skill's trap off, while the crowd control of the trap holds it; for a skill that throws none, on
+     whom it puts its status. Only for a skill that throws a trap or puts a status on someone
    - [called]: on the body the skill calls into the world. Only for a skill that calls one *)
 type skill_vfx = {
   (* Absent: no triggered swing. By default only the first link draws. *)

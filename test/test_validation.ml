@@ -1960,7 +1960,33 @@ module ReviveHitValidationTests = struct
         area = None; held = Some "frost/held"; called = None }
     in
     check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
-    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
+    check bool "held by nothing" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held });
+    let puts_a_status : skill =
+      let base = Test_fixtures.minimal_skill in
+      let status_effect : Data.Effect_t.status_effect =
+        { target_mechanic = `Selected { mechanic_type = `Selected };
+          target = `Enemy;
+          durations = [];
+          scalers = [];
+          status = Test_fixtures.minimal_ref `Status "Status";
+          dispel = None;
+          drain = None;
+          pulsed = None
+        }
+      in
+      let child =
+        `Status
+          { Data.Skill_t.presentation_roles = None;
+            zone = None;
+            skill_action_node_type = `Status;
+            name = "status";
+            status_effect;
+            along = None
+          }
+      in
+      { base with vfx = Some held; execution_root = { base.execution_root with child } }
+    in
+    check bool "on whom the skill puts its status" true (validate_skill puts_a_status)
   ;;
 
   let test_called_effect_needs_a_body () =
