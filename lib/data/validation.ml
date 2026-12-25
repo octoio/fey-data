@@ -154,9 +154,11 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
 ;;
 
 (* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
-   steers, counts or aims *)
+   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive] *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   let controlled = node.controlled = Some true in
+  Option.fold ~none:true ~some:(fun group -> group <> "" && Option.is_some node.max_alive) node.group
+  &&
   if node.doorways = Some true
   then
     Option.is_some node.lifetime && (not controlled) && Option.is_none node.max_alive && Option.is_none node.along

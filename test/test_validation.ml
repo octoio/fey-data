@@ -870,13 +870,14 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled ?doorways () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways ?max_alive ?group () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
       position_offset = make_vector3 0. 0. 0.;
       lifetime;
-      max_alive = None;
+      max_alive;
+      group;
       controlled;
       along = None; renews = None; doorways; under = None }
   ;;
@@ -901,7 +902,10 @@ module SummonControlValidationTests = struct
     check bool "in the doorways for a while" true (validate_summon_control (summon ~doorways:true ~lifetime:5. ()));
     check bool "in the doorways for good" false (validate_summon_control (summon ~doorways:true ()));
     check bool "in the doorways and steered" false
-      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()))
+      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()));
+    check bool "one of a group" true (validate_summon_control (summon ~max_alive:1 ~group:"sentry" ()));
+    check bool "a group nobody counts" false (validate_summon_control (summon ~group:"sentry" ()));
+    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()))
   ;;
 end
 
