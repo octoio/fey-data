@@ -31,33 +31,43 @@ type effect_target_mechanic_selected = {
   mechanic_type <json name="type">: effect_target_mechanic_type;
 }
 
+(* [inner]: only what stands at least that far from the centre (a ring; below [radius]).
+   [floor], here and on a Rectangle: the harm comes out of the floor. It keeps to the room its caster stands in (a stage
+   without rooms: no bound) and reaches nobody who stands on a shelter (a patch with [shelter], status.atd). *)
 type effect_target_mechanic_circle = {
   mechanic_type <json name="type">: effect_target_mechanic_type;
   hit_count: int <ocaml valid="Validation.int_min 1">;
   radius: float;
-}
+  ?inner: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  ?floor: bool option;
+} <ocaml valid="Validation.validate_circle">
 
 (* A strip [width] wide and [height] long. It starts at the CASTER and runs towards the selected target or the aim
    point (the caster's facing when there is neither); [from_target] starts it at the selected target instead and runs
    it on away from the caster, along the caster-to-target direction (what lies beyond the target; a trigger's line
-   through the enemies behind its "other"). Without a selected target, [from_target] changes nothing *)
+   through the enemies behind its "other"). Without a selected target, [from_target] changes nothing.
+   [row] lays it along the stage's z axis instead, whatever the aim: its middle is that many metres to the +x side of
+   the caster and it runs [height] / 2 both ways (one row of a floor). [floor]: as a Circle's *)
 type effect_target_mechanic_rectangle = {
   mechanic_type <json name="type">: effect_target_mechanic_type;
   hit_count: int <ocaml valid="Validation.int_min 1">;
   width: float;
   height: float;
   ?from_target: bool option;
+  ?row: float option <ocaml valid="Validation.finite_if_some">;
+  ?floor: bool option;
 }
 
 (* A wedge of a circle with its tip on the CASTER: the characters within [radius] whose bearing from the caster is
    within half the [angle] (full opening in degrees) of the axis. The axis points at the selected target or the aim
-   point (the caster's facing when there is neither); [behind] turns it round to the opposite way (a tail sweep) *)
+   point (the caster's facing when there is neither); [turned] turns it by that many degrees to the caster's right
+   (180: behind the caster, a tail sweep; negative: to the left) *)
 type effect_target_mechanic_cone = {
   mechanic_type <json name="type">: effect_target_mechanic_type;
   hit_count: int <ocaml valid="Validation.int_min 1">;
   radius: float <ocaml valid="Validation.float_min 0.">;
   angle: float <ocaml valid="Validation.float_between 1. 360.">;
-  ?behind: bool option;
+  ?turned: float option <ocaml valid="Validation.turned_if_some">;
 }
 
 type effect_target_mechanic_internal =
@@ -131,6 +141,8 @@ type damage_kind =
    its mana up to the maximum (positive).
    [drain] (Damage hits only): the share of the Health this hit takes from each target that heals the dealer; 1.0 = all
    of it (above 0, at most 5).
+   [drain_to_summoner] (only with [drain]): true: what the hit steals heals the one who called the dealer, not the dealer.
+   A dealer nobody called heals itself. Absent = false.
    [kind]: the family of this hit when it differs from its owner's. Absent: the kind of the skill or status whose
    node, trigger or tick it is, else Physical (a hit of an item's trigger). *)
 type hit_effect = {
@@ -150,6 +162,7 @@ type hit_effect = {
   ?gather: float option;
   ?mana_on_hit: float option;
   ?drain: float option;
+  ?drain_to_summoner: bool option;
   ?kind: damage_kind option;
   (* only in a trigger's effects, on a Damage or Heal hit, in (0, 2]: the hit adds this share of the raw amount
      (before mitigation, after the attacker's own factors, crit included) of the hit that fired the trigger to

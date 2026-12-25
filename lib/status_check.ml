@@ -162,6 +162,23 @@ let direction_error_messages definitions applied =
                 (Option.get family)
             ]
           | _ -> [])
+      | `DamageDealt { factor; _ } ->
+        let own =
+          if List.mem_assoc id applied
+          then
+            [ Printf.sprintf
+                "Status %s is applied with scalers: the factor on damage dealt is the status's own"
+                key
+            ]
+          else []
+        in
+        let picture =
+          match factor > 1., picture_family status with
+          | true, Some "debuff" | false, Some "buff" ->
+            [ Printf.sprintf "Status %s: its picture says the opposite of its factor on damage dealt" key ]
+          | _ -> []
+        in
+        own @ picture
       | _ -> [])
     (statuses definitions)
 ;;
@@ -312,6 +329,59 @@ let release_status_error_messages definitions =
     definitions
 ;;
 
+(* The status ids of every list of marks in [json] (trigger.atd, trigger_imbue) *)
+let rec imbue_marks (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+    let here =
+      match List.assoc_opt "imbue" fields with
+      | Some (`Assoc imbue) ->
+        (match List.assoc_opt "marks" imbue with
+         | Some (`List marks) ->
+           [ List.filter_map
+               (function
+                 | `Assoc reference ->
+                   (match List.assoc_opt "id" reference with
+                    | Some (`String id) -> Some id
+                    | _ -> None)
+                 | _ -> None)
+               marks
+           ]
+         | _ -> [])
+      | _ -> []
+    in
+    here @ List.concat_map (fun (_, value) -> imbue_marks value) fields
+  | `List items -> List.concat_map imbue_marks items
+  | _ -> []
+;;
+
+(* A mark says which element a cast left: it has a kind that is one, no other mark of its list has the same, and it
+   stays until the next element, so it owns no duration and does not fade. *)
+let imbue_error_messages (files : (string * entity_definition_internal) list) =
+  let known = statuses (List.map snd files) in
+  let marks_of ids = List.filter (fun (id, _, _) -> List.mem id ids) known in
+  let problems file ids =
+    let marks = marks_of ids in
+    let kinds = List.filter_map (fun (_, _, (s : Data.Status_t.status)) -> s.kind) marks in
+    List.filter_map
+      (fun (_, key, (s : Data.Status_t.status)) ->
+        let error reason = Some (Printf.sprintf "%s leaves the mark %s, %s" file key reason) in
+        match s.kind with
+        | None | Some `Physical -> error "which has no element (its kind)"
+        | Some kind when List.length (List.filter (( = ) kind) kinds) > 1 -> error "whose element another mark has too"
+        | Some _ when Option.is_some s.duration || s.stack.decay = Some true ->
+          error "which ends by itself: a mark stays until another element takes its place"
+        | Some _ -> None)
+      marks
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition)
+      |> imbue_marks
+      |> List.concat_map (problems file))
+    files
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -322,4 +392,5 @@ let error_messages files =
   @ drain_error_messages files
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions
+  @ imbue_error_messages files
 ;;
