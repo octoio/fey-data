@@ -439,6 +439,7 @@ let minimal_balance =
         chance = minimal_rarity_sizes;
         synergy = { per_piece = 0.; steps = [] };
         epic_lines = [] };
+    passives = [];
     progression = minimal_progression;
     delirium = minimal_delirium;
     threat = minimal_threat;

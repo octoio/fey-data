@@ -47,6 +47,15 @@ type synergy_step = {
   bonus: float;
 }
 
+(* A passive a weapon can carry: its triggers follow the weapon as its own do *)
+type passive = {
+  key: string;
+  title: string;
+  (* the card's sentence, with the numbers *)
+  text: string;
+  triggers: trigger list;
+}
+
 type prefix_synergy = {
   per_piece: float;
   steps: synergy_step list;
@@ -426,6 +435,8 @@ type balance = {
   (* what armour pieces give (#484) *)
   armour: armour_rules;
   prefix: prefix_rules;
+  (* the passives of weapons (fey-rs#901) *)
+  passives: passive list <ocaml valid="Validation.validate_passives">;
   (* kill XP, what a level gives and the default curves (#38) *)
   progression: progression;
   (* the hidden delirium and the quest it swaps the pick for (#541) *)
