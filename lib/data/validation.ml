@@ -821,6 +821,17 @@ let validate_stack_magnitudes (x : float list option) =
   Option.fold ~none:true ~some:(fun l -> list_min_length 1 l && List.for_all Float.is_finite l) x
 ;;
 
+(* A stack that every application renews says once how it lasts: a full one is renewed as well, and it neither piles up
+   without a cap (that one is renewed anyway) nor fades *)
+let validate_status_stack (stack : Status_t.status_stack) =
+  Option.is_none stack.renews
+  || (stack.accumulate <> Some true
+      && stack.decay <> Some true
+      && (match stack.full_stack with
+          | None | Some `RefreshAll -> true
+          | Some (`ReplaceOldest | `ReplaceWeakest) -> false))
+;;
+
 (* A burst threshold is a fraction of the source's maximum health, in (0, 1] *)
 let validate_break_burst (x : float option) =
   Option.fold ~none:true ~some:(fun f -> Float.is_finite f && f > 0. && f <= 1.) x
@@ -894,8 +905,11 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.spread
        ; Option.is_some effect.imbue
        ; Option.is_some effect.collapse
+       ; Option.is_some effect.gold
        ])
   = 1
+  && Option.fold ~none:true ~some:(int_min 1) effect.gold
+  && (Option.is_none effect.most_hurt || Option.is_some effect.hit)
   && (Option.is_none effect.per_stack || Option.is_some effect.hit)
   && (effect.imbued <> Some true
       || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
@@ -940,6 +954,8 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.imbued = None
     && e.collapse = None
     && e.per_stack = None
+    && e.gold = None
+    && e.most_hurt = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -1028,6 +1044,14 @@ let status_filter_has_its_event (trigger : Trigger_t.trigger) =
   | Some _, Some n -> int_min 1 n && List.mem trigger.on [ `StatusApplied; `Hit; `Crit ]
 ;;
 
+(* What a status inflicts is asked of the one that was applied: at least one thing, each once *)
+let inflicts_ask_of_a_status (trigger : Trigger_t.trigger) =
+  match trigger.inflicts with
+  | None -> true
+  | Some asked ->
+    trigger.on = `StatusApplied && asked <> [] && List.length asked = List.length (List.sort_uniq compare asked)
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_attack only on
    Hit; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
@@ -1041,11 +1065,12 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(fun s -> s > 0. && s <= 1.) trigger.min_amount_share
   && (Option.is_none trigger.kind || List.mem trigger.on [ `Hit; `Crit; `Kill; `DamageTaken ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.max_chain
-  && (Option.is_none trigger.skip_ticks || List.mem trigger.on [ `Hit; `DamageTaken; `Heal; `Overheal ])
+  && (Option.is_none trigger.skip_ticks || List.mem trigger.on [ `Hit; `DamageTaken; `Heal ])
   && Option.fold ~none:true ~some:(int_min 0) trigger.repeats
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []
   && status_filter_has_its_event trigger
+  && inflicts_ask_of_a_status trigger
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && collapse_answers_a_blow trigger
   && per_stack_counts_the_living trigger

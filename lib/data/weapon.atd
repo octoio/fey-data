@@ -56,6 +56,6 @@ type weapon = {
     ?min_level: int option <ocaml valid="Validation.int_min_if_some 2">;
     (* the look layer shown for it, see visual.atd *)
     ?visual: visual_layer option;
-    (* effects that fire while it is held: on what the wielder causes by a hit (Hit, Crit, Kill, Heal, Overheal, StatusApplied) only as the main-hand weapon and only on the direct hits of its own basic_attack; on what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Interrupt, Death, AllyDeath) in either hand (fey-rs docs/systems/triggers.md, #551) *)
+    (* effects that fire while it is held: Hit, Crit and Kill only as the main-hand weapon and only on the direct hits of its own basic_attack; Heal and StatusApplied in either hand, on the direct effect of any skill the wielder casts; what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Interrupt, Death, AllyDeath, EnemyDeath) in either hand (fey-rs docs/systems/triggers.md, #551, #948) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_item_triggers">;
 } <ocaml valid="Validation.validate_weapon_off_hands">

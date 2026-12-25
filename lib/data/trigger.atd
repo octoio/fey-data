@@ -22,7 +22,6 @@ type trigger_on =
   | EnemyDeath     (* an enemy of the living owner died, whoever killed it; other = the dead. A creature: a structure and a nest raise none. Kill is the owner's own blow only *)
   | CastStart      (* the owner started a cast; other = its target (the owner when untargeted) *)
   | CastFinish     (* the owner finished a cast; other = the owner *)
-  | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
   | Interrupt      (* the owner's skill or status ended a cast or channel of another: an Interrupt node, a stun, a silence, a forced move (fey-rs#972); other = the one interrupted *)
   ]
@@ -34,6 +33,13 @@ type trigger_relation =
   | Ally   (* same team, the owner included *)
   | Teammate  (* same team, the owner excluded: another character *)
   | Owner  (* the owner itself *)
+  ]
+
+(* What a status that was applied does to its bearer, read from its mechanic and never from its name *)
+type affliction =
+  [ Stun
+  | Root
+  | Slow  (* a lower movement speed *)
   ]
 
 (* Whom a firing trigger's effects select, so where an area is centred (a Circle) or which way it starts (a Cone,
@@ -100,7 +106,7 @@ type trigger_collapse = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
 }
 
-(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse. Targets come from the effect's own
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse, gold. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
@@ -123,6 +129,12 @@ type trigger_effect = {
   ?imbue: trigger_imbue option;
   (* only on a Hit, Crit or StatusApplied trigger *)
   ?collapse: trigger_collapse option;
+  (* gold for the owner, at least 1: a player's hero is paid, for a summon its summoner's, by the rules of a corpse's
+     gold (the quest tier multiplies it, then the hero's own GoldModifier); a character nobody plays gets none *)
+  ?gold: int option;
+  (* true, only with [hit]: of those the target mechanic reaches, only the one with the smallest share of its Health
+     left (the nearest of equals), and nobody when all of them are whole *)
+  ?most_hurt: bool option;
   (* only with [hit], and not on a trigger whose "other" is dead (Kill, AllyDeath, EnemyDeath): the hit is as many times
      as strong as "other" has stacks of this status, whoever put them there; with none the trigger does not fire *)
   ?per_stack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
@@ -162,6 +174,8 @@ type trigger = {
   (* only with [status]: fire only when the status now has at least this many stacks on "other" (at least 1), whoever
      put them there *)
   ?min_stacks: int option;
+  (* only on StatusApplied: the status does one of these to "other" (several statuses share a trigger and its cooldown) *)
+  ?inflicts: affliction list option;
   (* only on Hit, true: only the first hit of the owner's basic attack on "other" in the life of that one. A hit that was
      dodged does not count, and neither does what else the owner does to it (a skill, a tick, a trigger). A monster that
      gives up and is healed whole at home counts as a new one. *)
@@ -178,7 +192,7 @@ type trigger = {
   (* true: not for a summon as "other" (Kill, EnemyDeath) *)
   ?skip_summons: bool option;
   (* true: not raised by a tick of a status (a damage or a heal over time), whoever started it: a Hit trigger that
-     answers the owner's hits only. Valid on Hit, DamageTaken, Heal and Overheal, the events a tick raises *)
+     answers the owner's hits only. Valid on Hit, DamageTaken and Heal, the events a tick raises *)
   ?skip_ticks: bool option;
   (* how many more times this trigger may fire inside the whole chain one root event starts, every branch counted
      (0: once over the whole chain; absent: the loop rule, once per ancestry path); at least 0, and not above 0

@@ -153,6 +153,10 @@ type status_stack = {
        duration of the whole stack, the new application's included: the stacks go together once the last application's
        duration runs out. Absent or false: the stack is capped at [size]. *)
     ?accumulate: bool option;
+    (* true: a new application resets the duration of the whole stack, below [size] as well as at it: the stacks go
+       together once the last application's duration runs out. Not with [accumulate] (it does so already) or [decay].
+       Absent or false: below [size] every application runs out on its own. *)
+    ?renews: bool option;
     (* The magnitude of each stack, by position: the n-th application to a stack holding n others carries [magnitudes]
        nth (the last entry for any further one) instead of the magnitude it was applied with (a wade whose first stack
        costs more than each further one). Absent: every application carries its own magnitude. *)
@@ -163,7 +167,7 @@ type status_stack = {
        the very tick the timer runs out restarts it first: a stack applied once per duration never fades. Absent or
        false: every application expires on its own. *)
     ?decay: bool option;
-}
+} <ocaml valid="Validation.validate_status_stack">
 
 type ai_owner = [ Player | Unowned ]
 

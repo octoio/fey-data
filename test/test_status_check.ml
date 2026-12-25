@@ -158,10 +158,10 @@ let test_every_carrier_of_an_application_is_found () =
       cooldown = 0.;
       min_amount = None; min_amount_share = None;
       status = None;
-      min_stacks = None; first_attack = None; max_range = None;
+      min_stacks = None; first_attack = None; inflicts = None; max_range = None;
       kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; card_combo = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None } ]
     }
   in
   pinned (skill_with "T" ~triggers:[ trigger ] minimal_skill.execution_root.child) [ swift, -1 ];
@@ -279,7 +279,7 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None;
+            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; gold = None; most_hurt = None;
             card_combo = None
           }
         ];
@@ -318,10 +318,10 @@ let test_a_mark_is_one_element_that_stays () =
   let imbues marks =
     let trigger : Data.Trigger_t.trigger =
       { key = "leaves-it"; text = None; on = `CastFinish; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
-        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; max_chain = None; skip_ticks = None;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
         every = None; skip_bosses = None; skip_summons = None; repeats = None; max_range = None; label_skill = None; terminal = Some true;
         effects =
-          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; collapse = None; per_stack = None;
+          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; collapse = None; per_stack = None; gold = None; most_hurt = None;
               imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
               card_combo = None } ] }
     in
@@ -357,11 +357,11 @@ let test_a_collapse_takes_a_wound_with_a_time_of_its_own () =
     in
     let trigger : Data.Trigger_t.trigger =
       { key = "tears"; text = None; on = `Hit; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
-        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; max_chain = None; skip_ticks = None;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
         every = None; skip_bosses = None; skip_summons = None; repeats = None; max_range = None; label_skill = None; terminal = None;
         effects =
           [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None;
-              imbued = None; per_stack = None; card_combo = None;
+              imbued = None; per_stack = None; gold = None; most_hurt = None; card_combo = None;
               collapse = Some { status = Gamedata.Dataset.entity_reference_of_entity_definition wound } } ] }
     in
     let owner =

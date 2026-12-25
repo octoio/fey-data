@@ -3072,14 +3072,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?first_attack ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3119,6 +3119,27 @@ module TriggerValidationTests = struct
     refused "a kill with a count" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Kill));
     ok "a first attack" (validate_trigger (trigger ~first_attack:true `Hit));
     refused "a first attack on a crit" (validate_trigger (trigger ~first_attack:true `Crit))
+  ;;
+
+  (* fey-rs#948 *)
+  let test_validate_the_words_of_the_common_passives () =
+    let ok name = check bool name true and refused name = check bool name false in
+    ok "a slow or a root" (validate_trigger (trigger ~inflicts:[ `Slow; `Root ] `StatusApplied));
+    refused "a hit that inflicts" (validate_trigger (trigger ~inflicts:[ `Root ] `Hit));
+    refused "nothing inflicted" (validate_trigger (trigger ~inflicts:[] `StatusApplied));
+    refused "one thing twice" (validate_trigger (trigger ~inflicts:[ `Root; `Root ] `StatusApplied));
+    let gold n = { hit_only with hit = None; gold = Some n } in
+    ok "a piece of gold" (validate_trigger_effect (gold 1));
+    refused "no gold" (validate_trigger_effect (gold 0));
+    refused "a hit and gold" (validate_trigger_effect { (gold 1) with hit = hit_only.hit });
+    ok "the most hurt" (validate_trigger_effect { hit_only with most_hurt = Some true });
+    refused "gold for the most hurt" (validate_trigger_effect { (gold 1) with most_hurt = Some true });
+    let stack = Data.Status_j.status_stack_of_string {|{"size":5,"scaling_strategy":"Additive","renews":true}|} in
+    ok "a stack that is renewed" (validate_status_stack stack);
+    ok "a full one is renewed too" (validate_status_stack { stack with full_stack = Some `RefreshAll });
+    refused "one that drops its oldest" (validate_status_stack { stack with full_stack = Some `ReplaceOldest });
+    refused "one without a cap" (validate_status_stack { stack with accumulate = Some true });
+    refused "one that fades" (validate_status_stack { stack with decay = Some true })
   ;;
 
   let test_validate_a_spread_and_an_imbue () =
@@ -3274,7 +3295,7 @@ module TriggerValidationTests = struct
     check bool "negative max chain" false (validate_trigger (trigger ~max_chain:(-1) `Hit));
     List.iter
       (fun on -> check bool "a tick raises it: it may skip ticks" true (validate_trigger (trigger ~skip_ticks:true on)))
-      [ `Hit; `DamageTaken; `Heal; `Overheal ];
+      [ `Hit; `DamageTaken; `Heal ];
     List.iter
       (fun on -> check bool "no tick raises it" false (validate_trigger (trigger ~skip_ticks:true on)))
       [ `Crit; `Kill; `Dodge; `CastStart; `Block ];
@@ -3357,7 +3378,7 @@ module TriggerValidationTests = struct
     List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
       [`Hit; `Crit; `Kill; `DamageTaken];
     List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
-      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block; `Interrupt];
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Block; `Interrupt];
     check bool "one per kind" true (validate_prefix p);
     check bool "missing" false (validate_prefix { p with families = rest });
     check bool "duplicate instead of another kind" false
@@ -3425,6 +3446,7 @@ let trigger_validation_tests =
       TriggerValidationTests.test_validate_trigger_effect );
     ("a spread and an imbue", `Quick, TriggerValidationTests.test_validate_a_spread_and_an_imbue);
     ("the passives of the axes", `Quick, TriggerValidationTests.test_validate_the_passives_of_the_axes);
+    ("the words of the common passives", `Quick, TriggerValidationTests.test_validate_the_words_of_the_common_passives);
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
