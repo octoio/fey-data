@@ -928,7 +928,8 @@ let minimal_projectile_homing =
     on_end = [];
     vfx = None;
     speed = 10.0;
-    rotation_speed = 180.0
+    rotation_speed = 180.0;
+    radius = 0.25
   }
 ;;
 
