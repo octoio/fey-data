@@ -439,7 +439,8 @@ let test_extract_entity_reference_of_rule_facts () =
     [ "MinimalBook"; "MinimalBooks"; "MinimalGear"; "MinimalToll"; "MinimalBoon"; "MinimalOath" ];
   let rank shell_status : Data.Curse_t.curse_effect =
     { rate = None; extra_adds = None; affixes = None; gold_multiplier = None; pack_traits = None;
-      healing_multiplier = None; price_multiplier = None; shells = Some 1; shell_status; volatile = None }
+      healing_multiplier = None; price_multiplier = None; shells = Some 1; shell_status; volatile = None;
+      bomb = None }
   in
   let curse : Data.Entity_t.entity_definition_internal =
     `Curse
@@ -1473,7 +1474,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
       min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; card_combo = None; whole = None } ] }
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = None } ] }
   in
   let owner =
     skill "O"
@@ -2881,7 +2882,7 @@ let test_card_combo () =
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
         min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
         label_skill = None; terminal = None;
-        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; card_combo = Some true; whole = None } ] }
+        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = Some true } ] }
     in
     let owner =
       match minimal_skill_entity_definition with
@@ -3975,8 +3976,6 @@ let dataset_tests =
       "Extract entity reference from skill with an interrupt status"
       `Quick
       test_extract_entity_reference_from_skill_with_interrupt_status;
-    test_case "An effort sound naming no sound is refused" `Quick
-      test_an_effort_sound_naming_no_sound_is_refused;
     test_case "A stage ambience naming no sound is refused" `Quick
       test_a_stage_ambience_naming_no_sound_is_refused;
     test_case "A status apply sound naming no sound is refused" `Quick

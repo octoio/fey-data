@@ -115,6 +115,9 @@ type status_effect_mechanic_control = {
     mode: status_control_mode;
     ?possess_hostile: bool option;
     ?swap_guard: swap_guard option;
+    (* Dominate and SwapWithSource on a body a player steers: the seconds the takeover winds up, the victim warned,
+       before it lands; Shuffle has none *)
+    ?windup_secs: float option;
 }
 
 (* What a CrowdControl status takes away from the afflicted while it lasts. A slow is not one of these: it is a StatChange on MovementSpeedModifier (a percentage). *)

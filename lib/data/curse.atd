@@ -10,6 +10,17 @@ type pack_traits = {
   traits: entity_reference list;
 } <ocaml valid="Validation.validate_pack_traits">
 
+(* A Volatile bomb (fey-rs H208 of #565): a warning circle of [radius] that bursts [fuse_seconds] after the monster fell,
+   named [title] in the combat log and on its warning, drawn with the effect recipes [mark_fx] (the warning) and
+   [burst_fx] (the burst). *)
+type volatile_bomb = {
+  radius: float <ocaml valid="Validation.float_min 0.5">;
+  fuse_seconds: float <ocaml valid="Validation.float_between 0.1 10.">;
+  title: string <ocaml valid="Validation.string_min_length 1">;
+  mark_fx: string <ocaml valid="Validation.string_min_length 1">;
+  burst_fx: string <ocaml valid="Validation.string_min_length 1">;
+}
+
 (* What one rank of a curse adds to a run: the knobs of a tier a curse may turn. Absent = unchanged.
    The party's curses compose: rates, gold, healing and price multipliers multiply, extra adds, shells and volatile add, affix lists are
    joined (affixes on the same stat add their deltas, as in a tier), pack trait shares add (at most 1)
@@ -31,10 +42,12 @@ type curse_effect = {
   (* The status one shell is (a HitShield status). Required with [shells] above 0, refused without; curses that name the
      same status add their shells to one count (fey-rs#791). *)
   ?shell_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
-  (* Every monster the shells reach that dies leaves a bomb where it fell: a warning circle (for fey_core's
-     [BOMB_WARNING_TICKS]), then a burst that hurts every party member (companions and summons too) still inside, for
-     the monster's basic-attack damage times this. 0 = none; curses add theirs (fey-rs#664). *)
+  (* Every monster the shells reach that dies leaves a bomb where it fell: a warning circle, then a burst that hurts
+     every party member (companions and summons too) still inside, for the monster's basic-attack damage times this.
+     0 = none; curses add theirs (fey-rs#664). *)
   ?volatile: float option <ocaml valid="Validation.float_min_if_some 0.">;
+  (* The bomb a rank with [volatile] leaves, and only such a rank: its size, fuse, name and look (fey-rs H208). *)
+  ?bomb: volatile_bomb option;
 }
 
 (* A modifier the party adds to a run in the lobby (owner, fey-rs#591). [ranks] holds the WHOLE effect

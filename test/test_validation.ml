@@ -182,7 +182,7 @@ let test_balance_survival_refuses_a_duration_not_above_zero () =
   check bool "a revive of 0 s" false
     (balance_ok (survival_with (fun s -> { s with revive = { s.revive with channel_secs = 0.0 } })));
   check bool "a globe lifetime of 0 s" false
-    (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
+    (balance_ok (survival_with (fun s -> { s with globe = { s.globe with lifetime_secs = 0.0 } })))
 ;;
 
 let combat_with f = { shipped_balance with combat = f shipped_balance.combat }
@@ -218,6 +218,31 @@ let test_balance_combat_refuses_a_diminishing_window_not_above_zero () =
 
 let test_balance_combat_refuses_no_trap () =
   check bool "no trap out" false (balance_ok (combat_with (fun c -> { c with traps_out = 0 })))
+;;
+
+(* H209 (#565 on fey-rs): the taunt lead, search, revive range, globe reach and boss control share are data *)
+let test_balance_refuses_the_moved_rules_out_of_range () =
+  let threat f = balance_ok { shipped_balance with threat = f shipped_balance.threat } in
+  check bool "a taunt lead of 0" false (threat (fun t -> { t with taunt_lead = 0.0 }));
+  check bool "a search of 0 s" false (threat (fun t -> { t with search_secs = 0.0 }));
+  check bool "a revive range of 0" false
+    (balance_ok (survival_with (fun s -> { s with revive = { s.revive with range = 0.0 } })));
+  check bool "a globe reach of 0" false
+    (balance_ok (survival_with (fun s -> { s with globe = { s.globe with touch_radius = 0.0 } })));
+  let boss boss_scale = balance_ok (combat_with (fun c -> { c with diminishing = { c.diminishing with boss_scale } })) in
+  check bool "a boss control share of 0" false (boss 0.0);
+  check bool "a boss control share above 1" false (boss 1.5);
+  check bool "a boss control share of 1" true (boss 1.0)
+;;
+
+(* H209 (#565 on fey-rs): the lamp post and escort rules are positive *)
+let test_balance_refuses_quest_rules_not_above_zero () =
+  let rules f = balance_ok { shipped_balance with quest_rules = f shipped_balance.quest_rules } in
+  check bool "the shipped rules" true (rules Fun.id);
+  check bool "a lamp lit in 0 s" false (rules (fun r -> { r with light_secs = 0.0 }));
+  check bool "a smother radius of 0" false (rules (fun r -> { r with smother_radius = 0.0 }));
+  check bool "a post range of 0" false (rules (fun r -> { r with post_range = 0.0 }));
+  check bool "a lead clearance of 0" false (rules (fun r -> { r with lead_clearance = 0.0 }))
 ;;
 
 let test_balance_combat_refuses_bad_diminishing_steps () =
@@ -1504,10 +1529,22 @@ module ProjectileKindValidationTests = struct
     check bool "lob outlives its lifetime" false
       (validate_projectile_arc (arc ~lifetime:1. ~flight_time:1.5))
   ;;
+
+  (* fey-rs H204 of #565: a homing shot sets its own collision size, as a skillshot does *)
+  let test_homing_radius () =
+    let valid radius =
+      Data.Projectile_v.validate_projectile_homing [] { Test_fixtures.minimal_projectile_homing with radius } = None
+    in
+    check bool "a quarter metre" true (valid 0.25);
+    check bool "a large orb" true (valid 0.5);
+    check bool "no size" false (valid 0.);
+    check bool "too small to meet a body" false (valid 0.01)
+  ;;
 end
 
 let projectile_kind_validation_tests =
   [ "validate_projectile_kinds", `Quick, ProjectileKindValidationTests.test_kinds;
+    "a homing shot has its own radius", `Quick, ProjectileKindValidationTests.test_homing_radius;
     "a beam has no end", `Quick, ProjectileKindValidationTests.test_beam_has_no_end;
     "a closing ring", `Quick, ProjectileKindValidationTests.test_closing_ring
   ]
@@ -1571,7 +1608,7 @@ module ChannelValidationTests = struct
       let stages = List.map (fun (after, power) -> { Data.Skill_t.after; power }) pairs in
       let base = Test_fixtures.minimal_skill in
       { base with
-        charge = Some { strike; stages; overhold = { every = 0.5; health = 0.05 } };
+        charge = Some { strike; stages; overhold = { every = 0.5; health = 0.05 }; auto_release_secs = 5.0 };
         execution_root =
           { base.execution_root with
             child =
@@ -2182,10 +2219,20 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ()
+  let bomb : Data.Curse_t.volatile_bomb =
+    { radius = 2.5;
+      fuse_seconds = 1.5;
+      title = "Volatile burst";
+      mark_fx = "world/volatile-mark";
+      burst_fx = "world/volatile-burst"
+    }
+  ;;
+
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ?bomb ()
     : Data.Curse_t.curse_effect
     =
-    { rate;
+    { bomb;
+      rate;
       extra_adds;
       affixes;
       gold_multiplier;
@@ -2249,7 +2296,13 @@ module CurseValidationTests = struct
       (valid (curse [ effect ~rate:1.25 ~shell_status:shell () ]));
     check bool "a shell status of another type" false
       (valid (curse [ effect ~shells:1 ~shell_status:(make_entity_reference ~entity_type:`Image ~key:"x" ()) () ]));
-    check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
+    check bool "volatile with its bomb" true (valid (curse [ effect ~volatile:1. ~bomb () ]));
+    (* fey-rs H208 of #565: the bomb's size, fuse, name and look are the rank's *)
+    check bool "volatile without its bomb" false (valid (curse [ effect ~volatile:1. () ]));
+    check bool "a bomb without volatile" false (valid (curse [ effect ~rate:1.25 ~bomb () ]));
+    check bool "a bomb too small" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with radius = 0.1 } () ]));
+    check bool "a bomb with no fuse" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with fuse_seconds = 0. } () ]));
+    check bool "a bomb with no name" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with title = "" } () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
@@ -2519,7 +2572,8 @@ module ConeAndBurstValidationTests = struct
         check bool "explicit false" true (valid mechanic (Some false));
         check bool "no flag" true (valid mechanic None))
       [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
-        `Control { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None };
+        `Control
+          { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None; windup_secs = Some 2.0 };
         `Submerge { mechanic_type = `Submerge; vanish = None };
         `HitShield { mechanic_type = `HitShield }
       ]
@@ -2655,6 +2709,23 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    (* fey-rs H205 of #565: what each light look is, a quest only names it *)
+    let looks f = balance_ok { Test_fixtures.minimal_balance with light_looks = f Test_fixtures.minimal_light_looks } in
+    let first = List.hd Test_fixtures.minimal_light_looks in
+    check bool "the four looks" true (looks Fun.id);
+    check bool "a look missing" false (looks List.tl);
+    check bool "a look twice" false (looks (fun l -> first :: List.tl l @ [ first ]));
+    check bool "a colour past full" false (looks (fun l -> { first with moon_colour = (1.2, 0.5, 0.5) } :: List.tl l));
+    check bool "a sun under the ground" false (looks (fun l -> { first with sun = (-5., 20.) } :: List.tl l));
+    check bool "a sky past full" false (looks (fun l -> { first with sky = Some (0., 0., 2.) } :: List.tl l));
+    (* fey-rs H205 of #565: the gloom of a dark place is its data *)
+    let gloom g = Data.Stage_v.validate_gloom [] g = None in
+    check bool "the Mire's gloom" true (gloom Test_fixtures.minimal_gloom);
+    check bool "nearer sight in no gloom than in the deepest" false
+      (gloom { Test_fixtures.minimal_gloom with sight_near = 30. });
+    check bool "no gloom levels" false (gloom { Test_fixtures.minimal_gloom with levels = 0. });
+    check bool "an instant gain" false (gloom { Test_fixtures.minimal_gloom with gain_seconds = 0. });
+    check bool "a hide shade past opaque" false (gloom { Test_fixtures.minimal_gloom with hide_shade = 1.5 });
     let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
     check bool "the shipped pace" true (pace Fun.id);
     check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
@@ -3065,7 +3136,7 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; card_combo = None; whole = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
@@ -3089,6 +3160,36 @@ module TriggerValidationTests = struct
       false
       (validate_trigger_effect
          { hit_only with skill = Some (make_entity_reference ~entity_type:`Skill ()) })
+  ;;
+
+  let test_validate_a_spread_and_an_imbue () =
+    let ok name = check bool name true and refused name = check bool name false in
+    let scaler : Data.Effect_t.effect_scaling = { base = 0.5; scaling = { min = 0.; max = 0. }; stat = `AttackPower } in
+    let mark key : Data.Common_t.entity_reference =
+      { (make_entity_reference ~entity_type:`Status ()) with key; id = "Octoio:Status:" ^ key ^ ":1" }
+    in
+    ok "a spread" (validate_trigger_spread { scalers = [ scaler ] });
+    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = [] });
+    ok "an imbue" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Frost" ] });
+    refused "no marks" (validate_trigger_imbue { marks = [] });
+    refused "a mark twice" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Fire" ] });
+    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ] } } in
+    let imbue = { hit_only with hit = None; imbue = Some { Data.Trigger_t.marks = [ mark "Fire" ] } } in
+    let imbued = { hit_only with imbued = Some true } in
+    refused "a hit and a spread" (validate_trigger_effect { spread with hit = hit_only.hit });
+    refused "a spread and an imbue" (validate_trigger_effect { spread with imbue = imbue.imbue });
+    ok "a hit of the mark's kind" (validate_trigger_effect imbued);
+    refused "the mark's kind and one of its own"
+      (validate_trigger_effect { imbued with hit = Some { hit_effect with kind = Some `Fire } });
+    refused "an imbued nothing" (validate_trigger_effect { spread with imbued = Some true });
+    ok "a hit spreads" (validate_trigger (trigger ~effects:[ spread ] `Hit));
+    refused "a kill spreads" (validate_trigger (trigger ~effects:[ spread ] `Kill));
+    let leaves = trigger ~key:"leaves" ~effects:[ imbue ] `CastFinish in
+    let strikes = trigger ~key:"strikes" ~effects:[ imbued ] `Hit in
+    ok "a finished cast imbues" (validate_trigger leaves);
+    refused "a started cast imbues" (validate_trigger { leaves with on = `CastStart });
+    ok "an imbued hit beside its imbue" (validate_triggers (Some [ leaves; strikes ]));
+    refused "an imbued hit with none" (validate_triggers (Some [ strikes ]))
   ;;
 
   let test_validate_a_summon_and_an_echo () =
@@ -3402,6 +3503,7 @@ let trigger_validation_tests =
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
+    ("a spread and an imbue", `Quick, TriggerValidationTests.test_validate_a_spread_and_an_imbue);
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("validate_passives", `Quick, TriggerValidationTests.test_validate_passives);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
@@ -3593,6 +3695,8 @@ let () =
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("no trap out", `Quick, test_balance_combat_refuses_no_trap);
+          ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
+          ("quest rules not above 0", `Quick, test_balance_refuses_quest_rules_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
