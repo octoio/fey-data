@@ -376,6 +376,24 @@ let minimal_delirium : Data.Balance_t.delirium =
   }
 ;;
 
+let minimal_director_pacing =
+  { Data.Balance_t.minutes_per_level = 8.;
+    early_levels = 2;
+    level_slowdown = 1.25;
+    credit_step = 0.5;
+    credits_per_level = 0.15;
+    cost_unit = 10.;
+    wave_max = 5;
+    wave_gap_min_seconds = 20;
+    wave_gap_max_seconds = 40;
+    cap_base = 6;
+    cap_per_member = 2;
+    wave_grace_seconds = 120;
+    wave_area_radius = 6.;
+    pack_spread = 2.
+  }
+;;
+
 (* The hero's look options: one of each layer, the bare look *)
 let minimal_hero_look : Data.Balance_t.hero_look =
   { hairs = [ "hair.bald" ];
@@ -391,6 +409,7 @@ let minimal_balance =
     player_character = minimal_ref `Character "Character";
     starting_stage = minimal_ref `Stage "Stage";
     nest_speed_per_level = 0.33;
+    director = minimal_director_pacing;
     priority_add_max_health = None;
     ward_factions = None;
     faction_relations = [];
