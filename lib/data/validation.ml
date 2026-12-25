@@ -1551,6 +1551,19 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
 
+(* The passives a weapon can roll: at least one, none twice (the odds are even), and no fixed trigger of its own beside
+   them. That each key is one of the balance's is checked across the data set. *)
+let validate_weapon_passives (w : Weapon_t.weapon) =
+  match w.passives with
+  | None -> true
+  | Some keys ->
+    keys <> []
+    && List.length keys = List.length (List.sort_uniq compare keys)
+    && Option.value w.triggers ~default:[] = []
+;;
+
+let validate_weapon w = validate_weapon_off_hands w && validate_weapon_passives w
+
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
 let prefab_id_regex = Re.Perl.compile_pat "^[a-z0-9]+(\\.[a-z0-9_]+)+$"

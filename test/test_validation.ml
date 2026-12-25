@@ -1022,8 +1022,7 @@ module InterruptNodeValidationTests = struct
       name = "interrupt";
       target_mechanic = selected;
       target = `Enemy;
-      on_interrupt;
-      blocked_by = None
+      on_interrupt
     }
   ;;
 
@@ -1041,25 +1040,12 @@ module InterruptNodeValidationTests = struct
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
   ;;
-
-  (* [blocked_by] names a status (fey-rs#51) *)
-  let test_blocked_by_names_a_status () =
-    let valid blocked_by =
-      Data.Skill_v.validate_skill_action_interrupt_node [] { (node None) with blocked_by } = None
-    in
-    check bool "absent" true (valid None);
-    check bool "a status" true (valid (Some (make_entity_reference ~entity_type:`Status ())));
-    check bool "a skill" false (valid (Some (make_entity_reference ~entity_type:`Skill ())))
-  ;;
 end
 
 let interrupt_node_validation_tests =
   [ ( "validate_interrupt_node",
       `Quick,
-      InterruptNodeValidationTests.test_validate_interrupt_node );
-    ( "interrupt blocked_by names a status",
-      `Quick,
-      InterruptNodeValidationTests.test_blocked_by_names_a_status )
+      InterruptNodeValidationTests.test_validate_interrupt_node )
   ]
 ;;
 
@@ -1208,7 +1194,7 @@ module PresentationValidationTests = struct
     let cone : skill_action_node_internal =
       `Interrupt
         { skill_action_node_type = `Interrupt; name = "arc"; target = `Enemy;
-          presentation_roles = Some [ `Preview ]; on_interrupt = None; blocked_by = None;
+          presentation_roles = Some [ `Preview ]; on_interrupt = None;
           target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; turned = None }
         }
     in
@@ -1372,7 +1358,6 @@ module PresentationValidationTests = struct
     check bool "a sword is no off-hand" false (validate_weapon_off_hands (weapon `MainHand [ `OneHandSword ]));
     check bool "twice" false (validate_weapon_off_hands (weapon `MainHand [ `Shield; `Shield ]))
   ;;
-
 end
 
 let presentation_validation_tests =
@@ -3337,7 +3322,7 @@ module TriggerValidationTests = struct
     List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
       [`Hit; `Crit; `Kill; `DamageTaken];
     List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
-      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block];
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block; `Interrupt];
     check bool "one per kind" true (validate_prefix p);
     check bool "missing" false (validate_prefix { p with families = rest });
     check bool "duplicate instead of another kind" false
@@ -3395,10 +3380,24 @@ module TriggerValidationTests = struct
       false
       (validate_triggers (Some [ trigger ~key:"same" `Hit; trigger ~key:"same" `Crit ]))
   ;;
+
+  (* fey-rs#901 *)
+  let test_weapon_passives () =
+    let weapon ?triggers passives = { Test_fixtures.minimal_weapon with passives; triggers } in
+    let own = [ trigger `Hit ] in
+    check bool "none" true (validate_weapon (weapon None));
+    check bool "a fixed trigger alone" true (validate_weapon (weapon ~triggers:own None));
+    check bool "one, carried always" true (validate_weapon (weapon (Some [ "votive" ])));
+    check bool "three" true (validate_weapon (weapon (Some [ "soft-wax"; "last-flame"; "wax-thorn" ])));
+    check bool "an empty list" false (validate_weapon (weapon (Some [])));
+    check bool "a key twice" false (validate_weapon (weapon (Some [ "votive"; "votive" ])));
+    check bool "beside a fixed trigger of its own" false (validate_weapon (weapon ~triggers:own (Some [ "votive" ])))
+  ;;
 end
 
 let trigger_validation_tests =
-  [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+  [ "validate_weapon_passives", `Quick, TriggerValidationTests.test_weapon_passives;
+    ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
     ("prefix texts", `Quick, TriggerValidationTests.test_prefix_texts);
     ( "validate_trigger_effect",
       `Quick,

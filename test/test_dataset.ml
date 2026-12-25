@@ -639,8 +639,7 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               dispel = None;
               drain = None;
               pulsed = None
-            };
-        blocked_by = None
+            }
       }
   in
   let root =
@@ -657,45 +656,6 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
   in
   check bool "the status of an interrupt is a reference" true
     (List.exists (fun r -> r.Data.Common_t.key = "Stun") refs)
-;;
-
-let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
-  let blocked_by =
-    { minimal_entity_reference with
-      Data.Common_t.entity_type = `Status;
-      key = "Missing";
-      id = "ownr:Status:Missing:1"
-    }
-  in
-  let child =
-    `Interrupt
-      { Data.Skill_t.skill_action_node_type = `Interrupt; presentation_roles = None;
-        name = "interrupt";
-        target_mechanic = `Selected { mechanic_type = `Selected };
-        target = `Enemy;
-        on_interrupt = None;
-        blocked_by = Some blocked_by
-      }
-  in
-  let root = { skill_with_projectile.execution_root with child } in
-  let skill =
-    match skill_with_projectile_entity_definition with
-    | `Skill s -> `Skill { s with entity = { s.entity with execution_root = root } }
-    | _ -> fail "expected a skill fixture"
-  in
-  let dataset = TestFixtures.create_dataset_with_definitions [ "data/json/interrupt.skill.json", skill ] in
-  let validated = Validate.validate_entity_definitions dataset in
-  let expected =
-    "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference blocked_by
-  in
-  check bool "the unknown blocker fails reference validation" true
-    (List.exists
-       (fun ({ error; _ } : Dataset.dataset_error) ->
-         match error with
-         | Some e -> Base.String.is_substring
-                       (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
-         | None -> false)
-       validated.errors)
 ;;
 
 (* #541: the delirium quest must exist (the reference check) and be bound by its own stage *)
@@ -1613,6 +1573,27 @@ let test_an_elite_buff_lasts_as_long_as_its_body () =
   refused "one a burst breaks" { buff with break_burst = Some 0.3 } "break_burst";
   refused "one a hit spends" { buff with mechanic = `HitShield { mechanic_type = `HitShield } } "StatChange";
   refused "one whose hits do nothing" { buff with triggers = None } "triggers"
+;;
+
+(* fey-rs#901 *)
+let test_a_weapon_rolls_only_passives_of_the_balance () =
+  let passive : Data.Balance_t.passive =
+    { key = "last-flame"; title = "Last Flame"; text = "It bursts."; triggers = [ armour_trigger `EnemyDeath ] }
+  in
+  let errors passives =
+    Validate.weapon_passive_error_messages
+      [ `Balance
+          { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+            entity = { minimal_balance with passives = [ passive ] } };
+        `Weapon
+          { Data.Entity_t.owner = "ownr"; entity_type = `Weapon; key = "Wax"; version = 1; id = "ownr:Weapon:Wax:1";
+            entity = { Test_fixtures.minimal_weapon with passives } }
+      ]
+  in
+  check (list string) "no list" [] (errors None);
+  check (list string) "a known one" [] (errors (Some [ "last-flame" ]));
+  check (list string) "an unknown one" [ "Weapon Wax: its passive last-flam is none of the balance's passives" ]
+    (errors (Some [ "last-flame"; "last-flam" ]))
 ;;
 
 let test_an_armour_piece_without_a_purpose_is_refused () =
@@ -3960,6 +3941,8 @@ let dataset_tests =
       "Rule statuses are ones their rules can give"
       `Quick
       test_rule_statuses_are_ones_their_rules_can_give;
+    test_case "a weapon rolls only passives of the balance" `Quick
+      test_a_weapon_rolls_only_passives_of_the_balance;
     test_case
       "an Elite buff lasts as long as its body"
       `Quick
@@ -3994,6 +3977,8 @@ let dataset_tests =
       test_extract_entity_reference_from_skill_with_interrupt_status;
     test_case "Unknown interrupt blocker fails validation" `Quick
       test_interrupt_with_an_unknown_blocking_status_is_rejected;
+    test_case "An effort sound naming no sound is refused" `Quick
+      test_an_effort_sound_naming_no_sound_is_refused;
     test_case "A stage ambience naming no sound is refused" `Quick
       test_a_stage_ambience_naming_no_sound_is_refused;
     test_case "A status apply sound naming no sound is refused" `Quick
