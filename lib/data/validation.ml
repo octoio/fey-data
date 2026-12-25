@@ -635,10 +635,15 @@ let curse_shells_named (e : Curse_t.curse_effect) =
   Option.value e.shells ~default:0 > 0 = Option.is_some e.shell_status
 ;;
 
+(* A rank that leaves bombs says what its bomb is, and a rank that leaves none says no bomb (fey-rs H208 of #565) *)
+let curse_bomb_named (e : Curse_t.curse_effect) = Option.value e.volatile ~default:0. > 0. = Option.is_some e.bomb
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
-  n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
+  n >= 1
+  && n <= 4
+  && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e && curse_bomb_named e) ranks
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)
