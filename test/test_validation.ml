@@ -1369,10 +1369,22 @@ module ProjectileKindValidationTests = struct
     check bool "lob outlives its lifetime" false
       (validate_projectile_arc (arc ~lifetime:1. ~flight_time:1.5))
   ;;
+
+  (* fey-rs H204 of #565: a homing shot sets its own collision size, as a skillshot does *)
+  let test_homing_radius () =
+    let valid radius =
+      Data.Projectile_v.validate_projectile_homing [] { Test_fixtures.minimal_projectile_homing with radius } = None
+    in
+    check bool "a quarter metre" true (valid 0.25);
+    check bool "a large orb" true (valid 0.5);
+    check bool "no size" false (valid 0.);
+    check bool "too small to meet a body" false (valid 0.01)
+  ;;
 end
 
 let projectile_kind_validation_tests =
   [ "validate_projectile_kinds", `Quick, ProjectileKindValidationTests.test_kinds;
+    "a homing shot has its own radius", `Quick, ProjectileKindValidationTests.test_homing_radius;
     "a beam has no end", `Quick, ProjectileKindValidationTests.test_beam_has_no_end
   ]
 ;;

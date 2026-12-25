@@ -47,6 +47,8 @@ type projectile_type =
   | Beam
   ]
 
+(* Turns towards its target at [rotation_speed] and flies at [speed]; [radius] is the size of the shot for collisions
+   (fey-rs H204 of #565) *)
 type projectile_homing = {
   metadata: metadata;
   projectile_type <json name="type">: projectile_type;
@@ -59,6 +61,7 @@ type projectile_homing = {
   ?vfx: projectile_vfx option;
   speed: float <ocaml valid="Validation.float_min 0.1">;
   rotation_speed: float <ocaml valid="Validation.float_min 0.1">;
+  radius: float <ocaml valid="Validation.float_min 0.05">;
 }
 
 type pair_shock = {
