@@ -698,6 +698,13 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   let hit_and_run = Some true in
   let rooted = Some true in
   check bool "a rooted monster" true (ok { base with rooted; faction = Some `Wilds });
+  check bool "a rooted monster reached from its own room only" true
+    (ok { base with rooted; own_room_only = Some true; faction = Some `Wilds });
+  check bool "one that walks out of its room is reached from everywhere" false
+    (ok { base with own_room_only = Some true; faction = Some `Wilds });
+  check bool "a kill may pay nothing" true (Data.Validation.float_share_below_one 0.);
+  check bool "a kill that pays all of it says nothing" false (Data.Validation.float_share_below_one 1.);
+  check bool "a kill never costs XP" false (Data.Validation.float_share_below_one (-0.1));
   check bool "a rooted structure is invalid" false (ok { base with rooted; structure = Some true });
   check bool "a rooted hit-and-run monster is invalid" false (ok { base with rooted; hit_and_run });
   let step : Data.Character_t.rota_step = { skill = Test_fixtures.minimal_entity_reference; pause = 1. } in
@@ -1129,7 +1136,7 @@ module PresentationValidationTests = struct
       `Status
         { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
           status_effect =
-            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }; target = `Enemy;
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None }; target = `Enemy;
               durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
               status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
             }
@@ -1148,7 +1155,7 @@ module PresentationValidationTests = struct
                    status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
              }))
     in
-    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10 } in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10; inner = None; floor = None } in
     check bool "a status on the marked ground" true (zone `Position circle);
     check bool "a status on the selected ally draws no ground" false
       (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));

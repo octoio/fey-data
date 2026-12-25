@@ -13,6 +13,7 @@ let float_share (x : float) = float_positive x && x <= 1.
 
 (* An open share: above 0 and below 1 *)
 let float_open_share (x : float) = float_positive x && x < 1.
+let float_share_below_one (x : float) = x = 0. || float_open_share x
 
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
@@ -1039,9 +1040,10 @@ let validate_character_body (c : Character_t.character) =
     (not (flag c.rooted))
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
+  let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
