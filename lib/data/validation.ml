@@ -35,6 +35,34 @@ let validate_faction_relations relations =
   && List.length (List.sort_uniq compare pairs) = List.length pairs
 ;;
 
+(* Keys of one look layer: at least one, each named after the layer, none twice *)
+let validate_layer_keys layer keys =
+  keys <> []
+  && List.for_all (string_starts_with (layer ^ ".")) keys
+  && List.length (List.sort_uniq compare keys) = List.length keys
+;;
+
+let validate_hairs = validate_layer_keys "hair"
+let validate_haircolors = validate_layer_keys "haircolor"
+
+(* The hero's look options (fey-rs H202): no beard or skin named twice, the male body has a beard, and the bare look
+   is made of known keys, its beard fitting the male body and its hair colour allowed on its skin *)
+let validate_hero_look (look : Balance_t.hero_look) =
+  let unique keys = List.length (List.sort_uniq compare keys) = List.length keys in
+  let beard_keys = List.map (fun (b : Balance_t.hero_beard) -> b.key) look.beards in
+  let skin_keys = List.map (fun (s : Balance_t.hero_skin) -> s.key) look.skins in
+  let fits_male (b : Balance_t.hero_beard) = List.mem `Male b.bodies in
+  let bare = look.bare in
+  unique beard_keys
+  && unique skin_keys
+  && List.exists fits_male look.beards
+  && List.mem bare.hair look.hairs
+  && List.exists (fun (b : Balance_t.hero_beard) -> b.key = bare.beard && fits_male b) look.beards
+  && List.exists
+       (fun (s : Balance_t.hero_skin) -> s.key = bare.skin && List.mem bare.haircolor s.haircolors)
+       look.skins
+;;
+
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
 

@@ -2486,6 +2486,37 @@ let block_validation_tests =
     "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
 
+(* fey-rs H202 of #565: the hero's look options are balance data *)
+module HeroLookTests = struct
+  let base = Test_fixtures.minimal_hero_look
+  let ok hero_look = Data.Balance_v.validate_balance [] { Test_fixtures.minimal_balance with hero_look } = None
+
+  let test_hero_look () =
+    check bool "one of each layer" true (ok base);
+    check bool "no hair" false (ok { base with hairs = [] });
+    check bool "a hair of another layer" false (ok { base with hairs = [ "beard.full" ] });
+    check bool "a hair twice" false (ok { base with hairs = [ "hair.bald"; "hair.bald" ] });
+    check
+      bool
+      "a beard for no body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [] } ] });
+    check
+      bool
+      "no beard for the male body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [ `Female ] } ] });
+    check bool "a bare hair that is not an option" false (ok { base with bare = { base.bare with hair = "hair.bob" } });
+    check
+      bool
+      "a bare hair colour not allowed on the bare skin"
+      false
+      (ok { base with bare = { base.bare with haircolor = "haircolor.grey" } })
+  ;;
+end
+
+let hero_look_tests = [ "hero look options", `Quick, HeroLookTests.test_hero_look ]
+
 module MerchantKeeperTests = struct
   let valid keeper =
     Data.Anchor_v.validate_anchor_merchant [] (Test_fixtures.minimal_anchor_merchant keeper) = None
@@ -3038,6 +3069,7 @@ let stat_rules_tests =
 let () =
   let all_tests =
     [ ("Basic Validation", basic_validation_tests);
+      ("Hero Look Validation", hero_look_tests);
       ("String Validation", string_validation_tests);
       ("Geometry Validation", geometry_validation_tests);
       ("Range Validation", range_validation_tests);
