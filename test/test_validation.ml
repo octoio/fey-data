@@ -1943,10 +1943,20 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ()
+  let bomb : Data.Curse_t.volatile_bomb =
+    { radius = 2.5;
+      fuse_seconds = 1.5;
+      title = "Volatile burst";
+      mark_fx = "world/volatile-mark";
+      burst_fx = "world/volatile-burst"
+    }
+  ;;
+
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ?bomb ()
     : Data.Curse_t.curse_effect
     =
-    { rate;
+    { bomb;
+      rate;
       extra_adds;
       affixes;
       gold_multiplier;
@@ -2010,7 +2020,13 @@ module CurseValidationTests = struct
       (valid (curse [ effect ~rate:1.25 ~shell_status:shell () ]));
     check bool "a shell status of another type" false
       (valid (curse [ effect ~shells:1 ~shell_status:(make_entity_reference ~entity_type:`Image ~key:"x" ()) () ]));
-    check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
+    check bool "volatile with its bomb" true (valid (curse [ effect ~volatile:1. ~bomb () ]));
+    (* fey-rs H208 of #565: the bomb's size, fuse, name and look are the rank's *)
+    check bool "volatile without its bomb" false (valid (curse [ effect ~volatile:1. () ]));
+    check bool "a bomb without volatile" false (valid (curse [ effect ~rate:1.25 ~bomb () ]));
+    check bool "a bomb too small" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with radius = 0.1 } () ]));
+    check bool "a bomb with no fuse" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with fuse_seconds = 0. } () ]));
+    check bool "a bomb with no name" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with title = "" } () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
