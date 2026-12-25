@@ -127,6 +127,8 @@ let extract_entity_reference_from_trigger_effect (e : Data.Trigger_t.trigger_eff
   @ extract_from_option_entity_reference e.skill
   @ Option.fold ~none:[] ~some:(fun (s : Data.Trigger_t.trigger_summon) -> [ s.character ]) e.summon
   @ Option.fold ~none:[] ~some:(fun (i : Data.Trigger_t.trigger_imbue) -> i.marks) e.imbue
+  @ Option.fold ~none:[] ~some:(fun (c : Data.Trigger_t.trigger_collapse) -> [ c.status ]) e.collapse
+  @ extract_from_option_entity_reference e.per_stack
 ;;
 
 let extract_entity_reference_from_triggers

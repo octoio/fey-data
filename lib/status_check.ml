@@ -365,6 +365,48 @@ let imbue_error_messages (files : (string * entity_definition_internal) list) =
     files
 ;;
 
+(* The status ids that a collapse names in [json] (trigger.atd, trigger_collapse) *)
+let rec collapsed (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+    let here =
+      match List.assoc_opt "collapse" fields with
+      | Some (`Assoc [ ("status", `Assoc reference) ]) ->
+        (match List.assoc_opt "id" reference with
+         | Some (`String id) -> [ id ]
+         | _ -> [])
+      | _ -> []
+    in
+    here @ List.concat_map (fun (_, value) -> collapsed value) fields
+  | `List items -> List.concat_map collapsed items
+  | _ -> []
+;;
+
+(* What a collapse deals is what the stacks had left, so the status ticks damage for a time of its own. *)
+let collapse_error_messages (files : (string * entity_definition_internal) list) =
+  let known = statuses (List.map snd files) in
+  let problem file id =
+    match List.find_opt (fun (known, _, _) -> known = id) known with
+    | None -> None
+    | Some (_, key, (s : Data.Status_t.status)) ->
+      let error reason = Some (Printf.sprintf "%s collapses %s, %s" file key reason) in
+      (match s.mechanic with
+       | `HitOverTime { hit = `Damage; _ } ->
+         if Option.is_none s.duration
+         then error "which owns no duration: what is left of it is not known"
+         else if s.stack.decay = Some true
+         then error "which fades: what is left of it is not known"
+         else None
+       | _ -> error "which ticks no damage")
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition)
+      |> collapsed
+      |> List.filter_map (problem file))
+    files
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -376,4 +418,5 @@ let error_messages files =
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions
   @ imbue_error_messages files
+  @ collapse_error_messages files
 ;;

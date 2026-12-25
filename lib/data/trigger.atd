@@ -92,7 +92,15 @@ type trigger_imbue = {
   marks: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status"> list;
 } <ocaml valid="Validation.validate_trigger_imbue">
 
-(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue. Targets come from the effect's own
+(* Every stack of [status] on "other", whoever put it there, ends at once, and what their ticks still had to deal is
+   dealt in one hit of the owner's: a true amount like the ticks, never more nor less than was left. With no stack there
+   nothing happens. *)
+type trigger_collapse = {
+  (* ticks damage, owns its duration and does not fade, so what is left of a stack is known (Status_check) *)
+  status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
+}
+
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
@@ -113,6 +121,11 @@ type trigger_effect = {
   ?spread: trigger_spread option;
   (* only on a CastFinish trigger *)
   ?imbue: trigger_imbue option;
+  (* only on a Hit, Crit or StatusApplied trigger *)
+  ?collapse: trigger_collapse option;
+  (* only with [hit]: the hit is as many times as strong as "other" has stacks of this status, whoever put them there;
+     with none the trigger does not fire *)
+  ?per_stack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* true, only with [hit] and without a kind of its own: the hit is of the kind of the mark the owner bears from an
      [imbue] of the same item, status or skill; with no mark the trigger does not fire *)
   ?imbued: bool option;
@@ -144,10 +157,15 @@ type trigger = {
   (* the event amount must be at least this share of the owner's maximum Health, in (0, 1]: a "heavy blow" that stays
      heavy at every level *)
   ?min_amount_share: float option;
-  (* only for StatusApplied: the status that was applied *)
+  (* StatusApplied: the status that was applied. Hit and Crit: a status "other" has, with [min_stacks] *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
-  (* only with [status]: fire only when the status now has at least this many stacks on the afflicted (at least 1) *)
+  (* only with [status]: fire only when the status now has at least this many stacks on "other" (at least 1), whoever
+     put them there *)
   ?min_stacks: int option;
+  (* only on Hit, true: only the owner's first hit on "other" in the life of that one: a direct hit of the owner's own
+     skill or attack (no tick, no effect of a trigger, no echo, no hit of a summon) that was not dodged. A monster that
+     gives up and is healed whole at home counts as a new one. *)
+  ?first_hit: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)
   ?max_range: float option;

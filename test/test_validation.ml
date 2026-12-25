@@ -3062,14 +3062,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; collapse = None; per_stack = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_hit ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_hit; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3086,6 +3086,23 @@ module TriggerValidationTests = struct
       false
       (validate_trigger_effect
          { hit_only with skill = Some (make_entity_reference ~entity_type:`Skill ()) })
+  ;;
+
+  (* fey-rs#948 *)
+  let test_validate_the_passives_of_the_axes () =
+    let ok name = check bool name true and refused name = check bool name false in
+    let bleed = make_entity_reference ~entity_type:`Status () in
+    let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed } } in
+    ok "a hit ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Hit));
+    refused "a kill ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Kill));
+    refused "a hit and a collapse" (validate_trigger_effect { collapse with hit = hit_only.hit });
+    ok "a hit for each stack" (validate_trigger_effect { hit_only with per_stack = Some bleed });
+    refused "nothing for each stack" (validate_trigger_effect { collapse with per_stack = Some bleed });
+    ok "a hit on one that bleeds" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Hit));
+    refused "a hit with a status and no count" (validate_trigger (trigger ~status:bleed `Hit));
+    refused "a kill with a count" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Kill));
+    ok "a first hit" (validate_trigger (trigger ~first_hit:true `Hit));
+    refused "a first crit" (validate_trigger (trigger ~first_hit:true `Crit))
   ;;
 
   let test_validate_a_spread_and_an_imbue () =
@@ -3391,6 +3408,7 @@ let trigger_validation_tests =
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("a spread and an imbue", `Quick, TriggerValidationTests.test_validate_a_spread_and_an_imbue);
+    ("the passives of the axes", `Quick, TriggerValidationTests.test_validate_the_passives_of_the_axes);
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);

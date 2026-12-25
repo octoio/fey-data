@@ -893,8 +893,10 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.echo
        ; Option.is_some effect.spread
        ; Option.is_some effect.imbue
+       ; Option.is_some effect.collapse
        ])
   = 1
+  && (Option.is_none effect.per_stack || Option.is_some effect.hit)
   && (effect.imbued <> Some true
       || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
@@ -936,6 +938,8 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.spread = None
     && e.imbue = None
     && e.imbued = None
+    && e.collapse = None
+    && e.per_stack = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -1003,10 +1007,26 @@ let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
     trigger.effects
 ;;
 
+(* A collapse ends stacks on somebody the owner just struck or afflicted *)
+let collapse_answers_a_blow (trigger : Trigger_t.trigger) =
+  List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.collapse) trigger.effects
+  || List.mem trigger.on [ `Hit; `Crit; `StatusApplied ]
+;;
+
+(* The status filter: the one that was applied, or with min_stacks the one that the enemy struck has *)
+let status_filter_has_its_event (trigger : Trigger_t.trigger) =
+  match trigger.status, trigger.min_stacks with
+  | None, None -> true
+  | None, Some _ -> false
+  | Some _, None -> trigger.on = `StatusApplied
+  | Some _, Some n -> int_min 1 n && List.mem trigger.on [ `StatusApplied; `Hit; `Crit ]
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
-   on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
-   filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
-   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit *)
+   on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_hit only on
+   Hit; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit,
+   and a collapse a blow *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -1019,9 +1039,9 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(int_min 0) trigger.repeats
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []
-  && (Option.is_none trigger.status || trigger.on = `StatusApplied)
-  && Option.fold ~none:true ~some:(int_min 1) trigger.min_stacks
-  && (Option.is_none trigger.min_stacks || Option.is_some trigger.status)
+  && status_filter_has_its_event trigger
+  && (Option.is_none trigger.first_hit || trigger.on = `Hit)
+  && collapse_answers_a_blow trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)
       || List.mem trigger.on [ `Kill; `EnemyDeath ])
