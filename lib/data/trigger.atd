@@ -114,6 +114,11 @@ type trigger_effect = {
   (* the instant Hit and Status nodes of this skill run as if cast for free by the owner; delays, animations,
      projectiles and summons are ignored *)
   ?skill: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
+  (* only with [skill]. true: the skill goes off whole (its delays, loops, zones and projectiles too), aimed at the spot
+     where the trigger's centre stands now, for free and without holding the owner. Like an echo it raises no further
+     triggers and ends with its owner's life. The owner has one of it at a time: the next one takes the place of the
+     last and keeps its rhythm *)
+  ?whole: bool option;
   ?summon: trigger_summon option;
   (* only on a terminal CastFinish or SummonerCastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
      neither fires nor counts *)
@@ -153,7 +158,7 @@ type trigger = {
   (* the event amount must be at least this share of the owner's maximum Health, in (0, 1]: a "heavy blow" that stays
      heavy at every level *)
   ?min_amount_share: float option;
-  (* only for StatusApplied: the status that was applied *)
+  (* for StatusApplied: the status that was applied. For Hit: a status "other" already carried when the hit landed *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* only with [status]: fire only when the status now has at least this many stacks on the afflicted (at least 1) *)
   ?min_stacks: int option;
@@ -164,10 +169,15 @@ type trigger = {
   ?max_chain: int option;
   (* fire only on every n-th event that passed the filters above (at least 2); the count is the owner's, one per trigger *)
   ?every: int option;
-  (* true: not for a boss as "other" (Kill, EnemyDeath) *)
+  (* true: not for a boss as "other" (Hit, Kill, EnemyDeath) *)
   ?skip_bosses: bool option;
   (* true: not for a summon as "other" (Kill, EnemyDeath) *)
   ?skip_summons: bool option;
+  (* true: only when the owner hurt "other" before it died, by a hit or a tick (EnemyDeath) *)
+  ?hurt_by_owner: bool option;
+  (* true: the one who put the status on does the effects, not the one who carries it: its stats, its enemies, its
+     credit. It fires as long as that one lives, on the very blow that kills the carrier too. Only on a status' trigger *)
+  ?by_applier: bool option;
   (* true: not raised by a tick of a status (a damage or a heal over time), whoever started it: a Hit trigger that
      answers the owner's hits only. Valid on Hit, DamageTaken, Heal and Overheal, the events a tick raises *)
   ?skip_ticks: bool option;

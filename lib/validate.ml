@@ -1679,6 +1679,29 @@ let rule_status_error_messages definitions =
     definitions
 ;;
 
+(* A passive a weapon can roll is one of the balance's (fey-rs#901): a key is a plain string, so no reference check sees it. *)
+let weapon_passive_error_messages definitions =
+  let known =
+    List.concat_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Balance { entity; _ } ->
+          List.map (fun (p : Data.Balance_t.passive) -> p.key) entity.Data.Balance_t.passives
+        | _ -> [])
+      definitions
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Weapon { key; entity; _ } ->
+        Option.value entity.Data.Weapon_t.passives ~default:[]
+        |> List.filter (fun passive -> not (List.mem passive known))
+        |> List.map (fun passive ->
+             Printf.sprintf "Weapon %s: its passive %s is none of the balance's passives" key passive)
+      | _ -> [])
+    definitions
+;;
+
 (* A marked launch must itself supply a drawable path or landing circle. *)
 let preview_projectile_error_messages definitions =
   let projectiles =
@@ -2764,6 +2787,7 @@ let validate_entity_definitions dataset =
   let attack_voice_errors = attack_voice_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
   let rule_status_errors = rule_status_error_messages (take_definitions dataset) in
+  let weapon_passive_errors = weapon_passive_error_messages (take_definitions dataset) in
   let errors =
     List.map
       (fun message ->
@@ -2817,6 +2841,7 @@ let validate_entity_definitions dataset =
        @ combo_errors
        @ cleanse_errors
        @ delirium_errors
+       @ weapon_passive_errors
        @ rule_status_errors)
   in
   { dataset with errors = errors @ dataset.errors }
