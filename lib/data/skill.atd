@@ -167,16 +167,26 @@ type skill_action_summon_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   summon_entity: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  (* From the summoner, in the frame of its facing; in a skill aimed at the ground (target type Position), from the
+     aimed place, moved to the nearest free floor on the summoner's side (as a trap is) *)
   position_offset: vector3;
   (* Seconds the summon lives; absent = until it dies, its summoner dies or the stage changes *)
   ?lifetime: float option;
-  (* How many summons of this entity one summoner may have alive; absent = unlimited *)
+  (* How many summons of this entity, or of its [group], one summoner may have alive; absent = unlimited *)
   ?max_alive: int option;
+  (* [max_alive] (then required) counts every character that some Summon node of this group calls, not this entity
+     alone: a hero has one sentry, whatever its element *)
+  ?group: string option;
   (* true: at [max_alive] the oldest one goes (no death) and the new one stands; absent = no new one *)
   ?renews: bool option;
   (* true: one stands in each doorway of the room the caster is in, for its [lifetime] (then required), not at
      [position_offset]; whoever stands there is moved into the room. A stage without rooms: none *)
   ?doorways: bool option;
+  (* What it takes from its summoner when it is called, as a trigger's summon does ([Trigger.trigger_summon]): its
+     level, its maximum Health as a share of the summoner's, and its Attack Power as a share of the damage one blow of
+     the summoner's weapon deals. Both or neither; absent = its own sheet's *)
+  ?health_share: float option;
+  ?damage_share: float option;
   (* The status effects it arrives under, each on itself *)
   ?under: status_effect list option <ocaml valid="Validation.validate_self_effects_if_some">;
   (* The summoner steers the summon for its `lifetime` (which is then required) while its own body stands idle and vulnerable *)
