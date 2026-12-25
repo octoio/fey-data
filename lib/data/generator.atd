@@ -233,15 +233,37 @@ type maze_rules = {
   dead_ends: int_range;
   (* The most patrol circuits a maze lays (fey-rs #541): the PatrolLoop anchors its stage binds ask for at most this many. *)
   patrol_circuits: int <ocaml valid="Validation.int_min 0">;
-  (* The glyph traps in the floor of some paths (fey-rs #541), see [maze_traps]. Absent = none. *)
-  ?traps: maze_traps option;
+  (* The traps in the floor of some paths, one row a kind (fey-rs #541, #898), see [maze_trap]. Absent = none. *)
+  ?traps: maze_trap list option <ocaml valid="Validation.validate_maze_traps">;
 }
 
-(* Glyphs drawn across the floor of a maze's straight one-cell passages, wall to wall, plain to see (fey-rs #541): the
-   maze lays [count] of them ([min, max], drawn by the seed; a layout with room for fewer than [min] is re-rolled), each
-   a Glyph ground zone carrying [effects] (shared by every glyph of the layout). *)
-type maze_traps = {
+(* What a trap of a maze is: a Glyph drawn across the floor (fey-rs #541), a pool of SoftWax that never set and a floor of
+   Spikes that come up and sink by themselves (fey-rs #898). It decides the look; what a trap does is its [effects]. *)
+type maze_trap_kind =
+  [ Glyph
+  | SoftWax
+  | Spikes
+  ]
+
+(* A trap that goes off by itself, over and over, in seconds: it lies still, it shows for [warning] that it comes, it is
+   [up] and sinks. Its effects land while it is up and not else; each trap of a layout starts at its own point of it. *)
+type trap_cycle = {
+  rest: float <ocaml valid="Validation.float_min 0.1">;
+  warning: float <ocaml valid="Validation.float_min 0.1">;
+  up: float <ocaml valid="Validation.float_min 0.1">;
+  sink: float <ocaml valid="Validation.float_min 0.1">;
+}
+
+(* The traps of one kind in the floor of a maze's straight one-cell passages, wall to wall and [length] units along it,
+   plain to see: the maze lays [count] of them ([min, max], drawn by the seed; a layout with room for fewer than [min]
+   is re-rolled), each a ground zone carrying [effects], one kind after the other in the order of the list. There is
+   always a way round. [inwards]: how much thicker they lie towards the centre, 0 (absent) evenly, 1 the most. *)
+type maze_trap = {
+  kind: maze_trap_kind;
   count: int_range <ocaml valid="Validation.int_range_between {min=1; max=100}">;
+  length: float <ocaml valid="Validation.float_between 0.5 4.">;
+  ?inwards: float option <ocaml valid="Validation.float_between_if_some 0. 1.">;
+  ?cycle: trap_cycle option;
   effects: ground_effect list <ocaml valid="Validation.list_min_length 1">;
 }
 

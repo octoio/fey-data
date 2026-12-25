@@ -260,9 +260,10 @@ let extract_entity_reference_from_generator_spec (spec : Data.Generator_t.genera
       (List.filter_map
          (Option.map (fun (r : Data.Generator_t.water_rules) -> r.effects))
          [ spec.sewer; spec.water ]
-       @ Option.to_list
-           (Option.bind spec.maze (fun (m : Data.Generator_t.maze_rules) ->
-              Option.map (fun (t : Data.Generator_t.maze_traps) -> t.effects) m.traps)))
+       @ List.map
+           (fun (t : Data.Generator_t.maze_trap) -> t.effects)
+           (Option.value ~default:[]
+              (Option.bind spec.maze (fun (m : Data.Generator_t.maze_rules) -> m.traps))))
 ;;
 
 let rec extract_entity_reference_from_achievement_condition
