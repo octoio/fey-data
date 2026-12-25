@@ -2619,24 +2619,47 @@ let wildlife_validation_tests =
   ]
 ;;
 
-(* The glyph traps of a maze (fey-rs #541): a count range with min <= max (one at least), and one effect at least *)
+(* The traps of a maze (fey-rs #541, #898): a count range with min <= max (one at least), one effect at least, a row a
+   kind, and a cycle for the spikes and for nothing else *)
 let maze_traps_validation_tests =
   let effect : Data.Generator_t.ground_effect =
     { status = { id = "Octoio:Status:GlyphBurn:1"; owner = "Octoio"; entity_type = `Status; key = "GlyphBurn"; version = 1 };
       who = `Walkers; period = 1.; durations = [];
       magnitude = 0.6; path_cost = Some 6. }
   in
-  let valid ?(effects = [ effect ]) min max =
-    Data.Generator_v.validate_maze_traps [] { count = { min; max }; effects } = None
+  let trap ?(effects = [ effect ]) ?(length = 1.6) ?inwards ?cycle ?(kind = `Glyph) min max : Data.Generator_t.maze_trap =
+    { kind; count = { min; max }; length; inwards; cycle; effects }
   in
+  let cycle : Data.Generator_t.trap_cycle = { rest = 3.; warning = 1.; up = 1.; sink = 0.5 } in
+  let valid t = Data.Generator_v.validate_maze_trap [] t = None in
+  let rows traps = Data.Validation.validate_maze_traps (Some traps) in
   [ ( "maze traps: count ordered, effects non-empty",
       `Quick,
       fun () ->
-        check bool "4 to 6" true (valid 4 6);
-        check bool "one exactly" true (valid 1 1);
-        check bool "min above max" false (valid 6 4);
-        check bool "none at least" false (valid 0 3);
-        check bool "no effect" false (valid ~effects:[] 4 6) )
+        check bool "4 to 6" true (valid (trap 4 6));
+        check bool "one exactly" true (valid (trap 1 1));
+        check bool "min above max" false (valid (trap 6 4));
+        check bool "none at least" false (valid (trap 0 3));
+        check bool "no effect" false (valid (trap ~effects:[] 4 6)) );
+    ( "maze traps: a length inside a cell, a share inwards, seconds that pass",
+      `Quick,
+      fun () ->
+        check bool "a point" false (valid (trap ~length:0. 1 1));
+        check bool "through the next door" false (valid (trap ~length:4.5 1 1));
+        check bool "all inwards" true (valid (trap ~inwards:1. 1 1));
+        check bool "more than all" false (valid (trap ~inwards:1.5 1 1));
+        check bool "a cycle" true (valid (trap ~kind:`Spikes ~cycle 1 1));
+        check bool "no warning" false (valid (trap ~kind:`Spikes ~cycle:{ cycle with warning = 0. } 1 1)) );
+    ( "maze traps: a row a kind, a cycle for the spikes alone",
+      `Quick,
+      fun () ->
+        let spikes = trap ~kind:`Spikes ~cycle 1 1 in
+        check bool "none" true (Data.Validation.validate_maze_traps None);
+        check bool "an empty list" false (rows []);
+        check bool "one of each" true (rows [ trap 4 6; trap ~kind:`SoftWax 1 2; spikes ]);
+        check bool "a kind twice" false (rows [ trap 4 6; trap 1 1 ]);
+        check bool "spikes that never come" false (rows [ trap ~kind:`Spikes 1 1 ]);
+        check bool "a glyph that goes off" false (rows [ trap ~cycle 1 1 ]) )
   ]
 ;;
 

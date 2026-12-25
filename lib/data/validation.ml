@@ -1173,6 +1173,17 @@ let float_between_if_some min max (x : float option) =
   | Some x -> Float.is_finite x && float_between min max x
 ;;
 
+(* A maze's traps: a row a kind, and a cycle for the spikes, which come up by themselves, and for them alone *)
+let validate_maze_traps (traps : Generator_t.maze_trap list option) =
+  let sound (traps : Generator_t.maze_trap list) =
+    let kinds = List.map (fun (t : Generator_t.maze_trap) -> t.kind) traps in
+    traps <> []
+    && List.length (List.sort_uniq compare kinds) = List.length kinds
+    && List.for_all (fun (t : Generator_t.maze_trap) -> (t.kind = `Spikes) = Option.is_some t.cycle) traps
+  in
+  Option.fold ~none:true ~some:sound traps
+;;
+
 let int_min_if_some min (x : int option) =
   match x with
   | None -> true
