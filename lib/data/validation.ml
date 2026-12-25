@@ -72,6 +72,24 @@ let validate_hero_look (look : Balance_t.hero_look) =
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
 
+(* A colour as shares of red, green and blue, each within 0..1. *)
+let colour_share ((r, g, b) : float * float * float) = List.for_all (float_between 0. 1.) [ r; g; b ]
+
+let colour_share_if_some = function
+  | None -> true
+  | Some c -> colour_share c
+;;
+
+(* A sun over the horizon (elevation 0..90 degrees) turned at most half a turn either way. *)
+let sun_angles ((elevation, turn) : float * float) = float_between 0. 90. elevation && float_between (-180.) 180. turn
+
+(* Each of the four light looks a quest can name is said once (fey-rs H205 of #565). *)
+let validate_light_looks (defs : Balance_t.light_look_def list) =
+  let looks = List.map (fun (d : Balance_t.light_look_def) -> d.look) defs in
+  List.for_all (fun l -> List.length (List.filter (( = ) l) looks) = 1) [ `Sunset; `Dusk; `Lamplit; `Night ]
+  && List.length looks = 4
+;;
+
 (* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
 let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
@@ -784,10 +802,15 @@ let curse_shells_named (e : Curse_t.curse_effect) =
   Option.value e.shells ~default:0 > 0 = Option.is_some e.shell_status
 ;;
 
+(* A rank that leaves bombs says what its bomb is, and a rank that leaves none says no bomb (fey-rs H208 of #565) *)
+let curse_bomb_named (e : Curse_t.curse_effect) = Option.value e.volatile ~default:0. > 0. = Option.is_some e.bomb
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
-  n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
+  n >= 1
+  && n <= 4
+  && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e && curse_bomb_named e) ranks
 ;;
 
 (* A stack's per-position magnitudes name at least one stack *)

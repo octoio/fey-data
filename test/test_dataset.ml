@@ -445,7 +445,8 @@ let test_extract_entity_reference_of_rule_facts () =
     [ "MinimalBook"; "MinimalBooks"; "MinimalGear"; "MinimalToll"; "MinimalBoon"; "MinimalOath" ];
   let rank shell_status : Data.Curse_t.curse_effect =
     { rate = None; extra_adds = None; affixes = None; gold_multiplier = None; pack_traits = None;
-      healing_multiplier = None; price_multiplier = None; shells = Some 1; shell_status; volatile = None }
+      healing_multiplier = None; price_multiplier = None; shells = Some 1; shell_status; volatile = None;
+      bomb = None }
   in
   let curse : Data.Entity_t.entity_definition_internal =
     `Curse

@@ -1472,10 +1472,22 @@ module ProjectileKindValidationTests = struct
     check bool "lob outlives its lifetime" false
       (validate_projectile_arc (arc ~lifetime:1. ~flight_time:1.5))
   ;;
+
+  (* fey-rs H204 of #565: a homing shot sets its own collision size, as a skillshot does *)
+  let test_homing_radius () =
+    let valid radius =
+      Data.Projectile_v.validate_projectile_homing [] { Test_fixtures.minimal_projectile_homing with radius } = None
+    in
+    check bool "a quarter metre" true (valid 0.25);
+    check bool "a large orb" true (valid 0.5);
+    check bool "no size" false (valid 0.);
+    check bool "too small to meet a body" false (valid 0.01)
+  ;;
 end
 
 let projectile_kind_validation_tests =
   [ "validate_projectile_kinds", `Quick, ProjectileKindValidationTests.test_kinds;
+    "a homing shot has its own radius", `Quick, ProjectileKindValidationTests.test_homing_radius;
     "a beam has no end", `Quick, ProjectileKindValidationTests.test_beam_has_no_end;
     "a closing ring", `Quick, ProjectileKindValidationTests.test_closing_ring
   ]
@@ -2147,10 +2159,20 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ()
+  let bomb : Data.Curse_t.volatile_bomb =
+    { radius = 2.5;
+      fuse_seconds = 1.5;
+      title = "Volatile burst";
+      mark_fx = "world/volatile-mark";
+      burst_fx = "world/volatile-burst"
+    }
+  ;;
+
+  let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ?bomb ()
     : Data.Curse_t.curse_effect
     =
-    { rate;
+    { bomb;
+      rate;
       extra_adds;
       affixes;
       gold_multiplier;
@@ -2214,7 +2236,13 @@ module CurseValidationTests = struct
       (valid (curse [ effect ~rate:1.25 ~shell_status:shell () ]));
     check bool "a shell status of another type" false
       (valid (curse [ effect ~shells:1 ~shell_status:(make_entity_reference ~entity_type:`Image ~key:"x" ()) () ]));
-    check bool "volatile" true (valid (curse [ effect ~volatile:1. () ]));
+    check bool "volatile with its bomb" true (valid (curse [ effect ~volatile:1. ~bomb () ]));
+    (* fey-rs H208 of #565: the bomb's size, fuse, name and look are the rank's *)
+    check bool "volatile without its bomb" false (valid (curse [ effect ~volatile:1. () ]));
+    check bool "a bomb without volatile" false (valid (curse [ effect ~rate:1.25 ~bomb () ]));
+    check bool "a bomb too small" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with radius = 0.1 } () ]));
+    check bool "a bomb with no fuse" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with fuse_seconds = 0. } () ]));
+    check bool "a bomb with no name" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with title = "" } () ]));
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;
@@ -2614,6 +2642,15 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    (* fey-rs H205 of #565: what each light look is, a quest only names it *)
+    let looks f = balance_ok { Test_fixtures.minimal_balance with light_looks = f Test_fixtures.minimal_light_looks } in
+    let first = List.hd Test_fixtures.minimal_light_looks in
+    check bool "the four looks" true (looks Fun.id);
+    check bool "a look missing" false (looks List.tl);
+    check bool "a look twice" false (looks (fun l -> first :: List.tl l @ [ first ]));
+    check bool "a colour past full" false (looks (fun l -> { first with moon_colour = (1.2, 0.5, 0.5) } :: List.tl l));
+    check bool "a sun under the ground" false (looks (fun l -> { first with sun = (-5., 20.) } :: List.tl l));
+    check bool "a sky past full" false (looks (fun l -> { first with sky = Some (0., 0., 2.) } :: List.tl l));
     let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
     check bool "the shipped pace" true (pace Fun.id);
     check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
