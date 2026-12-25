@@ -557,7 +557,7 @@ let valid_presentation (skill : Skill_t.skill) =
   in
   let line (m : Effect_t.effect_target_mechanic_internal) =
     match m with
-    | `Rectangle r -> r.width > 0. && r.height > 0. && r.from_target <> Some true
+    | `Rectangle r -> r.width > 0. && r.height > 0.
     | _ -> false
   in
   let preview m =
