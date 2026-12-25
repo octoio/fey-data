@@ -3105,6 +3105,12 @@ module TriggerValidationTests = struct
     let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed } } in
     ok "a hit ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Hit));
     refused "a kill ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Kill));
+    refused "a death ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `EnemyDeath));
+    let for_each = { hit_only with per_stack = Some bleed } in
+    ok "a crit for each stack" (validate_trigger (trigger ~effects:[ for_each ] `Crit));
+    List.iter
+      (fun on -> refused "for each stack on the dead" (validate_trigger (trigger ~effects:[ for_each ] on)))
+      [ `Kill; `AllyDeath; `EnemyDeath ];
     refused "a hit and a collapse" (validate_trigger_effect { collapse with hit = hit_only.hit });
     ok "a hit for each stack" (validate_trigger_effect { hit_only with per_stack = Some bleed });
     refused "nothing for each stack" (validate_trigger_effect { collapse with per_stack = Some bleed });

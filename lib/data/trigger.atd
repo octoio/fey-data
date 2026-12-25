@@ -123,8 +123,8 @@ type trigger_effect = {
   ?imbue: trigger_imbue option;
   (* only on a Hit, Crit or StatusApplied trigger *)
   ?collapse: trigger_collapse option;
-  (* only with [hit]: the hit is as many times as strong as "other" has stacks of this status, whoever put them there;
-     with none the trigger does not fire *)
+  (* only with [hit], and not on a trigger whose "other" is dead (Kill, AllyDeath, EnemyDeath): the hit is as many times
+     as strong as "other" has stacks of this status, whoever put them there; with none the trigger does not fire *)
   ?per_stack: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* true, only with [hit] and without a kind of its own: the hit is of the kind of the mark the owner bears from an
      [imbue] of the same item, status or skill; with no mark the trigger does not fire *)

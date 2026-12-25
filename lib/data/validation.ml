@@ -1013,6 +1013,12 @@ let collapse_answers_a_blow (trigger : Trigger_t.trigger) =
   || List.mem trigger.on [ `Hit; `Crit; `StatusApplied ]
 ;;
 
+(* A hit for each stack counts them on somebody who lives: the dead have none *)
+let per_stack_counts_the_living (trigger : Trigger_t.trigger) =
+  List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.per_stack) trigger.effects
+  || not (List.mem trigger.on [ `Kill; `AllyDeath; `EnemyDeath ])
+;;
+
 (* The status filter: the one that was applied, or with min_stacks the one that the enemy struck has *)
 let status_filter_has_its_event (trigger : Trigger_t.trigger) =
   match trigger.status, trigger.min_stacks with
@@ -1026,7 +1032,7 @@ let status_filter_has_its_event (trigger : Trigger_t.trigger) =
    on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_attack only on
    Hit; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
    of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit,
-   and a collapse a blow *)
+   and a collapse a blow; a hit for each stack never answers a death *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -1042,6 +1048,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && status_filter_has_its_event trigger
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && collapse_answers_a_blow trigger
+  && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)
       || List.mem trigger.on [ `Kill; `EnemyDeath ])
