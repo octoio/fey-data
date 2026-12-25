@@ -311,6 +311,40 @@ type absorption_fx = {
   element: vfx_element;
 }
 
+(* The body of a hero (fey-rs#25): the hero model has a male and a female set of body parts on one rig *)
+type hero_body = [ Male <json name="male"> | Female <json name="female"> ]
+
+(* A beard layer and the bodies it fits *)
+type hero_beard = {
+  key: string <ocaml valid="Validation.string_starts_with \"beard.\"">;
+  bodies: hero_body list <ocaml valid="Validation.list_min_length 1">;
+}
+
+(* A skin layer and the hair colours allowed on it *)
+type hero_skin = {
+  key: string <ocaml valid="Validation.string_starts_with \"skin.\"">;
+  haircolors: string list <ocaml valid="Validation.validate_haircolors">;
+}
+
+(* The look of a hero with nothing rolled: one key of each layer *)
+type hero_bare = {
+  hair: string;
+  beard: string;
+  skin: string;
+  haircolor: string;
+}
+
+(* The options of a hero's born look (fey-rs H202 of #565), the layer keys of the hero pack's `hero.look.json`, in its
+   order: the hairs, the beards with the bodies each fits, the skins with the hair colours allowed on each, and the bare
+   look. A hero or companion is rolled from them and a saved look is checked against them; the fey-rs client checks
+   them against the pack *)
+type hero_look = {
+  hairs: string list <ocaml valid="Validation.validate_hairs">;
+  beards: hero_beard list <ocaml valid="Validation.list_min_length 1">;
+  skins: hero_skin list <ocaml valid="Validation.list_min_length 1">;
+  bare: hero_bare;
+} <ocaml valid="Validation.validate_hero_look">
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -389,4 +423,6 @@ type balance = {
   survival: survival;
   (* the mitigation, level difference, attack speed and crowd-control numbers (#38) *)
   combat: combat;
+  (* the options of a hero's born look (fey-rs H202 of #565) *)
+  hero_look: hero_look;
 }

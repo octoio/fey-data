@@ -394,6 +394,15 @@ let minimal_director_pacing =
   }
 ;;
 
+(* The hero's look options: one of each layer, the bare look *)
+let minimal_hero_look : Data.Balance_t.hero_look =
+  { hairs = [ "hair.bald" ];
+    beards = [ { key = "beard.none"; bodies = [ `Male; `Female ] } ];
+    skins = [ { key = "skin.fair"; haircolors = [ "haircolor.brown" ] } ];
+    bare = { hair = "hair.bald"; beard = "beard.none"; skin = "skin.fair"; haircolor = "haircolor.brown" }
+  }
+;;
+
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
     projectile_absorbed_fx = None;
@@ -436,7 +445,8 @@ let minimal_balance =
     loot = minimal_loot;
     personal = { oath_broken = { status = minimal_ref `Status "Status"; durations = [] } };
     survival = minimal_survival;
-    combat = minimal_combat
+    combat = minimal_combat;
+    hero_look = minimal_hero_look
   }
 ;;
 
