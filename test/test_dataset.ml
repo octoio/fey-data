@@ -2860,6 +2860,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
               gather = None;
               mana_on_hit = None;
               drain = None;
+              drain_to_summoner = None;
               kind = None;
               trigger_share = None
             };

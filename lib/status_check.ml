@@ -162,6 +162,23 @@ let direction_error_messages definitions applied =
                 (Option.get family)
             ]
           | _ -> [])
+      | `DamageDealt { factor; _ } ->
+        let own =
+          if List.mem_assoc id applied
+          then
+            [ Printf.sprintf
+                "Status %s is applied with scalers: the factor on damage dealt is the status's own"
+                key
+            ]
+          else []
+        in
+        let picture =
+          match factor > 1., picture_family status with
+          | true, Some "debuff" | false, Some "buff" ->
+            [ Printf.sprintf "Status %s: its picture says the opposite of its factor on damage dealt" key ]
+          | _ -> []
+        in
+        own @ picture
       | _ -> [])
     (statuses definitions)
 ;;

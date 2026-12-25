@@ -197,6 +197,94 @@ let test_every_carrier_of_an_application_is_found () =
   pinned enraged [ swift, 1 ]
 ;;
 
+(* fey-rs #902: the factor on damage dealt is the status's own, and its picture agrees with it *)
+let test_a_factor_on_damage_dealt () =
+  let held ?(vfx = "debuff/vulnerable") factor : Data.Entity_t.entity_definition_internal =
+    match status "Held" "Held" ~vfx `MovementSpeed with
+    | `Status ({ entity; _ } as d) ->
+      `Status { d with entity = { entity with mechanic = `DamageDealt { mechanic_type = `DamageDealt; factor } } }
+    | other -> other
+  in
+  let swift = [ movement; status "Swift" "Swift" `MovementSpeed; applying "A" "Swift" 0.5 ] in
+  let bare : Data.Entity_t.entity_definition_internal =
+    match applying "B" "Held" 1. with
+    | `Skill ({ entity; _ } as d) ->
+      let child =
+        match entity.execution_root.child with
+        | `Status node -> `Status { node with status_effect = { node.status_effect with scalers = [] } }
+        | other -> other
+      in
+      `Skill { d with entity = { entity with execution_root = { entity.execution_root with child } } }
+    | other -> other
+  in
+  check int "less, in a debuff's picture" 0 (count (held 0.8 :: bare :: swift));
+  check int "with a strength of the application" 1 (count (held 0.8 :: applying "B" "Held" (-0.2) :: swift));
+  check int "less, in a buff's picture" 1 (count (held ~vfx:"buff/haste" 0.8 :: bare :: swift));
+  check int "more, in a debuff's picture" 1 (count (held 1.2 :: bare :: swift));
+  List.iter
+    (fun (factor, ok) -> check bool (string_of_float factor) ok (Data.Validation.damage_factor factor))
+    [ 0.8, true; 1.5, true; 1., false; 0., false; -0.2, false; Float.nan, false ]
+;;
+
+(* fey-rs #902: only a called body hears its summoner and keeps a skill for casters *)
+let test_only_a_called_body_hears_its_summoner () =
+  let count definitions = List.length (Gamedata.Called_check.error_messages definitions) in
+  let reference entity_type key : Data.Common_t.entity_reference =
+    let name = match entity_type with `Skill -> "Skill" | _ -> "Character" in
+    { owner = "ownr"; entity_type; key; version = 1; id = "ownr:" ^ name ^ ":" ^ key ^ ":1" }
+  in
+  let trigger effects : Data.Trigger_t.trigger =
+    { key = "echo"; text = None; on = `SummonerCastFinish; kind = None; relation = None; centre = None;
+      chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status = None;
+      min_stacks = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None;
+      skip_summons = None; repeats = None; max_range = None; label_skill = None; terminal = None; effects }
+  in
+  let nothing : Data.Trigger_t.trigger_effect =
+    { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None;
+      card_combo = None }
+  in
+  let hears = trigger [] in
+  let skill ?(triggers = []) ?summons key : Data.Entity_t.entity_definition_internal =
+    match applying key "Swift" 0.5 with
+    | `Skill ({ entity; _ } as d) ->
+      let effects : Data.Trigger_t.trigger list =
+        match summons with
+        | None -> triggers
+        | Some character ->
+          [ { (trigger []) with
+              on = `Kill;
+              effects =
+                [ { nothing with
+                    summon =
+                      Some
+                        { character = reference `Character character; lifetime = 1.; health_share = 1.;
+                          damage_share = 0.; max_alive = 1; seek = None } } ] } ]
+      in
+      `Skill { d with id = "ownr:Skill:" ^ key ^ ":1"; entity = { entity with triggers = Some effects } }
+    | other -> other
+  in
+  let body ?at_casters key skills : Data.Entity_t.entity_definition_internal =
+    match minimal_character_entity_definition with
+    | `Character c ->
+      `Character
+        { c with key; id = "ownr:Character:" ^ key ^ ":1";
+          entity = { c.entity with skills = List.map (reference `Skill) skills; at_casters } }
+    | other -> other
+  in
+  let echo = skill ~triggers:[ hears ] "Echo" in
+  let call = skill ~summons:"Imp" "Call" in
+  let kept = reference `Skill "Echo" in
+  check int "a called body" 0 (count [ call; echo; body ~at_casters:kept "Imp" [ "Echo" ] ]);
+  check int "the skill of a body nobody calls" 1 (count [ call; echo; body "Wolf" [ "Echo" ] ]);
+  check int "a skill for casters on a body nobody calls" 1 (count [ call; body ~at_casters:kept "Wolf" [ "Echo" ] ]);
+  let ring : Data.Entity_t.entity_definition_internal =
+    match minimal_equipment_entity_definition with
+    | `Equipment e -> `Equipment { e with entity = { e.entity with triggers = Some [ hears ] } }
+    | other -> other
+  in
+  check int "an item" 1 (count [ call; body "Imp" []; ring ])
+;;
+
 let test_a_walk_that_finds_nothing_fails () =
   check int "stat changes and no application" 1 (count [ movement; status "Swift" "Swift" `MovementSpeed ]);
   check int "an application found" 0
@@ -394,7 +482,9 @@ let () =
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
           test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
           test_case "A mark is one element that stays" `Quick test_a_mark_is_one_element_that_stays;
-          test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
+          test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration;
+          test_case "A factor on damage dealt" `Quick test_a_factor_on_damage_dealt;
+          test_case "Only a called body hears its summoner" `Quick test_only_a_called_body_hears_its_summoner
         ] )
     ]
 ;;

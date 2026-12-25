@@ -767,7 +767,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None; rota = None; rooted = None; own_room_only = None }
+    kill_xp_share = None; rota = None; rooted = None; own_room_only = None; at_casters = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =
