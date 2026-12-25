@@ -2495,9 +2495,27 @@ module MerchantKeeperTests = struct
     check bool "a character keeps the shop" true (valid (make_entity_reference ~entity_type:`Character ~key:"TheMerchant" ()));
     check bool "an item does not" false (valid (make_entity_reference ~entity_type:`Equipment ~key:"TheMerchant" ()))
   ;;
+
+  (* fey-rs H201 of #565: the grateful terms of a won escort are data, a count and a share *)
+  let test_grateful () =
+    let keeper = make_entity_reference ~entity_type:`Character ~key:"TheMerchant" () in
+    let with_grateful extra_stock discount =
+      Data.Anchor_v.validate_anchor_merchant
+        []
+        { (Test_fixtures.minimal_anchor_merchant keeper) with grateful = { extra_stock; discount } }
+      = None
+    in
+    check bool "two more pieces, a tenth off" true (with_grateful 2 0.1);
+    check bool "nothing more" true (with_grateful 0 0.);
+    check bool "fewer pieces is refused" false (with_grateful (-1) 0.1);
+    check bool "a discount over the whole price is refused" false (with_grateful 2 1.5);
+    check bool "a negative discount is refused" false (with_grateful 2 (-0.1))
+  ;;
 end
 
-let merchant_keeper_tests = [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper ]
+let merchant_keeper_tests =
+  [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper;
+    "grateful terms are a count and a share", `Quick, MerchantKeeperTests.test_grateful ]
 
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
