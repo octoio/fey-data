@@ -35,6 +35,34 @@ let stage_lighting_tests =
   ]
 ;;
 
+let stage_pour_tests =
+  let ring within : Data.Stage_t.pour_ring =
+    { within; cover = 0.2; sheet = 0.3; drip = 0.4; torch = 0.1; pool = 0.; candles = 1.; floors = [ 3.; 0. ] }
+  in
+  let valid pour =
+    let look = Data.Stage_j.stage_look_of_string
+      {|{"paint":"Slab","backdrop":"Stone","torches":[],
+        "dress":{"rock_shell":false,"slab_floor":true,"door_frames":false,"channel_dress":false},"light":{
+        "moon":1,"ambient":0,"lamps":1,"moon_colour":[0,0,1],"ambient_colour":[0,1,0],
+        "sky":[1,1,1],"fog":[1,2],"sun":[10,0],
+        "dark":false,"lantern":false,"outside":true,"indoor":false}}|}
+    in
+    let dress = Option.map (fun (d : Data.Stage_t.stage_dress) -> { d with pour }) look.dress in
+    Data.Stage_v.validate_stage [] { Test_fixtures.minimal_stage with look = Some { look with dress } } = None
+  in
+  let case name expected pour = name, `Quick, fun () -> check bool name expected (valid pour) in
+  let one r = Some [ r ] in
+  [ case "a stage nothing was poured over" true None;
+    case "rings from the inner one out" true (Some [ ring 0.3; ring 0.7; ring 1. ]);
+    case "a ring inside the one before it" false (Some [ ring 0.7; ring 0.3 ]);
+    case "two rings that reach as far" false (Some [ ring 0.5; ring 0.5 ]);
+    case "a ring past the outer wall" false (one (ring 1.2));
+    case "a share above 1" false (one { (ring 1.) with cover = 1.1 });
+    case "a share below 0" false (one { (ring 1.) with candles = -0.1 });
+    case "a share that is no number" false (one { (ring 1.) with torch = Float.nan });
+    case "a floor weight below 0" false (one { (ring 1.) with floors = [ 1.; -1. ] }) ]
+;;
+
 let test_faction_relation_validation () =
   let open Data.Balance_t in
   let hostile = { a = `Adventurers; b = `Wilds; relation = `Hostile } in
@@ -3342,6 +3370,7 @@ let () =
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
       ("Stage lighting", stage_lighting_tests);
+      ("Poured stage", stage_pour_tests);
       ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
       ( "Balance tuning",
         [ ("the shipped numbers", `Quick, test_balance_tuning_accepts_the_shipped_numbers);

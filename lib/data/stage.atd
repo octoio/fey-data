@@ -43,16 +43,32 @@ type water_look = {
   flow: (float * float); stretch: float; ripple_mix: float;
   crest: float; trough: float; shore_strength: float
 }
+(* How much wax and fire the walls, floors and corners of one ring of a poured maze get. [within]: the ring reaches this
+   share of the way from the centre to the outer wall. [cover], [sheet] and [drip] are shares of the stretches of wall (one
+   cell long) the camera sees, the rest stays bare; [torch] is the share of those not covered that carry a torch, [pool]
+   and [candles] the share with set wax or candles at their foot. [floors]: the weights of the floors, from the barest to
+   the one with the most grass. *)
+type pour_ring = {
+  within: float;
+  cover: float; sheet: float; drip: float;
+  torch: float; pool: float; candles: float;
+  floors: float list
+}
 type stage_dress = {
   rock_shell: bool; slab_floor: bool; door_frames: bool;
-  channel_dress: bool; growth: bool
+  channel_dress: bool;
+  (* Wax poured over the stage, more toward its centre: rings from the inner one out. Absent = none. *)
+  ?pour: pour_ring list option
 }
 (* Colours a stage brings of its own: [swatches] join the palette its picture is drawn with, [fill] is the light of
-   its rooms in place of a torch's ember, [lantern] the light the party carries. *)
+   its rooms in place of a torch's ember, [lantern] the light the party carries, [fire] what burns on the torches at its
+   portals and boards in place of ember: the edge of a flame, its heart and the light it gives. *)
+type stage_fire = { edge: (float * float * float); heart: (float * float * float); light: (float * float * float) }
 type stage_tint = {
   swatches: (float * float * float) list;
   ?fill: (float * float * float) option;
-  ?lantern: (float * float * float) option
+  ?lantern: (float * float * float) option;
+  ?fire: stage_fire option
 }
 type music_scene = [ Explore | Village ]
 type drain_sound = {
