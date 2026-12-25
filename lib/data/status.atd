@@ -229,6 +229,12 @@ type status = {
   (* The sound the client plays at the character when the status takes hold on it (a Sound with a `pack_sample`): its
      first application, not another stack or a refresh while one is on, not a tick. Absent = silent (fey-rs#121) *)
   ?apply_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+  (* The sound that loops at the character for as long as it has the status (a Sound with a `pack_sample` whose end
+     meets its start). Absent = silent (fey-rs#121) *)
+  ?hold_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
+  (* The sound the client plays at the character when the status leaves it: its last application ran out, was removed,
+     used up or broken. Not when another replaces it, its character dies or the stage ends. Absent = silent (fey-rs#121) *)
+  ?end_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
   (* true: the status stays on a character that dies and is revived (it still ends with its room or dungeon scope and
      its duration). Only a StatChange status: a hit over time, a control or a shield on the dead makes no sense. Absent
      or false: death clears it. *)

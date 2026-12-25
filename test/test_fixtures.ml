@@ -610,6 +610,8 @@ let minimal_status =
     patches = None;
     vfx = None;
     apply_sound = None;
+    hold_sound = None;
+    end_sound = None;
     enrage_badge = None;
     keeps_through_death = None;
     kind = None;
@@ -708,6 +710,7 @@ let minimal_character =
     effort_sound = None;
     female_effort_sound = None;
     aggro_sound = None;
+    attack_sound = None;
     call_sound = None;
     xp_chart = None;
     enrage = None;
@@ -857,7 +860,6 @@ let minimal_sound =
     spatial_blend = 0.0;
     volume = 1.0;
     family = None;
-    suppress_generic = None;
     pack_sample = None
   }
 ;;

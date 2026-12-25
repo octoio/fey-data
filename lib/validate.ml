@@ -1876,6 +1876,36 @@ let cleanse_error_messages definitions =
     definitions
 ;;
 
+(* A creature's attack voice belongs to the creature (fey-rs#121): a skill says it with an `AttackVoice` node,
+   never by the key of a sound that some character names as its `attack_sound` *)
+let attack_voice_error_messages definitions =
+  let voices =
+    List.filter_map
+      (fun (definition : Data.Entity_t.entity_definition_internal) ->
+        match definition with
+        | `Character { entity; _ } ->
+          Option.map (fun (r : Data.Common_t.entity_reference) -> r.id) entity.attack_sound
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (fun (definition : Data.Entity_t.entity_definition_internal) ->
+      match definition with
+      | `Skill { key; entity = skill; _ } ->
+        Dataset.extract_entity_reference_from_skill_entity skill
+        @ Dataset.extract_entity_reference_from_triggers skill.triggers
+        |> List.filter_map (fun (r : Data.Common_t.entity_reference) ->
+          if List.mem r.id voices
+          then
+            Some
+              (Printf.sprintf
+                 "Skill %s: names the creature voice %s by key; use an AttackVoice node, which says the caster's own"
+                 key r.key)
+          else None)
+      | _ -> [])
+    definitions
+;;
+
 (* The screens show these texts as written (#450, #457), so the validation owns how long each may be: the
    limit of the place that shows it, counted in characters (not bytes). One limit per text, named once. *)
 let skill_description_max = 200 (* the skill card *)
@@ -2730,6 +2760,7 @@ let validate_entity_definitions dataset =
   let armour_errors = armour_error_messages (take_definitions dataset) in
   let combo_errors = card_combo_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
+  let attack_voice_errors = attack_voice_error_messages (take_definitions dataset) in
   let delirium_errors = delirium_error_messages (take_definitions dataset) in
   let rule_status_errors = rule_status_error_messages (take_definitions dataset) in
   let errors =
@@ -2774,6 +2805,7 @@ let validate_entity_definitions dataset =
        @ status_errors
        @ conversion_errors
        @ character_sheet_errors
+       @ attack_voice_errors
        @ auto_attack_errors
        @ rota_errors
        @ kit_wear_errors

@@ -31,7 +31,7 @@ let status key title ?vfx stat : Data.Entity_t.entity_definition_internal =
           metadata = { minimal_metadata with title };
           mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat };
           kind = Option.map (fun _ -> `Physical) vfx;
-          vfx = Option.map (fun effect -> { Data.Vfx_t.effect; replaces_borrowed_ring = None }) vfx
+          vfx = Option.map (fun effect -> { Data.Vfx_t.effect; replaces_borrowed_ring = None; body = None; struck = None; ended = None }) vfx
         }
     }
 ;;
@@ -48,7 +48,8 @@ let effect status_key base : Data.Effect_t.status_effect =
         id = "ownr:Status:" ^ status_key ^ ":1"
       };
     dispel = None;
-    drain = None
+    drain = None;
+    pulsed = None
   }
 ;;
 
@@ -72,7 +73,7 @@ let applying skill_key status_key base =
   skill_with
     skill_key
     (`Status
-      { Data.Skill_t.skill_action_node_type = `Status; presentation_roles = None;
+      { Data.Skill_t.skill_action_node_type = `Status; presentation_roles = None; zone = None;
         name = "apply";
         status_effect = effect status_key base;
         along = None

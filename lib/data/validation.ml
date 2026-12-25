@@ -235,7 +235,7 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map cleanse_nodes n.children
   | `Requirement n -> cleanse_nodes n.child
   | `Trap n -> cleanse_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
   | `Interrupt _ -> []
 ;;
 
@@ -247,7 +247,7 @@ let rec hit_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map hit_nodes n.children
   | `Requirement n -> hit_nodes n.child
   | `Trap n -> hit_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 let has_hit p node = List.exists p (hit_nodes node)
@@ -353,7 +353,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
   | `Trap n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
 ;;
 
 (* The projectile references of the Projectile nodes that launch a ring of shots *)
@@ -501,6 +501,7 @@ let valid_presentation (skill : Skill_t.skill) =
   let compatible (role, (node : Skill_t.skill_action_node_internal)) =
     match role, node with
     | `Preview, `Hit n -> preview n.hit_effect.target_mechanic
+    | `Preview, `Status n -> preview n.status_effect.target_mechanic
     | `Preview, `Interrupt n -> preview n.target_mechanic
     | `Preview, `Bubble n -> ground && n.radius > 0.
     | `Preview, `Projectile _ -> ground || (skill.target_type = `None && Option.is_some skill.channel)
@@ -544,8 +545,7 @@ let valid_triggered_release (v : Vfx_t.skill_vfx) =
 ;;
 
 (* What a trap does when it goes off happens at its place, wherever its owner is: nothing that needs or starts at the
-   body of the caster. It happens at once: the sim drops the effects still to come of an owner that falls, so a delay
-   would let the fall of the owner cut the trap short *)
+   body of the caster. It may take its time (a Delay): the sim runs it to its end, also when the owner falls *)
 let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   let at_a_place (m : Effect_t.effect_target_mechanic_internal) =
     match m with
@@ -560,14 +560,13 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
     | `Status n -> n.along = None && at_a_place n.status_effect.target_mechanic
     | `Interrupt n -> at_a_place n.target_mechanic
     | `Cleanse n -> at_a_place n.target_mechanic
-    | `Sound _ | `Bubble _ -> true
-    | `Delay _ | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ -> false
+    | `Delay _ | `Sound _ | `Bubble _ -> true
+    | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ | `AttackVoice _ -> false
   in
   allowed n.child
 ;;
 
-(* A trap is thrown at a point of the ground *)
-let trap_is_aimed (skill : Skill_t.skill) =
+let throws_trap (skill : Skill_t.skill) =
   let rec has_trap (node : Skill_t.skill_action_node_internal) =
     match node with
     | `Trap _ -> true
@@ -576,7 +575,17 @@ let trap_is_aimed (skill : Skill_t.skill) =
     | `Requirement n -> has_trap n.child
     | _ -> false
   in
-  (not (has_trap skill.execution_root.child)) || skill.target_type = `Position
+  has_trap skill.execution_root.child
+;;
+
+(* A trap is thrown at a point of the ground *)
+let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
+
+(* What shows on the one a trap holds needs a trap *)
+let held_effect_has_a_trap (skill : Skill_t.skill) =
+  match skill.vfx with
+  | Some { held = Some _; _ } -> throws_trap skill
+  | _ -> true
 ;;
 
 (* A skill that revives targets a dead ally and a skill that targets a dead ally revives: the target type names
@@ -590,6 +599,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
+  && held_effect_has_a_trap skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -648,9 +658,20 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
    such hit *)
 let outside_a_trigger (effect : Effect_t.hit_effect) = effect.trigger_share = None
 
+(* What a pulse renews lasts a time of its own, one Chrono duration, and a dispel leaves nothing to renew *)
+let pulsed_is_timed (effect : Effect_t.status_effect) =
+  effect.pulsed <> Some true
+  || (effect.dispel <> Some true
+      &&
+      match effect.durations with
+      | [ { duration = `Chrono; value } ] -> value > 0.
+      | _ -> false)
+;;
+
 (* A dispel removes a status; there is nothing to scale or time *)
 let validate_status_effect (effect : Effect_t.status_effect) =
   drain_share effect.drain
+  && pulsed_is_timed effect
   &&
   match effect.dispel with
   | Some true -> effect.scalers = [] && effect.durations = [] && effect.drain = None
@@ -1330,11 +1351,28 @@ let validate_drain_warning (w : Stage_t.drain_warning) =
        && ordered (-1) s.offset_ticks) w.sounds
 ;;
 
+(* The rings of a poured stage run from the inner one out: each reaches further than the one before. Every number that says
+   how much is a share; a floor's weight is any amount from 0. *)
+let validate_pour (rings : Stage_t.pour_ring list) =
+  let share n = n >= 0. && n <= 1. in
+  let ring (r : Stage_t.pour_ring) =
+    List.for_all share [ r.within; r.cover; r.sheet; r.drip; r.torch; r.pool; r.candles ]
+    && List.for_all (fun w -> Float.is_finite w && w >= 0.) r.floors
+  in
+  let rec outward = function
+    | (a : Stage_t.pour_ring) :: (b :: _ as rest) -> b.within > a.within && outward rest
+    | _ -> true
+  in
+  List.for_all ring rings && outward rings
+;;
+
 let validate_stage_look (look : Stage_t.stage_look option) =
   Option.fold ~none:true ~some:(fun (l : Stage_t.stage_look) ->
     Option.fold ~none:true ~some:(fun xs -> List.length xs = 3) l.grass
     && Option.fold ~none:true ~some:validate_drain_warning l.drain_warning
     && validate_stage_light l.light
+    && Option.fold ~none:true ~some:(fun (d : Stage_t.stage_dress) ->
+         Option.fold ~none:true ~some:validate_pour d.pour) l.dress
     && Option.fold ~none:true ~some:(fun (b : Stage_t.brazier) -> b.anchors <> []) l.brazier
     && Option.fold ~none:true ~some:(fun (w : Stage_t.water_look) -> w.stretch > 0.) l.water) look
 

@@ -104,6 +104,9 @@ type projectile_arc = {
   max_range: float <ocaml valid="Validation.float_min 0.5">;
   radius: float <ocaml valid="Validation.float_min 0.2">;
   arc_height: float <ocaml valid="Validation.float_min 0.">;
+  (* The sound the client plays where the shot lands, whoever it hits, in place of the general impact (a Sound with a
+     `pack_sample`). Absent = the general impact at each character it hits (fey-rs#121) *)
+  ?land_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
 } <ocaml valid="Validation.validate_projectile_arc">
 
 (* A line of [range] units and [width] from the caster towards the aim. It has no lifetime, no pulse and no turn rate

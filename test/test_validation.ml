@@ -35,6 +35,34 @@ let stage_lighting_tests =
   ]
 ;;
 
+let stage_pour_tests =
+  let ring within : Data.Stage_t.pour_ring =
+    { within; cover = 0.2; sheet = 0.3; drip = 0.4; torch = 0.1; pool = 0.; candles = 1.; floors = [ 3.; 0. ] }
+  in
+  let valid pour =
+    let look = Data.Stage_j.stage_look_of_string
+      {|{"paint":"Slab","backdrop":"Stone","torches":[],
+        "dress":{"rock_shell":false,"slab_floor":true,"door_frames":false,"channel_dress":false},"light":{
+        "moon":1,"ambient":0,"lamps":1,"moon_colour":[0,0,1],"ambient_colour":[0,1,0],
+        "sky":[1,1,1],"fog":[1,2],"sun":[10,0],
+        "dark":false,"lantern":false,"outside":true,"indoor":false}}|}
+    in
+    let dress = Option.map (fun (d : Data.Stage_t.stage_dress) -> { d with pour }) look.dress in
+    Data.Stage_v.validate_stage [] { Test_fixtures.minimal_stage with look = Some { look with dress } } = None
+  in
+  let case name expected pour = name, `Quick, fun () -> check bool name expected (valid pour) in
+  let one r = Some [ r ] in
+  [ case "a stage nothing was poured over" true None;
+    case "rings from the inner one out" true (Some [ ring 0.3; ring 0.7; ring 1. ]);
+    case "a ring inside the one before it" false (Some [ ring 0.7; ring 0.3 ]);
+    case "two rings that reach as far" false (Some [ ring 0.5; ring 0.5 ]);
+    case "a ring past the outer wall" false (one (ring 1.2));
+    case "a share above 1" false (one { (ring 1.) with cover = 1.1 });
+    case "a share below 0" false (one { (ring 1.) with candles = -0.1 });
+    case "a share that is no number" false (one { (ring 1.) with torch = Float.nan });
+    case "a floor weight below 0" false (one { (ring 1.) with floors = [ 1.; -1. ] }) ]
+;;
+
 let test_faction_relation_validation () =
   let open Data.Balance_t in
   let hostile = { a = `Adventurers; b = `Wilds; relation = `Hostile } in
@@ -965,7 +993,8 @@ module InterruptNodeValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1128,6 +1157,33 @@ module PresentationValidationTests = struct
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
     check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    let status_area radius : Data.Skill_t.skill_action_node_internal =
+      `Status
+        { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
+          status_effect =
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None }; target = `Enemy;
+              durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
+              status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
+            }
+        }
+    in
+    check bool "a status shows its area" true (validate_skill (skill `Position (status_area 3.)));
+    check bool "a status on a point has none" false (validate_skill (skill `Position (status_area 0.)));
+    let zone target_type mechanic =
+      validate_skill
+        (skill target_type
+           (`Status
+             { skill_action_node_type = `Status; name = "shelter"; presentation_roles = Some [ `Preview; `ReleaseReach ];
+               zone = Some "ground"; along = None;
+               status_effect =
+                 { target_mechanic = mechanic; target = `Ally; durations = []; scalers = [];
+                   status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
+             }))
+    in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10; inner = None; floor = None } in
+    check bool "a status on the marked ground" true (zone `Position circle);
+    check bool "a status on the selected ally draws no ground" false
+      (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));
     check bool "clamping needs ground" false
       (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
   ;;
@@ -1364,7 +1420,8 @@ module ProjectileKindValidationTests = struct
       flight_time;
       max_range = 12.;
       radius = 2.;
-      arc_height = 3.
+      arc_height = 3.;
+      land_sound = None
     }
   ;;
 
@@ -1395,7 +1452,8 @@ module ProjectileKindValidationTests = struct
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
               dispel = Some true;
-              drain = None
+              drain = None;
+              pulsed = None
             }
         }
     in
@@ -1453,7 +1511,7 @@ let projectile_kind_validation_tests =
 
 module ChannelValidationTests = struct
   let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; turns = None }
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1559,7 +1617,8 @@ module StatusDispelValidationTests = struct
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1858,7 +1917,7 @@ module ReviveHitValidationTests = struct
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
     check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
-    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
+    check bool "a circle after a while" true (ok (sequence [ delay; hit circle ]));
     check bool "a hit on the selected target" false (ok (hit selected));
     check bool "a cone starts at the caster" false (ok (hit cone));
     check bool "a hit along the aim" false (ok (hit ~along:2. circle));
@@ -1869,7 +1928,13 @@ module ReviveHitValidationTests = struct
       { base with target_type; execution_root = { base.execution_root with child = `Trap (trap (hit circle)) } }
     in
     check bool "thrown at the ground" true (validate_skill (skill `Position));
-    check bool "thrown at an enemy" false (validate_skill (skill `Enemy))
+    check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
+    let held : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = Some "frost/held" }
+    in
+    check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
+    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -1957,7 +2022,8 @@ module EnrageValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2475,12 +2541,12 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None;
       triggered_release = None; show_all_links = None }
   ;;
 
   let skill kind element = { Test_fixtures.minimal_skill with kind; vfx = Option.map skill_vfx element }
-  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None }
+  let status_vfx : Data.Vfx_t.status_vfx = { effect = "debuff/poison"; replaces_borrowed_ring = None; body = None; struck = None; ended = None }
 
   let test_triggered_release () =
     let valid ?(release = Some "physical/slash") duration_scale =
@@ -2533,7 +2599,13 @@ module DamageKindValidationTests = struct
 
   let test_a_status_effect_takes_the_colour_of_its_kind () =
     check bool "an effect and a kind" true (validate_status (status (Some `Poison) (Some status_vfx)));
-    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)))
+    check bool "an effect with no colour" false (validate_status (status None (Some status_vfx)));
+    let answers key = Data.Vfx_v.validate_status_vfx [] { status_vfx with struck = Some key; ended = Some key } = None in
+    check (list bool) "the effects of a blow and of the end are keys" [ true; false ] (List.map answers [ "physical/glint"; "Glint" ]);
+    let look ?light tint = Data.Vfx_v.validate_status_vfx [] { status_vfx with body = Some { tint; light; element = None; pattern = None } } = None in
+    check bool "a tinted body" true (look 0.6 && look 1. && look ~light:2.5 0.6);
+    check bool "a tint of nothing, or of more than all" false (look 0. || look 1.1);
+    check bool "a light that reaches nowhere" false (look ~light:0. 0.6)
   ;;
 end
 
@@ -2965,7 +3037,8 @@ module TriggerValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel = None;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2976,6 +3049,17 @@ module TriggerValidationTests = struct
     check bool "over the limit" false (drains (Some 5.1));
     check bool "a dispel drains nothing" false
       (validate_status_effect { burn with dispel = Some true; drain = Some 1. })
+  ;;
+
+  let test_a_pulsed_application_is_timed () =
+    let pulsed ?dispel durations = validate_status_effect { burn with pulsed = Some true; dispel; durations } in
+    let lasting duration value : Data.Effect_t.status_duration = { duration; value } in
+    check bool "a little longer than a pulse" true (pulsed [ lasting `Chrono 0.13 ]);
+    check bool "nothing ends it" false (pulsed []);
+    check bool "no time" false (pulsed [ lasting `Chrono 0. ]);
+    check bool "until the room ends" false (pulsed [ lasting `Room 0. ]);
+    check bool "two times" false (pulsed [ lasting `Chrono 0.13; lasting `Chrono 6. ]);
+    check bool "a dispel" false (pulsed ~dispel:true [])
   ;;
 
   let test_validate_patch () =
@@ -3192,6 +3276,7 @@ let trigger_validation_tests =
       TriggerValidationTests.test_validate_trigger_effect );
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
+    ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
     ("validate_closing_in", `Quick, TriggerValidationTests.test_validate_closing_in);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
@@ -3359,6 +3444,7 @@ let () =
       ("Achievement Validation", achievement_validation_tests);
       ("Stat Rules Validation", stat_rules_tests);
       ("Stage lighting", stage_lighting_tests);
+      ("Poured stage", stage_pour_tests);
       ("Faction Relations", [ ("invalid pairs", `Quick, test_faction_relation_validation) ]);
       ( "Balance tuning",
         [ ("the shipped numbers", `Quick, test_balance_tuning_accepts_the_shipped_numbers);

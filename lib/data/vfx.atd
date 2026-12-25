@@ -29,7 +29,9 @@ type triggered_release = {
    - [cast]: on the caster from the start of the cast until it lands (loops for the cast time)
    - [release]: on the caster at the landing tick (a dash or blink: at the point it left from)
    - [impact]: on every character this skill hits (a blink or dash: at the arrival point)
-   - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph) *)
+   - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph)
+   - [held]: on the one that set the skill's trap off, for as long as the crowd control of the trap holds it; beside
+     the effect of the status itself. Only for a skill that throws a trap *)
 type skill_vfx = {
   (* Absent: no triggered swing. By default only the first link draws. *)
   ?triggered_release: triggered_release option;
@@ -39,6 +41,7 @@ type skill_vfx = {
   ?release: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?area: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?held: string option <ocaml valid="Validation.vfx_key_if_some">;
 }
 
 (* Effects of a projectile (coloured by the element of the skill that fired it). [body] rides the projectile,
@@ -49,10 +52,42 @@ type projectile_vfx = {
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
 }
 
+(* How a status changes the part of the body it is about.
+   - [Rim]: the edge of the shield it holds is lit, and the shield stays up before the body.
+   - [Ember]: the weapons it holds glow from the working end down, over their own texture.
+   - [Stone]: grey rock with cracks climbs over its skin and clothes, and breaks off at the end.
+   - [Spikes]: steel spikes stand on the face of the shield it holds, and the shield stays up. *)
+type look_pattern =
+  [ Rim
+  | Ember
+  | Stone
+  | Spikes
+  ]
+
+(* What a status does to the look of the body itself: the same creature, changed (an Elite's buff, a shield that
+   takes the next blow). The effect lives on the thing that does it. The look goes when the status ends.
+   - [tint]: how far its own colours go to that colour, above 0 up to 1. Light stays lighter than dark.
+   - [element]: the colour. Absent: the colour of the status's effect.
+   - [pattern]: the look of one part. Absent: the whole body, what it holds included, takes the colour.
+   - [light]: how far the light it gives reaches, metres. Absent: it gives none. *)
+type body_look = {
+  tint: float <ocaml valid="Validation.float_share">;
+  ?element: vfx_element option;
+  ?pattern: look_pattern option;
+  ?light: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_positive">;
+}
+
 (* The effect on a character while it has the status (from StatusApplied until StatusEnded), in the colour of the
-   status's kind (a status with an effect names its kind). *)
+   status's kind (a status with an effect names its kind).
+   - [struck]: plays once on the character at each blow the status answers, on the side the blow comes from: the
+     hit a [HitShield] takes, the hit a [DamageTaken] trigger of the status strikes back at, for any other status
+     every direct hit of another character. The pattern of [body] answers with it.
+   - [ended]: plays once on the character when the status ends. *)
 type status_vfx = {
+  ?body: body_look option;
   (* A positive stack hides the borrowed-body ring. Absent = false. *)
   ?replaces_borrowed_ring: bool option;
   effect: string <ocaml valid="Validation.vfx_key">;
+  ?struck: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?ended: string option <ocaml valid="Validation.vfx_key_if_some">;
 }

@@ -96,14 +96,14 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
     | `Skill d -> `Skill { d with entity = { d.entity with quality = `None } }
     | _ -> assert false
   in
-  let sound ?suppress_generic key pack_sample =
+  let sound key pack_sample =
     match minimal_sound_entity_definition with
     | `Sound d ->
       `Sound
         { d with
           key;
           id = "ownr:Sound:" ^ key ^ ":1";
-          entity = { d.entity with pack_sample; suppress_generic }
+          entity = { d.entity with pack_sample }
         }
     | _ -> assert false
   in
@@ -116,9 +116,7 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
         "data/json/difficulty.json", minimal_quest_difficulty_entity_definition;
         "data/json/skill.json", low_quality_skill;
         "data/json/sound.json", packaged_sound;
-        "data/json/unbundled-sound.json", unbundled_sound;
-        "data/json/quiet.json", sound ~suppress_generic:true "Quiet" None;
-        "data/json/generic.json", sound ~suppress_generic:false "Generic" None ]
+        "data/json/unbundled-sound.json", unbundled_sound ]
   in
   let unreached = Dataset.unreached_entities dataset in
   check bool "quest root is reached" false (List.exists (fun r -> r.Data.Common_t.entity_type = `Quest) unreached);
@@ -126,11 +124,7 @@ let test_unreached_entities_uses_declared_roots_and_extracted_references () =
   check bool "quest references reach difficulty" false (List.exists (fun r -> r.Data.Common_t.entity_type = `QuestDifficulty) unreached);
   check bool "a sound with a pack sample is a root" false
     (List.exists (fun r -> r.Data.Common_t.key = "PackagedSound") unreached);
-  check bool "suppression by id is a root without a sample" false
-    (List.exists (fun r -> r.Data.Common_t.key = "Quiet") unreached);
-  check bool "explicit false alone is not a root" true
-    (List.exists (fun r -> r.Data.Common_t.key = "Generic") unreached);
-  check bool "absent suppression alone is not a root" true
+  check bool "a sound without a sample is not a root" true
     (List.exists (fun r -> r.Data.Common_t.key = "UnbundledSound") unreached);
   check bool "unreferenced skill is unreached" true (List.exists (fun r -> r.Data.Common_t.entity_type = `Skill) unreached)
 ;;
@@ -643,7 +637,8 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               scalers = [];
               status = status_ref;
               dispel = None;
-              drain = None
+              drain = None;
+              pulsed = None
             };
         blocked_by = None
       }
@@ -839,11 +834,32 @@ let test_a_status_apply_sound_naming_no_sound_is_refused () =
     | _ -> fail "expected a status fixture")
 ;;
 
+let test_a_status_hold_or_end_sound_naming_no_sound_is_refused () =
+  let refused what set =
+    check_missing_sound_refused what (fun sound ->
+      match minimal_status_entity_definition with
+      | `Status s -> "data/json/minimal.status.json", `Status { s with entity = set s.entity sound }
+      | _ -> fail "expected a status fixture")
+  in
+  refused "the unknown status hold sound fails reference validation" (fun (s : Data.Status_t.status) sound ->
+    { s with hold_sound = Some sound });
+  refused "the unknown status end sound fails reference validation" (fun (s : Data.Status_t.status) sound ->
+    { s with end_sound = Some sound })
+;;
+
 let test_an_aggro_sound_naming_no_sound_is_refused () =
   check_missing_sound_refused "the unknown aggro sound fails reference validation" (fun sound ->
     match minimal_character_entity_definition with
     | `Character c ->
       "data/json/grunt.character.json", `Character { c with entity = { c.entity with aggro_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
+let test_an_attack_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown attack sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with attack_sound = Some sound } }
     | _ -> fail "expected a character fixture")
 ;;
 
@@ -1752,6 +1768,42 @@ let test_a_cleanse_aimed_at_enemies_is_refused () =
 ;;
 
 (* [action spawn] is the JSON of the action that makes the spawn record [spawn] *)
+let test_a_skill_naming_a_creature_voice_is_refused () =
+  let voice =
+    { minimal_entity_reference with
+      Data.Common_t.entity_type = `Sound; key = "Growl"; id = "ownr:Sound:Growl:1" }
+  in
+  let creature : Data.Entity_t.entity_definition_internal =
+    `Character
+      { owner = "ownr"; entity_type = `Character; key = "C"; version = 1; id = "ownr:Character:C:1";
+        entity = { minimal_character with attack_sound = Some voice } }
+  in
+  let skill child =
+    let open Data.Requirement_v in
+    let root =
+      Data.Skill_v.create_skill_action_requirement_node ~skill_action_node_type:`Requirement ~name:"root"
+        ~requirements:(create_requirement_evaluation ~operator:`All ~requirements:[] ())
+        ~child ()
+    in
+    (`Skill
+       { owner = "ownr"; entity_type = `Skill; key = "S"; version = 1; id = "ownr:Skill:S:1";
+         entity = { minimal_skill with Data.Skill_t.execution_root = root } }
+     : Data.Entity_t.entity_definition_internal)
+  in
+  let by_key = `Sound { Data.Skill_t.skill_action_node_type = `Sound; name = "Vocal"; sound = voice } in
+  let own =
+    `AttackVoice
+      ({ skill_action_node_type = `AttackVoice; name = "Vocal" } : Data.Skill_t.skill_action_attack_voice_node)
+  in
+  check (list string) "a skill that names the creature's voice, named"
+    [ "Skill S: names the creature voice Growl by key; use an AttackVoice node, which says the caster's own" ]
+    (Validate.attack_voice_error_messages [ creature; skill by_key ]);
+  check (list string) "a skill that says the caster's attack voice" []
+    (Validate.attack_voice_error_messages [ creature; skill own ]);
+  check (list string) "a sound no creature attacks with" []
+    (Validate.attack_voice_error_messages [ skill by_key ])
+;;
+
 let test_escalation_requires_a_nest () =
   let errors key nest =
     let character : Data.Entity_t.entity_definition_internal =
@@ -3044,10 +3096,47 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; turns = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
+;;
+
+(* A lob with the impacts of the beam [b] *)
+let arc_like (b : Data.Projectile_t.projectile_beam) : Data.Projectile_t.projectile_arc =
+  { metadata = b.metadata;
+    projectile_type = `Arc;
+    model = b.model;
+    lifetime = 3.;
+    spawn_offset = b.spawn_offset;
+    max_hit_count = 9;
+    on_impact = b.on_impact;
+    on_end = [];
+    vfx = None;
+    flight_time = 1.5;
+    max_range = 20.;
+    radius = 2.;
+    arc_height = 6.;
+    land_sound = None
+  }
+;;
+
+let test_a_channel_hold_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown channel hold sound fails reference validation" (fun sound ->
+    match channel_skill_definition "RayCast" ~beam_key:"Ray" ~cast_distance:10. with
+    | path, `Skill s ->
+      let hold (c : Data.Skill_t.skill_channel) = { c with hold_sound = Some sound } in
+      path, `Skill { s with entity = { s.entity with channel = Option.map hold s.entity.channel } }
+    | _ -> fail "expected a channelled skill")
+;;
+
+let test_an_arc_land_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown landing sound fails reference validation" (fun sound ->
+    match beam_definition "Ray" 10. with
+    | _, `Projectile ({ entity = `Beam b; _ } as p) ->
+      ( "data/json/lob.projectile.json",
+        `Projectile { p with entity = `Arc { (arc_like b) with land_sound = Some sound } } )
+    | _ -> fail "expected a beam")
 ;;
 
 let test_preview_projectile () =
@@ -3137,21 +3226,7 @@ let test_scatter_projectile () =
          `Projectile
            { p with
              entity =
-               `Arc
-                 { Data.Projectile_t.metadata = b.metadata;
-                   projectile_type = `Arc;
-                   model = b.model;
-                   lifetime = 3.;
-                   spawn_offset = b.spawn_offset;
-                   max_hit_count = 9;
-                   on_impact = b.on_impact;
-                   on_end = [];
-                   vfx = None;
-                   flight_time = 1.5;
-                   max_range = 20.;
-                   radius = 2.;
-                   arc_height = 6.
-                 }
+               `Arc (arc_like b)
            }
        in
        check int "lobs that reach the farthest place" 0 (errors (over 20.) arc);
@@ -3208,7 +3283,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; turns = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3590,7 +3665,7 @@ let test_drain_tuning () =
   check bool "a positive reach" false (valid { d with call_reach = 0. });
   let warning offsets : Data.Stage_t.drain_warning =
     { sounds = [ { sound = { minimal_entity_reference with entity_type = `Sound };
-                   offset_ticks = offsets; gain = 1.2; pitched = true } ];
+                   offset_ticks = offsets; gain = 1.2 } ];
       eye_rows = 4; eye_columns = 3; notice = "Warning"; notice_gap_ticks = 150 }
   in
   let ok = Data.Validation.validate_drain_warning in
@@ -3956,8 +4031,16 @@ let dataset_tests =
       test_a_stage_ambience_naming_no_sound_is_refused;
     test_case "A status apply sound naming no sound is refused" `Quick
       test_a_status_apply_sound_naming_no_sound_is_refused;
+    test_case "A status hold or end sound naming no sound is refused" `Quick
+      test_a_status_hold_or_end_sound_naming_no_sound_is_refused;
+    test_case "A channel hold sound naming no sound is refused" `Quick
+      test_a_channel_hold_sound_naming_no_sound_is_refused;
+    test_case "An arc's landing sound naming no sound is refused" `Quick
+      test_an_arc_land_sound_naming_no_sound_is_refused;
     test_case "An aggro sound naming no sound is refused" `Quick
       test_an_aggro_sound_naming_no_sound_is_refused;
+    test_case "An attack sound naming no sound is refused" `Quick
+      test_an_attack_sound_naming_no_sound_is_refused;
     test_case "A call sound naming no sound is refused" `Quick
       test_a_call_sound_naming_no_sound_is_refused;
     test_case
@@ -4056,6 +4139,7 @@ let dataset_tests =
       "A cleanse aimed at enemies is refused"
       `Quick
       test_a_cleanse_aimed_at_enemies_is_refused;
+    test_case "A skill naming a creature voice is refused" `Quick test_a_skill_naming_a_creature_voice_is_refused;
     test_case "Escalation requires a nest" `Quick test_escalation_requires_a_nest;
     test_case
       "Only a hostile spawn may be set on the party"
