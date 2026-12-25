@@ -80,11 +80,16 @@ type skill_action_sequence_node = {
   loop: int <ocaml valid="Validation.int_min 1">;
 }
 
+(* Which child of a Parallel runs: one drawn when the cast starts, or the next one with every cast of the skill *)
+type parallel_pick = [ Random | InTurn ]
+
 type skill_action_parallel_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   children: skill_action_node_internal list;
   loop: int <ocaml valid="Validation.int_min 1">;
+  (* One child of the node instead of all of them (see [parallel_pick]); absent = all, side by side *)
+  ?pick: parallel_pick option;
 }
 
 type skill_action_delay_node = {
@@ -145,6 +150,8 @@ type skill_action_hit_effect_node = {
   name: string;
   hit_effect: hit_effect <ocaml valid="Validation.outside_a_trigger">;
   ?along: aim_distance option;
+  (* true: a body that such a node of this cast already hit is left out (the parts of one sweep) *)
+  ?once: bool option;
 }
 
 type skill_action_status_effect_node = {
@@ -169,11 +176,28 @@ type skill_action_summon_node = {
   skill_action_node_type <json name="type">: skill_action_node_type;
   name: string;
   summon_entity: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  (* From the summoner, in the frame of its facing; in a skill aimed at the ground (target type Position), from the
+     aimed place, moved to the nearest free floor on the summoner's side (as a trap is) *)
   position_offset: vector3;
   (* Seconds the summon lives; absent = until it dies, its summoner dies or the stage changes *)
   ?lifetime: float option;
-  (* How many summons of this entity one summoner may have alive; absent = unlimited *)
+  (* How many summons of this entity, or of its [group], one summoner may have alive; absent = unlimited *)
   ?max_alive: int option;
+  (* [max_alive] (then required) counts every character that some Summon node of this group calls, not this entity
+     alone: a hero has one sentry, whatever its element *)
+  ?group: string option;
+  (* true: at [max_alive] the oldest one goes (no death) and the new one stands; absent = no new one *)
+  ?renews: bool option;
+  (* true: one stands in each doorway of the room the caster is in, for its [lifetime] (then required), not at
+     [position_offset]; whoever stands there is moved into the room. A stage without rooms: none *)
+  ?doorways: bool option;
+  (* What it takes from its summoner when it is called, as a trigger's summon does ([Trigger.trigger_summon]): its
+     level, its maximum Health as a share of the summoner's, and its Attack Power as a share of the damage one blow of
+     the summoner's weapon deals. Both or neither; absent = its own sheet's *)
+  ?health_share: float option;
+  ?damage_share: float option;
+  (* The status effects it arrives under, each on itself *)
+  ?under: status_effect list option <ocaml valid="Validation.validate_self_effects_if_some">;
   (* The summoner steers the summon for its `lifetime` (which is then required) while its own body stands idle and vulnerable *)
   ?controlled: bool option;
   ?along: aim_distance option;
@@ -248,8 +272,7 @@ type skill_action_move_node = {
 (* Cancels the running cast of each character the mechanic and team pick. The cost and cooldown of the target's
    cast are spent. Leaves no status behind, except [on_interrupt]: a status applied to each character whose cast
    was really cancelled (an idle one is untouched). Its target mechanic must be Selected, which stands for the
-   interrupted character. [blocked_by]: a character that carries this status is not interrupted and gets no
-   [on_interrupt] (an interrupt a target cannot suffer twice in a row: [on_interrupt] puts the same status) *)
+   interrupted character. *)
 type skill_action_interrupt_node = {
   ?presentation_roles: presentation_role list option;
   skill_action_node_type <json name="type">: skill_action_node_type;
@@ -257,7 +280,6 @@ type skill_action_interrupt_node = {
   target_mechanic: effect_target_mechanic_internal;
   target: effect_target;
   ?on_interrupt: status_effect option;
-  ?blocked_by: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
 } <ocaml valid="Validation.validate_interrupt_node">
 
 (* Takes every harmful status off each character the mechanic and team pick: every application put on by the world
@@ -339,7 +361,7 @@ type cast_distance = {
    [duration] seconds have passed, the caster moves, casts, is stunned or silenced, or cancels. An Animation node before
    the beam is its wind-up: the line it starts on is marked from the start of the cast. [cost.mana] is the start cost, paid when the cast
    starts. Every [pulse_interval] seconds the channel pays [pulse_cost] mana (it ends when it cannot) and the
-   skill's Beam projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
+   skill's Beam (or Closing) projectile pulses. The beam follows the caster's aim at [turn_rate] degrees per second (0: it keeps
    the direction it started in). The cooldown starts when the channel ends. *)
 type skill_channel = {
   (* The bot keeps its aim on the selected target during the channel. *)
@@ -348,6 +370,8 @@ type skill_channel = {
   (* 0 needs a [duration]: something must end the channel *)
   pulse_cost: int <ocaml valid="Validation.int_min 0">;
   turn_rate: float <ocaml valid="Validation.float_min 0.">;
+  (* true: the beam follows no aim, it turns round and round to the right by itself at [turn_rate]. Absent = false *)
+  ?turns: bool option;
   (* The longest it lasts, in seconds; absent = as long as the mana pays *)
   ?duration: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   (* What a model that stages the skill plays while it is held, and once when it ends *)

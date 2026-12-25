@@ -147,6 +147,14 @@ type merchant_showcase = {
   rarity: rarity_weights;
 }
 
+(* What the merchant gives a run that won the escort of his keeper (fey-rs#675): [extra_stock] more pieces at each
+   stocking of the shelf, and [discount], the share taken off every price he asks, the commission's too (what he pays
+   for a piece is unchanged) *)
+type merchant_grateful = {
+  extra_stock: int <ocaml valid="Validation.int_min 0">;
+  discount: float <ocaml valid="Validation.float_between 0. 1.">;
+}
+
 (* The village merchant: the party buys, commissions and sells gear here with the interact key (a panel), in the village
    while a run is in progress. [model] is the key of the pack prop that stands there. She sells a piece for its price in
    [prices], pays [sell_fraction] of that price for a piece of the bag (rounded down, at least 1), and makes a random
@@ -166,6 +174,7 @@ type anchor_merchant = {
   commission_price: int <ocaml valid="Validation.int_min 1">;
   stock: merchant_stock;
   showcase: merchant_showcase;
+  grateful: merchant_grateful;
 }
 
 (* A chest the party opens with the interact key (instant, once per run of the stage) once the monsters that guard it are

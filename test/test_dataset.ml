@@ -639,8 +639,7 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
               dispel = None;
               drain = None;
               pulsed = None
-            };
-        blocked_by = None
+            }
       }
   in
   let root =
@@ -657,45 +656,6 @@ let test_extract_entity_reference_from_skill_with_interrupt_status () =
   in
   check bool "the status of an interrupt is a reference" true
     (List.exists (fun r -> r.Data.Common_t.key = "Stun") refs)
-;;
-
-let test_interrupt_with_an_unknown_blocking_status_is_rejected () =
-  let blocked_by =
-    { minimal_entity_reference with
-      Data.Common_t.entity_type = `Status;
-      key = "Missing";
-      id = "ownr:Status:Missing:1"
-    }
-  in
-  let child =
-    `Interrupt
-      { Data.Skill_t.skill_action_node_type = `Interrupt; presentation_roles = None;
-        name = "interrupt";
-        target_mechanic = `Selected { mechanic_type = `Selected };
-        target = `Enemy;
-        on_interrupt = None;
-        blocked_by = Some blocked_by
-      }
-  in
-  let root = { skill_with_projectile.execution_root with child } in
-  let skill =
-    match skill_with_projectile_entity_definition with
-    | `Skill s -> `Skill { s with entity = { s.entity with execution_root = root } }
-    | _ -> fail "expected a skill fixture"
-  in
-  let dataset = TestFixtures.create_dataset_with_definitions [ "data/json/interrupt.skill.json", skill ] in
-  let validated = Validate.validate_entity_definitions dataset in
-  let expected =
-    "Entity reference not found: " ^ Data.Common_j.string_of_entity_reference blocked_by
-  in
-  check bool "the unknown blocker fails reference validation" true
-    (List.exists
-       (fun ({ error; _ } : Dataset.dataset_error) ->
-         match error with
-         | Some e -> Base.String.is_substring
-                       (Atdgen_runtime.Util.Validation.string_of_error e) ~substring:expected
-         | None -> false)
-       validated.errors)
 ;;
 
 (* #541: the delirium quest must exist (the reference check) and be bound by its own stage *)
@@ -2863,8 +2823,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
               kind = None;
               trigger_share = None
             };
-          along = None
-        }
+          along = None; once = None }
     else
       `Projectile
         { skill_action_node_type = `Projectile; presentation_roles = None;
@@ -3030,8 +2989,7 @@ let beam_definition key range =
                on_end = [];
                vfx = None;
                range;
-               width = 0.8
-             }
+               width = 0.8; melts = None }
        }
         : Data.Entity_t.projectile_entity_definition) )
 ;;
@@ -3067,7 +3025,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; turns = None; hold_sound = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3227,7 +3185,7 @@ let channel_errors defs =
              ~substring:"cast distance"
         || Base.String.is_substring
              (Atdgen_runtime.Util.Validation.string_of_error e)
-             ~substring:"Beam is pulsed"
+             ~substring:"Closing ring"
       | None -> false)
     validated.errors
 ;;
@@ -3254,11 +3212,57 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; turns = None; hold_sound = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
        ])
+;;
+
+(* fey-rs #896: a Closing ring starts at the cast distance, draws in over the channel's duration and never turns *)
+let test_a_closing_ring_draws_in_over_its_channel () =
+  match beam_definition "Ring" 10., channel_skill_definition "Close" ~beam_key:"Ring" ~cast_distance:10. with
+  | (ring_path, `Projectile ({ entity = `Beam b; _ } as p)), (skill_path, `Skill s) ->
+    let ring : Data.Projectile_t.projectile_closing =
+      { metadata = b.metadata;
+        projectile_type = `Closing;
+        model = b.model;
+        spawn_offset = b.spawn_offset;
+        max_hit_count = b.max_hit_count;
+        on_impact = b.on_impact;
+        vfx = b.vfx;
+        from = 10.;
+        until = 2.;
+        width = 1.;
+        gap = 45.;
+        melts = None
+      }
+    in
+    let count ?turns duration =
+      let channel = Option.map (fun c -> { c with Data.Skill_t.duration; turns }) s.entity.channel in
+      List.length
+        (channel_errors
+           [ ring_path, `Projectile { p with entity = `Closing ring };
+             skill_path, `Skill { s with entity = { s.entity with channel } } ])
+    in
+    check int "over seven seconds" 0 (count (Some 7.));
+    check int "without a duration" 1 (count None);
+    check int "a ring that turns" 1 (count ~turns:true (Some 7.))
+  | _ -> fail "expected a beam and a skill"
+;;
+
+(* fey-rs #896: a rota names only skills the character knows *)
+let test_a_rota_casts_what_the_character_knows () =
+  match minimal_character_entity_definition with
+  | `Character c ->
+    let step : Data.Character_t.rota_step = { skill = minimal_entity_reference; pause = 1. } in
+    let rota = Some [ { Data.Character_t.below = None; opening = [ step ]; cycle = [ step ] } ] in
+    let errors skills =
+      List.length (Validate.rota_error_messages [ `Character { c with entity = { c.entity with skills; rota } } ])
+    in
+    check int "a skill of its own" 0 (errors [ minimal_entity_reference ]);
+    check int "a skill it does not know, named once" 1 (errors [])
+  | _ -> fail "expected a character"
 ;;
 
 let text_length_errors defs =
@@ -3462,7 +3466,7 @@ let test_a_kill_objective_may_need_the_guards_of_a_chest_in_the_boss_room () =
     int
     "the chest stands with the boss"
     0
-    (errors {|,"maze":{"cells":17,"chamber":3,"loops":0.15,"loop_span":10,"dead_ends":{"min":15,"max":25},"patrol_circuits":0}|});
+    (errors {|,"maze":{"cells":17,"chamber":3,"centre":5,"loops":0.15,"loop_span":10,"dead_ends":{"min":15,"max":25},"patrol_circuits":0}|});
   check int "the chest stands in a side room" 1 (errors "")
 ;;
 
@@ -3948,8 +3952,6 @@ let dataset_tests =
       "Extract entity reference from skill with an interrupt status"
       `Quick
       test_extract_entity_reference_from_skill_with_interrupt_status;
-    test_case "Unknown interrupt blocker fails validation" `Quick
-      test_interrupt_with_an_unknown_blocking_status_is_rejected;
     test_case "A stage ambience naming no sound is refused" `Quick
       test_a_stage_ambience_naming_no_sound_is_refused;
     test_case "A status apply sound naming no sound is refused" `Quick
@@ -4144,6 +4146,8 @@ let dataset_tests =
     test_case "A ring launches straight shots without a pair shock" `Quick test_ring_projectile;
     test_case "A scatter launches lobs that reach" `Quick test_scatter_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
+    test_case "A closing ring draws in over its channel" `Quick test_a_closing_ring_draws_in_over_its_channel;
+    test_case "A rota casts what the character knows" `Quick test_a_rota_casts_what_the_character_knows;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;
     test_case "A quest description fits the board card" `Quick test_a_quest_description_fits_the_board_card;
