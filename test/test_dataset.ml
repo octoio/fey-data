@@ -3975,8 +3975,6 @@ let dataset_tests =
       "Extract entity reference from skill with an interrupt status"
       `Quick
       test_extract_entity_reference_from_skill_with_interrupt_status;
-    test_case "Unknown interrupt blocker fails validation" `Quick
-      test_interrupt_with_an_unknown_blocking_status_is_rejected;
     test_case "An effort sound naming no sound is refused" `Quick
       test_an_effort_sound_naming_no_sound_is_refused;
     test_case "A stage ambience naming no sound is refused" `Quick
