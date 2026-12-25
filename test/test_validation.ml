@@ -1344,7 +1344,6 @@ module PresentationValidationTests = struct
     check bool "a sword is no off-hand" false (validate_weapon_off_hands (weapon `MainHand [ `OneHandSword ]));
     check bool "twice" false (validate_weapon_off_hands (weapon `MainHand [ `Shield; `Shield ]))
   ;;
-
 end
 
 let presentation_validation_tests =
@@ -3337,10 +3336,24 @@ module TriggerValidationTests = struct
       false
       (validate_triggers (Some [ trigger ~key:"same" `Hit; trigger ~key:"same" `Crit ]))
   ;;
+
+  (* fey-rs#901 *)
+  let test_weapon_passives () =
+    let weapon ?triggers passives = { Test_fixtures.minimal_weapon with passives; triggers } in
+    let own = [ trigger `Hit ] in
+    check bool "none" true (validate_weapon (weapon None));
+    check bool "a fixed trigger alone" true (validate_weapon (weapon ~triggers:own None));
+    check bool "one, carried always" true (validate_weapon (weapon (Some [ "votive" ])));
+    check bool "three" true (validate_weapon (weapon (Some [ "soft-wax"; "last-flame"; "wax-thorn" ])));
+    check bool "an empty list" false (validate_weapon (weapon (Some [])));
+    check bool "a key twice" false (validate_weapon (weapon (Some [ "votive"; "votive" ])));
+    check bool "beside a fixed trigger of its own" false (validate_weapon (weapon ~triggers:own (Some [ "votive" ])))
+  ;;
 end
 
 let trigger_validation_tests =
-  [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+  [ "validate_weapon_passives", `Quick, TriggerValidationTests.test_weapon_passives;
+    ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
     ("prefix texts", `Quick, TriggerValidationTests.test_prefix_texts);
     ( "validate_trigger_effect",
       `Quick,

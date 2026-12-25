@@ -1631,6 +1631,27 @@ let test_an_elite_buff_lasts_as_long_as_its_body () =
   refused "one whose hits do nothing" { buff with triggers = None } "triggers"
 ;;
 
+(* fey-rs#901 *)
+let test_a_weapon_rolls_only_passives_of_the_balance () =
+  let passive : Data.Balance_t.passive =
+    { key = "last-flame"; title = "Last Flame"; text = "It bursts."; triggers = [ armour_trigger `EnemyDeath ] }
+  in
+  let errors passives =
+    Validate.weapon_passive_error_messages
+      [ `Balance
+          { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+            entity = { minimal_balance with passives = [ passive ] } };
+        `Weapon
+          { Data.Entity_t.owner = "ownr"; entity_type = `Weapon; key = "Wax"; version = 1; id = "ownr:Weapon:Wax:1";
+            entity = { Test_fixtures.minimal_weapon with passives } }
+      ]
+  in
+  check (list string) "no list" [] (errors None);
+  check (list string) "a known one" [] (errors (Some [ "last-flame" ]));
+  check (list string) "an unknown one" [ "Weapon Wax: its passive last-flam is none of the balance's passives" ]
+    (errors (Some [ "last-flame"; "last-flam" ]))
+;;
+
 let test_an_armour_piece_without_a_purpose_is_refused () =
   check (list string) "no purpose" [ "Equipment Cap: it lists no purpose" ]
     (armour_errors { minimal_equipment with purposes = [] });
@@ -3917,6 +3938,8 @@ let dataset_tests =
       "Rule statuses are ones their rules can give"
       `Quick
       test_rule_statuses_are_ones_their_rules_can_give;
+    test_case "a weapon rolls only passives of the balance" `Quick
+      test_a_weapon_rolls_only_passives_of_the_balance;
     test_case
       "an Elite buff lasts as long as its body"
       `Quick
