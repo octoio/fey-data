@@ -49,6 +49,15 @@ type synergy_step = {
   bonus: float;
 }
 
+(* A passive a weapon can carry: its triggers follow the weapon as its own do *)
+type passive = {
+  key: string;
+  title: string;
+  (* the card's sentence, with the numbers *)
+  text: string;
+  triggers: trigger list;
+}
+
 type prefix_synergy = {
   per_piece: float;
   steps: synergy_step list;
@@ -365,6 +374,34 @@ type hero_bare = {
   haircolor: string;
 }
 
+(* The authored mean hit the balance model's reference hit is calibrated to (fey-rs #797, H211 of #565): the mean
+   base and the mean scaling midpoint of the damage entries (Attack Power or Ability Power) of the skills an
+   Adventurer can use, measured in the shipped data. A fey-rs test checks they stay within 10% of the data. *)
+type reference_hit = {
+  mean_base: float <ocaml valid="Validation.float_positive">;
+  mean_ratio: float <ocaml valid="Validation.float_positive">;
+}
+
+(* How close a player must stand to use an anchor of each kind, in metres from its centre (fey-rs H209 of #565). A
+   zone's reach is its radius and a corpse's is loot.loot_range. *)
+type interact = {
+  (* how far outside an interactive anchor's reach the interact key still works: a zone's radius, a lamp post's,
+     a shrine's, a lever's or a chest's reach below *)
+  margin: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a lamp post (a post is a point) *)
+  lamp_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a shrine, a sacrifice shrine's too; a merchant's stall is used from it and the margin *)
+  shrine_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a gate's lever *)
+  lever_reach: float <ocaml valid="Validation.float_positive">;
+  (* the reach of a chest *)
+  chest_reach: float <ocaml valid="Validation.float_positive">;
+  (* how close to a portal a player uses it, with no margin *)
+  portal_range: float <ocaml valid="Validation.float_positive">;
+  (* how close to the quest board a player opens it, with no margin *)
+  board_range: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The rules of the quest conditions that stay the same on every stage (fey-rs H209 of #565) *)
 type quest_rules = {
   (* how long lighting a lamp post takes, in seconds *)
@@ -473,6 +510,8 @@ type balance = {
   (* what armour pieces give (#484) *)
   armour: armour_rules;
   prefix: prefix_rules;
+  (* the passives of weapons (fey-rs#901) *)
+  passives: passive list <ocaml valid="Validation.validate_passives">;
   (* kill XP, what a level gives and the default curves (#38) *)
   progression: progression;
   (* the hidden delirium and the quest it swaps the pick for (#541) *)
@@ -493,4 +532,8 @@ type balance = {
   hero_look: hero_look;
   (* the lamp post and escort rules every quest shares (fey-rs H209 of #565) *)
   quest_rules: quest_rules;
+  (* how close a player uses an anchor of each kind (fey-rs H209 of #565) *)
+  interact: interact;
+  (* the authored mean hit the balance model is calibrated to (fey-rs H211 of #565) *)
+  reference_hit: reference_hit;
 }

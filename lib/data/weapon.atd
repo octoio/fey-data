@@ -58,4 +58,6 @@ type weapon = {
     ?visual: visual_layer option;
     (* effects that fire while it is held: Hit, Crit and Kill only as the main-hand weapon and only on the direct hits of its own basic_attack; Heal and StatusApplied in either hand, on the direct effect of any skill the wielder casts; what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Interrupt, Death, AllyDeath, EnemyDeath) in either hand (fey-rs docs/systems/triggers.md, #551, #948) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_item_triggers">;
-} <ocaml valid="Validation.validate_weapon_off_hands">
+    (* keys of the balance's `passives`: every item made of this weapon carries one of them, drawn evenly when it is made; one key is carried always. Its triggers answer as the weapon's own would, so a weapon has either (fey-rs#901) *)
+    ?passives: string list option;
+} <ocaml valid="Validation.validate_weapon">

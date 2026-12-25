@@ -248,8 +248,12 @@ let validate_projectile_straight (p : Projectile_t.projectile_straight) =
 (* A lob must land before its lifetime runs out *)
 let validate_projectile_arc (p : Projectile_t.projectile_arc) = p.flight_time <= p.lifetime
 
-(* A beam never ends by itself (its channel ends it): nodes at its end would never run *)
-let validate_projectile_beam (p : Projectile_t.projectile_beam) = p.on_end = []
+let cone_angle_if_some = Option.fold ~none:true ~some:(float_between 1. 180.)
+
+(* A beam never ends by itself (its channel ends it): nodes at its end would never run. Only a line melts *)
+let validate_projectile_beam (p : Projectile_t.projectile_beam) =
+  p.on_end = [] && (Option.is_none p.angle || Option.is_none p.melts)
+;;
 
 (* A closing ring draws in, and like a beam never ends by itself *)
 let validate_projectile_closing (p : Projectile_t.projectile_closing) = p.until < p.from
@@ -911,6 +915,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
   && (Option.is_none effect.most_hurt || Option.is_some effect.hit)
   && (Option.is_none effect.per_stack || Option.is_some effect.hit)
+  && (Option.is_none effect.whole || Option.is_some effect.skill)
   && (effect.imbued <> Some true
       || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
@@ -1035,13 +1040,13 @@ let per_stack_counts_the_living (trigger : Trigger_t.trigger) =
   || not (List.mem trigger.on [ `Kill; `AllyDeath; `EnemyDeath ])
 ;;
 
-(* The status filter: the one that was applied, or with min_stacks the one that the enemy struck has *)
+(* The status filter: on StatusApplied the one that was applied, on a blow (Hit, Crit) one the struck one already
+   carried, at least [min_stacks] of it (one when absent) *)
 let status_filter_has_its_event (trigger : Trigger_t.trigger) =
   match trigger.status, trigger.min_stacks with
   | None, None -> true
   | None, Some _ -> false
-  | Some _, None -> trigger.on = `StatusApplied
-  | Some _, Some n -> int_min 1 n && List.mem trigger.on [ `StatusApplied; `Hit; `Crit ]
+  | Some _, least -> Option.fold ~none:true ~some:(int_min 1) least && List.mem trigger.on [ `StatusApplied; `Hit; `Crit ]
 ;;
 
 (* What a status inflicts is asked of the one that was applied: at least one thing, each once *)
@@ -1053,10 +1058,11 @@ let inflicts_ask_of_a_status (trigger : Trigger_t.trigger) =
 ;;
 
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
-   on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_attack only on
-   Hit; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
-   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit,
-   and a collapse a blow; a hit for each stack never answers a death *)
+   on a terminal trigger; the status filter only makes sense for StatusApplied, Hit and Crit, and min_stacks only with a
+   status filter; first_attack only on Hit; skip_ticks only on the events a tick raises, skip_bosses on a Hit and the
+   death of another, skip_summons and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo
+   answers a finished cast, and so does an imbue; a spread answers a hit, and a collapse a blow; a hit for each stack
+   never answers a death *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -1075,8 +1081,9 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && collapse_answers_a_blow trigger
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
-  && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)
-      || List.mem trigger.on [ `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.skip_bosses || List.mem trigger.on [ `Hit; `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.hurt_by_owner || trigger.on = `EnemyDeath)
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
   && spread_and_imbue_have_their_event trigger
@@ -1117,16 +1124,43 @@ let validate_triggers (triggers : Trigger_t.trigger list option) =
 (* A trigger's card sentence: present and not blank *)
 let has_text (t : Trigger_t.trigger) = Option.fold ~none:false ~some:(fun s -> String.trim s <> "") t.text
 
-(* The triggers of an item (weapon, equipment): unique keys, and each one has its card sentence *)
-let validate_item_triggers (triggers : Trigger_t.trigger list option) =
-  validate_triggers triggers && without_card_combos triggers && List.for_all has_text (Option.value ~default:[] triggers)
+(* Only a status has an applier *)
+let without_applier (triggers : Trigger_t.trigger list option) =
+  List.for_all (fun (t : Trigger_t.trigger) -> Option.is_none t.by_applier) (Option.value ~default:[] triggers)
 ;;
 
-(* The triggers of a status, a skill or a prefix family: unique keys, and none has a card sentence (they have no
-   card line of their own) *)
-let validate_textless_triggers (triggers : Trigger_t.trigger list option) =
+(* The triggers of an item (weapon, equipment): unique keys, and each one has its card sentence *)
+let validate_item_triggers (triggers : Trigger_t.trigger list option) =
+  validate_triggers triggers
+  && without_applier triggers
+  && without_card_combos triggers
+  && List.for_all has_text (Option.value ~default:[] triggers)
+;;
+
+(* The triggers of a status: unique keys, and none has a card sentence (they have no card line of their own) *)
+let validate_status_triggers (triggers : Trigger_t.trigger list option) =
   validate_triggers triggers
   && List.for_all (fun (t : Trigger_t.trigger) -> Option.is_none t.text) (Option.value ~default:[] triggers)
+;;
+
+(* The triggers of a skill, a prefix family or a passive: as a status', but none has an applier *)
+let validate_textless_triggers (triggers : Trigger_t.trigger list option) =
+  validate_status_triggers triggers && without_applier triggers
+;;
+
+(* Each passive has a key of its own, a title, a sentence and at least one trigger *)
+let validate_passives (passives : Balance_t.passive list) =
+  let keys = List.map (fun (p : Balance_t.passive) -> p.key) passives in
+  List.length keys = List.length (List.sort_uniq compare keys)
+  && List.for_all
+       (fun (p : Balance_t.passive) ->
+         Re.execp trigger_key_regex p.key
+         && String.trim p.title <> ""
+         && String.trim p.text <> ""
+         && p.triggers <> []
+         && validate_textless_triggers (Some p.triggers)
+         && without_card_combos (Some p.triggers))
+       passives
 ;;
 
 let validate_prefix (rules : Balance_t.prefix_rules) =
@@ -1599,6 +1633,19 @@ let validate_weapon_off_hands (w : Weapon_t.weapon) =
      && List.for_all (fun c -> c = `Shield || c = `Focus) w.off_hands
      && List.length w.off_hands = List.length (List.sort_uniq compare w.off_hands))
 ;;
+
+(* The passives a weapon can roll: at least one, none twice (the odds are even), and no fixed trigger of its own beside
+   them. That each key is one of the balance's is checked across the data set. *)
+let validate_weapon_passives (w : Weapon_t.weapon) =
+  match w.passives with
+  | None -> true
+  | Some keys ->
+    keys <> []
+    && List.length keys = List.length (List.sort_uniq compare keys)
+    && Option.value w.triggers ~default:[] = []
+;;
+
+let validate_weapon w = validate_weapon_off_hands w && validate_weapon_passives w
 
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)

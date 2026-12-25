@@ -373,6 +373,9 @@ let extract_entity_reference_from_entity_definition
          (fun (f : Data.Balance_t.prefix_family) ->
            extract_entity_reference_from_triggers (Some (f.weapon_triggers @ f.step_triggers)))
          entity.prefix.families
+    @ List.concat_map
+        (fun (p : Data.Balance_t.passive) -> extract_entity_reference_from_triggers (Some p.triggers))
+        entity.passives
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _
