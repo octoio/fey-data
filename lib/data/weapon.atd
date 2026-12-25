@@ -22,10 +22,8 @@ type weapon_category =
     | Shield
     | Spear
     | Focus
-    (* paired one-handers: one item that fills both hands, like the daggers (fey-rs#51) *)
-    | TwinSwords
+    (* a pair of one-handed axes: one item that fills both hands, like the daggers (fey-rs#51, #972) *)
     | TwinAxes
-    | TwinMaces
     ]
 
 type weapon_equip_index =
@@ -58,7 +56,7 @@ type weapon = {
     ?min_level: int option <ocaml valid="Validation.int_min_if_some 2">;
     (* the look layer shown for it, see visual.atd *)
     ?visual: visual_layer option;
-    (* effects that fire while it is held: on what the wielder causes by a hit (Hit, Crit, Kill, Heal, Overheal, StatusApplied) only as the main-hand weapon and only on the direct hits of its own basic_attack; on what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Death, AllyDeath) in either hand (fey-rs docs/systems/triggers.md, #551) *)
+    (* effects that fire while it is held: on what the wielder causes by a hit (Hit, Crit, Kill, Heal, Overheal, StatusApplied) only as the main-hand weapon and only on the direct hits of its own basic_attack; on what happens to the wielder or what it starts (Dodge, Block, DamageTaken, CastStart, CastFinish, Interrupt, Death, AllyDeath) in either hand (fey-rs docs/systems/triggers.md, #551) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_item_triggers">;
     (* keys of the balance's `passives`: every item made of this weapon carries one of them, drawn evenly when it is made; one key is carried always. Its triggers answer as the weapon's own would, so a weapon has either (fey-rs#901) *)
     ?passives: string list option;
