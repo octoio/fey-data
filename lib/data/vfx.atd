@@ -29,7 +29,9 @@ type triggered_release = {
    - [cast]: on the caster from the start of the cast until it lands (loops for the cast time)
    - [release]: on the caster at the landing tick (a dash or blink: at the point it left from)
    - [impact]: on every character this skill hits (a blink or dash: at the arrival point)
-   - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph) *)
+   - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph)
+   - [held]: on the one that set the skill's trap off, for as long as the crowd control of the trap holds it; beside
+     the effect of the status itself. Only for a skill that throws a trap *)
 type skill_vfx = {
   (* Absent: no triggered swing. By default only the first link draws. *)
   ?triggered_release: triggered_release option;
@@ -39,6 +41,7 @@ type skill_vfx = {
   ?release: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?area: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?held: string option <ocaml valid="Validation.vfx_key_if_some">;
 }
 
 (* Effects of a projectile (coloured by the element of the skill that fired it). [body] rides the projectile,

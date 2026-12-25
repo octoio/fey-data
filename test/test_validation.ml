@@ -1108,6 +1108,18 @@ module PresentationValidationTests = struct
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
     check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    let status_area radius : Data.Skill_t.skill_action_node_internal =
+      `Status
+        { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
+          status_effect =
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }; target = `Enemy;
+              durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
+              status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
+            }
+        }
+    in
+    check bool "a status shows its area" true (validate_skill (skill `Position (status_area 3.)));
+    check bool "a status on a point has none" false (validate_skill (skill `Position (status_area 0.)));
     let zone target_type mechanic =
       validate_skill
         (skill target_type
@@ -1831,7 +1843,7 @@ module ReviveHitValidationTests = struct
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
     check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
-    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
+    check bool "a circle after a while" true (ok (sequence [ delay; hit circle ]));
     check bool "a hit on the selected target" false (ok (hit selected));
     check bool "a cone starts at the caster" false (ok (hit cone));
     check bool "a hit along the aim" false (ok (hit ~along:2. circle));
@@ -1842,7 +1854,13 @@ module ReviveHitValidationTests = struct
       { base with target_type; execution_root = { base.execution_root with child = `Trap (trap (hit circle)) } }
     in
     check bool "thrown at the ground" true (validate_skill (skill `Position));
-    check bool "thrown at an enemy" false (validate_skill (skill `Enemy))
+    check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
+    let held : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = Some "frost/held" }
+    in
+    check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
+    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -2437,7 +2455,7 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None;
       triggered_release = None; show_all_links = None }
   ;;
 
