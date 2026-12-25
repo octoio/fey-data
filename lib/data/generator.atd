@@ -217,14 +217,17 @@ type water_rules = {
 }
 
 (* Turns a Crypt into a maze (fey-rs #541, docs/design/mapgen.md "Maze"): a square grid of cells whose walls stand on the
-   cell boundaries, chambers of [chamber] x [chamber] cells (the entrance in a corner, the boss's at the centre, the
-   combat chambers at seeded free spots) and one-cell passages everywhere else, joined by a randomized depth-first
+   cell boundaries, chambers of [chamber] x [chamber] cells (the entrance in a corner, the
+   combat chambers at seeded free spots), the boss's of [centre] x [centre] at the middle, and one-cell passages everywhere else, joined by a randomized depth-first
    tree and a few short loops. *)
 type maze_rules = {
   (* Cells per side of the square grid; odd, so the grid has a middle cell. *)
   cells: int;
   (* Cells per side of a chamber; odd, so a chamber has a middle cell. *)
   chamber: int;
+  (* Cells per side of the chamber at the middle, the boss's, with the chest and the way out at its walls; odd (fey-rs
+     #896). *)
+  centre: int;
   (* Share of the walls the tree left closed between two different rooms that are opened as loops (0 to 0.5). *)
   loops: float;
   (* A loop opens only between two rooms at most this many tree steps apart, so it never cuts the long way short. *)

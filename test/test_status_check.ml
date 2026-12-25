@@ -161,7 +161,7 @@ let test_every_carrier_of_an_application_is_found () =
       min_stacks = None; max_range = None;
       kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; card_combo = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None } ]
     }
   in
   pinned (skill_with "T" ~triggers:[ trigger ] minimal_skill.execution_root.child) [ swift, -1 ];
@@ -190,7 +190,7 @@ let test_every_carrier_of_an_application_is_found () =
         id = "ownr:Character:C:1";
         entity =
           { minimal_character with
-            enrage = Some { Data.Character_t.after = 5.; effects = [ effect "Swift" 0.35 ] }
+            enrage = Some { Data.Character_t.after = 5.; effects = [ effect "Swift" 0.35 ]; closing_in = None }
           }
       }
   in
@@ -279,12 +279,11 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None; summon = None; echo = None;
+            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None;
             card_combo = None
           }
         ];
-      vfx = "fire/zone"
-    }
+      vfx = "fire/zone"; shelter = None }
   in
   let leaver =
     match status "Leaver" "Leaver" `MovementSpeed with
@@ -305,6 +304,43 @@ let test_only_a_damage_tick_can_be_drained () =
     check bool "names the file" true (contains "Leaver" message);
     check bool "names the status" true (contains "status Wound" message)
   | other -> fail (Printf.sprintf "%d errors for a drain on a stat change" (List.length other))
+;;
+
+(* fey-rs#967: a mark says which element a cast left on its owner *)
+let test_a_mark_is_one_element_that_stays () =
+  let mark ?duration ?(decay = false) key kind =
+    match status key key `AttackPower with
+    | `Status ({ entity; _ } as d) ->
+      let stack = { entity.stack with decay = Some decay } in
+      `Status { d with entity = { entity with kind; duration; stack } }
+    | other -> other
+  in
+  let imbues marks =
+    let trigger : Data.Trigger_t.trigger =
+      { key = "leaves-it"; text = None; on = `CastFinish; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; max_chain = None; skip_ticks = None;
+        every = None; skip_bosses = None; skip_summons = None; repeats = None; max_range = None; label_skill = None; terminal = Some true;
+        effects =
+          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None;
+              imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
+              card_combo = None } ] }
+    in
+    let owner =
+      match status "Blade" "Blade" `AttackPower with
+      | `Status ({ entity; _ } as d) -> `Status { d with entity = { entity with triggers = Some [ trigger ] } }
+      | other -> other
+    in
+    check int "every mark is a reference of its owner" (List.length marks)
+      (List.length (Gamedata.Dataset.extract_entity_reference_from_entity_definition owner));
+    List.length (Gamedata.Status_check.imbue_error_messages (files (owner :: marks)))
+  in
+  let fire = mark "FireMark" (Some `Fire) in
+  check int "two elements" 0 (imbues [ fire; mark "FrostMark" (Some `Frost) ]);
+  check int "one element twice" 2 (imbues [ fire; mark "EmberMark" (Some `Fire) ]);
+  check int "no element" 1 (imbues [ mark "Blank" None ]);
+  check int "Physical is none" 1 (imbues [ mark "Iron" (Some `Physical) ]);
+  check int "it runs out" 1 (imbues [ mark ~duration:5. "Brief" (Some `Fire) ]);
+  check int "it fades" 1 (imbues [ mark ~decay:true "Fading" (Some `Fire) ])
 ;;
 
 let test_only_swap_with_source_accepts_a_guard () =
@@ -357,6 +393,7 @@ let () =
           test_case "A walk that finds nothing fails" `Quick test_a_walk_that_finds_nothing_fails;
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
           test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
+          test_case "A mark is one element that stays" `Quick test_a_mark_is_one_element_that_stays;
           test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
         ] )
     ]

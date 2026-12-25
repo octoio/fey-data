@@ -13,10 +13,16 @@ let float_share (x : float) = float_positive x && x <= 1.
 
 (* An open share: above 0 and below 1 *)
 let float_open_share (x : float) = float_positive x && x < 1.
+let float_share_below_one (x : float) = x = 0. || float_open_share x
 
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
+let finite_if_some = Option.fold ~none:true ~some:(fun (x : float) -> Float.is_finite x)
+
+(* A wedge turned by nothing is not turned *)
+let turned_if_some = Option.fold ~none:true ~some:(fun x -> x <> 0. && float_between (-180.) 180. x)
+let float_min_exclusive min (x : float) = Float.is_finite x && min < x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
 let string_max_length max s = String.length s <= max
@@ -35,8 +41,39 @@ let validate_faction_relations relations =
   && List.length (List.sort_uniq compare pairs) = List.length pairs
 ;;
 
+(* Keys of one look layer: at least one, each named after the layer, none twice *)
+let validate_layer_keys layer keys =
+  keys <> []
+  && List.for_all (string_starts_with (layer ^ ".")) keys
+  && List.length (List.sort_uniq compare keys) = List.length keys
+;;
+
+let validate_hairs = validate_layer_keys "hair"
+let validate_haircolors = validate_layer_keys "haircolor"
+
+(* The hero's look options (fey-rs H202): no beard or skin named twice, the male body has a beard, and the bare look
+   is made of known keys, its beard fitting the male body and its hair colour allowed on its skin *)
+let validate_hero_look (look : Balance_t.hero_look) =
+  let unique keys = List.length (List.sort_uniq compare keys) = List.length keys in
+  let beard_keys = List.map (fun (b : Balance_t.hero_beard) -> b.key) look.beards in
+  let skin_keys = List.map (fun (s : Balance_t.hero_skin) -> s.key) look.skins in
+  let fits_male (b : Balance_t.hero_beard) = List.mem `Male b.bodies in
+  let bare = look.bare in
+  unique beard_keys
+  && unique skin_keys
+  && List.exists fits_male look.beards
+  && List.mem bare.hair look.hairs
+  && List.exists (fun (b : Balance_t.hero_beard) -> b.key = bare.beard && fits_male b) look.beards
+  && List.exists
+       (fun (s : Balance_t.hero_skin) -> s.key = bare.skin && List.mem bare.haircolor s.haircolors)
+       look.skins
+;;
+
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
+let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
 (* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
 let validate_diminishing_steps steps =
@@ -149,11 +186,25 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
-(* A controlled summon is steered for its lifetime, so it needs one *)
+(* What a summon takes from its summoner: some of its Health, and a share of its weapon's blow *)
+let summon_shares_ok ~health ~damage = float_positive health && float_min 0. damage
+
+(* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
+   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive]. The two shares of the
+   summoner come together *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
-  match node.controlled with
-  | Some true -> Option.is_some node.lifetime
-  | Some false | None -> true
+  let controlled = node.controlled = Some true in
+  (match node.health_share, node.damage_share with
+   | None, None -> true
+   | Some health, Some damage -> summon_shares_ok ~health ~damage
+   | Some _, None | None, Some _ -> false)
+  &&
+  Option.fold ~none:true ~some:(fun group -> group <> "" && Option.is_some node.max_alive) node.group
+  &&
+  if node.doorways = Some true
+  then
+    Option.is_some node.lifetime && (not controlled) && Option.is_none node.max_alive && Option.is_none node.along
+  else (not controlled) || Option.is_some node.lifetime
 ;;
 
 (* A dash or a retreat needs a length and a duration; the instant moves take none *)
@@ -178,6 +229,9 @@ let validate_projectile_arc (p : Projectile_t.projectile_arc) = p.flight_time <=
 
 (* A beam never ends by itself (its channel ends it): nodes at its end would never run *)
 let validate_projectile_beam (p : Projectile_t.projectile_beam) = p.on_end = []
+
+(* A closing ring draws in, and like a beam never ends by itself *)
+let validate_projectile_closing (p : Projectile_t.projectile_closing) = p.until < p.from
 
 (* A ring of shots: two at least (one is a plain shot), few enough that a client keeps the mark of each *)
 let validate_ring = function
@@ -679,6 +733,14 @@ let validate_self_effects (effects : Effect_t.status_effect list) =
        effects
 ;;
 
+let validate_self_effects_if_some = Option.fold ~none:true ~some:validate_self_effects
+
+let validate_closing_in (c : Character_t.closing_in) = c.until < c.from
+
+(* A ring's hole is smaller than the ring *)
+let validate_circle (c : Effect_t.effect_target_mechanic_circle) =
+  Option.fold ~none:true ~some:(fun inner -> inner < c.radius) c.inner
+
 (* A pack trait's below-health threshold is a fraction strictly between 0 and 1 *)
 let validate_low_health_below (x : float) = Float.is_finite x && x > 0. && x < 1.
 
@@ -763,7 +825,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -798,15 +860,18 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.skill
        ; Option.is_some effect.summon
        ; Option.is_some effect.echo
+       ; Option.is_some effect.spread
+       ; Option.is_some effect.imbue
        ])
   = 1
+  && (effect.imbued <> Some true
+      || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
 
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
 let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
   float_positive summon.lifetime
-  && float_positive summon.health_share
-  && float_min 0. summon.damage_share
+  && summon_shares_ok ~health:summon.health_share ~damage:summon.damage_share
   && int_min 1 summon.max_alive
   && Option.fold ~none:true ~some:float_positive summon.seek
 ;;
@@ -815,12 +880,18 @@ let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
   float_min 0. echo.delay && float_positive echo.share
 ;;
 
+(* A stack that ticks for nothing carries no wound *)
+let validate_trigger_spread (spread : Trigger_t.trigger_spread) = spread.scalers <> []
+
+let validate_trigger_imbue (imbue : Trigger_t.trigger_imbue) =
+  let ids = List.map (fun (r : Common_t.entity_reference) -> r.id) imbue.marks in
+  imbue.marks <> []
+  && List.length ids = List.length (List.sort_uniq compare ids)
+;;
+
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
    how long they go on, and effects that reach each enemy standing in it. No hit fired it, so none takes a share. *)
-let validate_patch (patch : Status_t.patch) =
-  let positive_if_some = Option.fold ~none:true ~some:float_positive in
-  (* The last pulse comes at [seconds]: a whole number of intervals, each a whole number of ticks (30 a second) *)
-  let whole x = Float.abs (x -. Float.round x) < 1e-6 in
+let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
   let at_the_enemy (m : Effect_t.effect_target_mechanic_internal) (target : Effect_t.effect_target) =
     match m with
     | `Selected _ -> target = `Enemy
@@ -831,12 +902,22 @@ let validate_patch (patch : Status_t.patch) =
     && e.exclude_other = None
     && e.summon = None
     && e.echo = None
+    && e.spread = None
+    && e.imbue = None
+    && e.imbued = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
     | None, Some s, None -> at_the_enemy s.target_mechanic s.target
     | _ -> false
   in
+  effects <> [] && List.for_all pulse effects
+;;
+
+let validate_patch (patch : Status_t.patch) =
+  let positive_if_some = Option.fold ~none:true ~some:float_positive in
+  (* The last pulse comes at [seconds]: a whole number of intervals, each a whole number of ticks (30 a second) *)
+  let whole x = Float.abs (x -. Float.round x) < 1e-6 in
   (match patch.when_ with
    | `Steps metres -> float_positive metres
    | `Death -> true)
@@ -846,8 +927,9 @@ let validate_patch (patch : Status_t.patch) =
       | Some every, Some seconds ->
         float_min 0.1 every && Float.is_finite seconds && seconds >= every && whole (every *. 30.) && whole (seconds /. every)
       | _ -> false)
-  && patch.effects <> []
-  && List.for_all pulse patch.effects
+  && if patch.shelter = Some true
+     then patch.effects = [] && Option.is_some patch.delay && patch.every = patch.seconds && Option.is_some patch.seconds
+     else validate_ground_pulse patch.effects
 ;;
 
 let trigger_key_regex = Re.Perl.compile_pat "^[a-zA-Z0-9_-]{3,64}$"
@@ -882,10 +964,18 @@ let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
   || (trigger.on = `CastFinish && trigger.terminal = Some true)
 ;;
 
+(* Only a hit has others struck by the same blow, and only a finished cast has an element to leave *)
+let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
+  List.for_all
+    (fun (e : Trigger_t.trigger_effect) ->
+      (Option.is_none e.spread || trigger.on = `Hit) && (Option.is_none e.imbue || trigger.on = `CastFinish))
+    trigger.effects
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
    filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
-   of another; a Death trigger aims at no Selected; an echo answers a finished cast *)
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -906,6 +996,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
       || List.mem trigger.on [ `Kill; `EnemyDeath ])
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
+  && spread_and_imbue_have_their_event trigger
   && repeats_need_a_running_chain trigger
 ;;
 
@@ -929,13 +1020,15 @@ let stat_attribute (stat : Stat_t.stat_type) =
   | _ -> false
 ;;
 
-(* The keys of the triggers of one owner are unique *)
+(* The keys of the triggers of one owner are unique, and one with an imbued hit has the imbue that gives it its kind *)
 let validate_triggers (triggers : Trigger_t.trigger list option) =
   match triggers with
   | None -> true
   | Some triggers ->
     let keys = List.map (fun (t : Trigger_t.trigger) -> t.key) triggers in
+    let any what = List.exists (fun (t : Trigger_t.trigger) -> List.exists what t.effects) triggers in
     List.length keys = List.length (List.sort_uniq compare keys)
+    && ((not (any (fun e -> e.imbued = Some true))) || any (fun e -> Option.is_some e.imbue))
 ;;
 
 (* A trigger's card sentence: present and not blank *)
@@ -976,6 +1069,21 @@ let validate_prefix (rules : Balance_t.prefix_rules) =
        rules.families
 ;;
 
+(* A rota: one phase at least; the first has no threshold, each later one a smaller share than the one before *)
+let validate_rota = function
+  | None -> true
+  | Some ([] : Character_t.rota_phase list) -> false
+  | Some (first :: later) ->
+    let rec falling previous = function
+      | [] -> true
+      | (p : Character_t.rota_phase) :: rest ->
+        (match p.below with
+         | Some share -> share < previous && falling share rest
+         | None -> false)
+    in
+    Option.is_none first.below && falling 1. later
+;;
+
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
    fighter is no structure, nest, lurker or animal *)
@@ -997,8 +1105,14 @@ let validate_character_body (c : Character_t.character) =
   let hit_and_run_ok =
     (not (flag c.hit_and_run)) || (plain && (not (flag c.lurks)) && Option.is_none c.skittish)
   in
+  let rooted_ok =
+    (not (flag c.rooted))
+    || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
+  in
+  let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
+  let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

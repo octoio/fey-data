@@ -375,12 +375,40 @@ let minimal_delirium : Data.Balance_t.delirium =
   }
 ;;
 
+let minimal_director_pacing =
+  { Data.Balance_t.minutes_per_level = 8.;
+    early_levels = 2;
+    level_slowdown = 1.25;
+    credit_step = 0.5;
+    credits_per_level = 0.15;
+    cost_unit = 10.;
+    wave_max = 5;
+    wave_gap_min_seconds = 20;
+    wave_gap_max_seconds = 40;
+    cap_base = 6;
+    cap_per_member = 2;
+    wave_grace_seconds = 120;
+    wave_area_radius = 6.;
+    pack_spread = 2.
+  }
+;;
+
+(* The hero's look options: one of each layer, the bare look *)
+let minimal_hero_look : Data.Balance_t.hero_look =
+  { hairs = [ "hair.bald" ];
+    beards = [ { key = "beard.none"; bodies = [ `Male; `Female ] } ];
+    skins = [ { key = "skin.fair"; haircolors = [ "haircolor.brown" ] } ];
+    bare = { hair = "hair.bald"; beard = "beard.none"; skin = "skin.fair"; haircolor = "haircolor.brown" }
+  }
+;;
+
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
     projectile_absorbed_fx = None;
     player_character = minimal_ref `Character "Character";
     starting_stage = minimal_ref `Stage "Stage";
     nest_speed_per_level = 0.33;
+    director = minimal_director_pacing;
     priority_add_max_health = None;
     ward_factions = None;
     faction_relations = [];
@@ -423,7 +451,8 @@ let minimal_balance =
         buffs = [ minimal_ref `Status "Status" ]
       };
     survival = minimal_survival;
-    combat = minimal_combat
+    combat = minimal_combat;
+    hero_look = minimal_hero_look
   }
 ;;
 
@@ -616,8 +645,7 @@ let minimal_status =
     kind = None;
     cannot_be_cleansed = None;
     fixed_strength = None;
-    duration = None
-  }
+    duration = None; death_casts = None }
 ;;
 
 let minimal_status_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -694,7 +722,7 @@ let minimal_character =
     character_type = `Adventurer;
     variant = None;
     body_radius = None;
-    summon_immune = None;
+    closed = None;
     summon_uses_own_faction = None;
     faction = None;
     vision_range = 1.0;
@@ -738,8 +766,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None
-  }
+    kill_xp_share = None; rota = None; rooted = None; own_room_only = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -1204,7 +1231,8 @@ let minimal_anchor_merchant keeper : Data.Anchor_t.anchor_merchant =
     sell_fraction = 0.2;
     commission_price = 1;
     stock = { size = 1; rarity = weights; kinds = { equipment = 1; weapon = 1 } };
-    showcase = { rarity = weights }
+    showcase = { rarity = weights };
+    grateful = { extra_stock = 2; discount = 0.1 }
   }
 ;;
 
