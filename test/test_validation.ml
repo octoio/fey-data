@@ -870,7 +870,7 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled ?doorways ?max_alive ?group () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways ?max_alive ?group ?health_share ?damage_share () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
@@ -878,6 +878,8 @@ module SummonControlValidationTests = struct
       lifetime;
       max_alive;
       group;
+      health_share;
+      damage_share;
       controlled;
       along = None; renews = None; doorways; under = None }
   ;;
@@ -905,7 +907,13 @@ module SummonControlValidationTests = struct
       (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()));
     check bool "one of a group" true (validate_summon_control (summon ~max_alive:1 ~group:"sentry" ()));
     check bool "a group nobody counts" false (validate_summon_control (summon ~group:"sentry" ()));
-    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()))
+    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()));
+    let shares ?health_share ?damage_share () = validate_summon_control (summon ?health_share ?damage_share ()) in
+    check bool "with shares of its summoner" true (shares ~health_share:0.4 ~damage_share:0. ());
+    check bool "a share of the Health alone" false (shares ~health_share:0.4 ());
+    check bool "a share of the damage alone" false (shares ~damage_share:0.5 ());
+    check bool "no Health" false (shares ~health_share:0. ~damage_share:0.5 ());
+    check bool "less than no damage" false (shares ~health_share:0.4 ~damage_share:(-0.1) ())
   ;;
 end
 

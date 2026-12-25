@@ -153,10 +153,19 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
+(* What a summon takes from its summoner: some of its Health, and a share of its weapon's blow *)
+let summon_shares_ok ~health ~damage = float_positive health && float_min 0. damage
+
 (* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
-   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive] *)
+   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive]. The two shares of the
+   summoner come together *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   let controlled = node.controlled = Some true in
+  (match node.health_share, node.damage_share with
+   | None, None -> true
+   | Some health, Some damage -> summon_shares_ok ~health ~damage
+   | Some _, None | None, Some _ -> false)
+  &&
   Option.fold ~none:true ~some:(fun group -> group <> "" && Option.is_some node.max_alive) node.group
   &&
   if node.doorways = Some true
@@ -804,8 +813,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
 let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
   float_positive summon.lifetime
-  && float_positive summon.health_share
-  && float_min 0. summon.damage_share
+  && summon_shares_ok ~health:summon.health_share ~damage:summon.damage_share
   && int_min 1 summon.max_alive
   && Option.fold ~none:true ~some:float_positive summon.seek
 ;;
