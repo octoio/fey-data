@@ -241,7 +241,7 @@ let test_only_a_called_body_hears_its_summoner () =
   in
   let nothing : Data.Trigger_t.trigger_effect =
     { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None;
-      card_combo = None }
+      spread = None; imbue = None; imbued = None; card_combo = None }
   in
   let hears = trigger [] in
   let skill ?(triggers = []) ?summons key : Data.Entity_t.entity_definition_internal =
