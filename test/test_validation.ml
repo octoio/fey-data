@@ -1931,10 +1931,27 @@ module ReviveHitValidationTests = struct
     check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
     let held : Data.Vfx_t.skill_vfx =
       { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
-        area = None; held = Some "frost/held" }
+        area = None; held = Some "frost/held"; called = None }
     in
     check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
     check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
+  ;;
+
+  let test_called_effect_needs_a_body () =
+    let called : Data.Vfx_t.called_vfx =
+      { arrives = Some "stone/arrives"; leaves = Some "stone/leaves"; breaks = Some "stone/breaks" }
+    in
+    let vfx : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = None; called = Some called }
+    in
+    let base = Test_fixtures.minimal_skill in
+    let calls : Data.Skill_t.skill =
+      let child = `Summon (SummonControlValidationTests.summon ()) in
+      { base with target_type = `None; execution_root = { base.execution_root with child } }
+    in
+    check bool "an effect on what it calls" true (validate_skill { calls with vfx = Some vfx });
+    check bool "it calls nobody" false (validate_skill { base with vfx = Some vfx })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -1992,6 +2009,7 @@ let revive_hit_validation_tests =
     "hook", `Quick, ReviveHitValidationTests.test_hook;
     "gather", `Quick, ReviveHitValidationTests.test_gather;
     "trap", `Quick, ReviveHitValidationTests.test_trap;
+    "an effect on what a skill calls", `Quick, ReviveHitValidationTests.test_called_effect_needs_a_body;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
     "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
@@ -2541,7 +2559,7 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None; held = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None; called = None;
       triggered_release = None; show_all_links = None }
   ;;
 

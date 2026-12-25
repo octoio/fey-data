@@ -566,17 +566,21 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   allowed n.child
 ;;
 
-let throws_trap (skill : Skill_t.skill) =
-  let rec has_trap (node : Skill_t.skill_action_node_internal) =
+let has_node wanted (skill : Skill_t.skill) =
+  let rec has (node : Skill_t.skill_action_node_internal) =
+    wanted node
+    ||
     match node with
-    | `Trap _ -> true
-    | `Sequence n -> List.exists has_trap n.children
-    | `Parallel n -> List.exists has_trap n.children
-    | `Requirement n -> has_trap n.child
+    | `Sequence n -> List.exists has n.children
+    | `Parallel n -> List.exists has n.children
+    | `Requirement n -> has n.child
     | _ -> false
   in
-  has_trap skill.execution_root.child
+  has skill.execution_root.child
 ;;
+
+let throws_trap = has_node (function `Trap _ -> true | _ -> false)
+let calls_a_body = has_node (function `Summon _ -> true | _ -> false)
 
 (* A trap is thrown at a point of the ground *)
 let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
@@ -585,6 +589,13 @@ let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.t
 let held_effect_has_a_trap (skill : Skill_t.skill) =
   match skill.vfx with
   | Some { held = Some _; _ } -> throws_trap skill
+  | _ -> true
+;;
+
+(* What shows on a body that is called needs a skill that calls one *)
+let called_effect_has_a_body (skill : Skill_t.skill) =
+  match skill.vfx with
+  | Some { called = Some _; _ } -> calls_a_body skill
   | _ -> true
 ;;
 
@@ -600,6 +611,7 @@ let validate_skill (skill : Skill_t.skill) =
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
   && held_effect_has_a_trap skill
+  && called_effect_has_a_body skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
