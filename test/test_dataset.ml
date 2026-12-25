@@ -1512,8 +1512,8 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; card_combo = None } ] }
+      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; card_combo = None; whole = None } ] }
   in
   let owner =
     skill "O"
@@ -1575,7 +1575,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None; effects = [] }
+    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
 (* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
@@ -2898,9 +2898,9 @@ let test_card_combo () =
     let trigger : Data.Trigger_t.trigger =
       { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
-        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
+        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
         label_skill = None; terminal = None;
-        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; card_combo = Some true } ] }
+        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; card_combo = Some true; whole = None } ] }
     in
     let owner =
       match minimal_skill_entity_definition with
@@ -3029,7 +3029,7 @@ let beam_definition key range =
                on_end = [];
                vfx = None;
                range;
-               width = 0.8; melts = None }
+               width = 0.8; angle = None; melts = None }
        }
         : Data.Entity_t.projectile_entity_definition) )
 ;;
@@ -3065,7 +3065,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None; walk_speed = None; held = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3252,7 +3252,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None; walk_speed = None; held = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )

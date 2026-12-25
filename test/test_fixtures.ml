@@ -375,12 +375,40 @@ let minimal_delirium : Data.Balance_t.delirium =
   }
 ;;
 
+let minimal_director_pacing =
+  { Data.Balance_t.minutes_per_level = 8.;
+    early_levels = 2;
+    level_slowdown = 1.25;
+    credit_step = 0.5;
+    credits_per_level = 0.15;
+    cost_unit = 10.;
+    wave_max = 5;
+    wave_gap_min_seconds = 20;
+    wave_gap_max_seconds = 40;
+    cap_base = 6;
+    cap_per_member = 2;
+    wave_grace_seconds = 120;
+    wave_area_radius = 6.;
+    pack_spread = 2.
+  }
+;;
+
+(* The hero's look options: one of each layer, the bare look *)
+let minimal_hero_look : Data.Balance_t.hero_look =
+  { hairs = [ "hair.bald" ];
+    beards = [ { key = "beard.none"; bodies = [ `Male; `Female ] } ];
+    skins = [ { key = "skin.fair"; haircolors = [ "haircolor.brown" ] } ];
+    bare = { hair = "hair.bald"; beard = "beard.none"; skin = "skin.fair"; haircolor = "haircolor.brown" }
+  }
+;;
+
 let minimal_balance =
   { Data.Balance_t.metadata = minimal_metadata;
     projectile_absorbed_fx = None;
     player_character = minimal_ref `Character "Character";
     starting_stage = minimal_ref `Stage "Stage";
     nest_speed_per_level = 0.33;
+    director = minimal_director_pacing;
     priority_add_max_health = None;
     ward_factions = None;
     faction_relations = [];
@@ -410,6 +438,7 @@ let minimal_balance =
         chance = minimal_rarity_sizes;
         synergy = { per_piece = 0.; steps = [] };
         epic_lines = [] };
+    passives = [];
     progression = minimal_progression;
     delirium = minimal_delirium;
     threat = minimal_threat;
@@ -423,7 +452,8 @@ let minimal_balance =
         buffs = [ minimal_ref `Status "Status" ]
       };
     survival = minimal_survival;
-    combat = minimal_combat
+    combat = minimal_combat;
+    hero_look = minimal_hero_look
   }
 ;;
 

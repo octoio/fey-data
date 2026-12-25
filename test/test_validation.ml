@@ -905,13 +905,16 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled ?doorways () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways ?max_alive ?group ?health_share ?damage_share () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
       position_offset = make_vector3 0. 0. 0.;
       lifetime;
-      max_alive = None;
+      max_alive;
+      group;
+      health_share;
+      damage_share;
       controlled;
       along = None; renews = None; doorways; under = None }
   ;;
@@ -936,7 +939,16 @@ module SummonControlValidationTests = struct
     check bool "in the doorways for a while" true (validate_summon_control (summon ~doorways:true ~lifetime:5. ()));
     check bool "in the doorways for good" false (validate_summon_control (summon ~doorways:true ()));
     check bool "in the doorways and steered" false
-      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()))
+      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()));
+    check bool "one of a group" true (validate_summon_control (summon ~max_alive:1 ~group:"sentry" ()));
+    check bool "a group nobody counts" false (validate_summon_control (summon ~group:"sentry" ()));
+    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()));
+    let shares ?health_share ?damage_share () = validate_summon_control (summon ?health_share ?damage_share ()) in
+    check bool "with shares of its summoner" true (shares ~health_share:0.4 ~damage_share:0. ());
+    check bool "a share of the Health alone" false (shares ~health_share:0.4 ());
+    check bool "a share of the damage alone" false (shares ~damage_share:0.5 ());
+    check bool "no Health" false (shares ~health_share:0. ~damage_share:0.5 ());
+    check bool "less than no damage" false (shares ~health_share:0.4 ~damage_share:(-0.1) ())
   ;;
 end
 
@@ -1428,7 +1440,7 @@ module ProjectileKindValidationTests = struct
     }
   ;;
 
-  let beam ~on_end : Data.Projectile_t.projectile_beam =
+  let beam ?angle ~on_end () : Data.Projectile_t.projectile_beam =
     { metadata = { Data.Common_t.title = "t"; description = "d" };
       projectile_type = `Beam;
       model;
@@ -1439,6 +1451,7 @@ module ProjectileKindValidationTests = struct
       vfx = None;
       range = 10.;
       width = 0.8;
+      angle;
       melts = None
     }
   ;;
@@ -1460,8 +1473,11 @@ module ProjectileKindValidationTests = struct
             }
         }
     in
-    check bool "a beam with nothing at its end" true (validate_projectile_beam (beam ~on_end:[]));
-    check bool "a beam with nodes at its end" false (validate_projectile_beam (beam ~on_end:[ status ]))
+    check bool "a beam with nothing at its end" true (validate_projectile_beam (beam ~on_end:[] ()));
+    check bool "a cone" true (Data.Projectile_v.validate_projectile_beam [] (beam ~angle:60. ~on_end:[] ()) = None);
+    check bool "a cone of no width" false (Data.Projectile_v.validate_projectile_beam [] (beam ~angle:0. ~on_end:[] ()) = None);
+    check bool "a cone melts nothing" false (validate_projectile_beam { (beam ~angle:60. ~on_end:[] ()) with melts = Some true });
+    check bool "a beam with nodes at its end" false (validate_projectile_beam (beam ~on_end:[ status ] ()))
   ;;
 
   (* A ring closes in: it starts farther out than it ends *)
@@ -1513,14 +1529,17 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration ?walk_speed () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None; turns = None; walk_speed; held = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
 
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
+    check bool "walked at a share of the speed" true (valid (channel ~walk_speed:0.4 ()));
+    check bool "walked at no speed" false (valid (channel ~walk_speed:0. ()));
+    check bool "walked faster than free" false (valid (channel ~walk_speed:1.5 ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
     check bool "no pulse cost: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
     check bool "no pulse cost, but a duration" true (valid (channel ~pulse_cost:0 ~duration:6. ()));
@@ -2651,6 +2670,16 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
+    check bool "the shipped pace" true (pace Fun.id);
+    check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
+    check bool "later levels never come faster" false (pace (fun p -> { p with level_slowdown = 1. }));
+    check bool "a monster costs a credit" false (pace (fun p -> { p with cost_unit = 0.5 }));
+    check bool "a wave holds a monster" false (pace (fun p -> { p with wave_max = 0 }));
+    check bool "a fixed gap" true (pace (fun p -> { p with wave_gap_min_seconds = 30; wave_gap_max_seconds = 30 }));
+    check bool "a gap backwards" false (pace (fun p -> { p with wave_gap_min_seconds = 41 }));
+    check bool "no grace" true (pace (fun p -> { p with wave_grace_seconds = 0 }));
+    check bool "a wave needs an area" false (pace (fun p -> { p with wave_area_radius = 0. }));
     check bool "positive radius" true (roam 13.);
     check bool "zero radius" false (roam 0.)
   ;;
@@ -2772,6 +2801,37 @@ let block_validation_tests =
   [ "block chance is a share", `Quick, BlockValidationTests.test_block_chance;
     "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
+
+(* fey-rs H202 of #565: the hero's look options are balance data *)
+module HeroLookTests = struct
+  let base = Test_fixtures.minimal_hero_look
+  let ok hero_look = Data.Balance_v.validate_balance [] { Test_fixtures.minimal_balance with hero_look } = None
+
+  let test_hero_look () =
+    check bool "one of each layer" true (ok base);
+    check bool "no hair" false (ok { base with hairs = [] });
+    check bool "a hair of another layer" false (ok { base with hairs = [ "beard.full" ] });
+    check bool "a hair twice" false (ok { base with hairs = [ "hair.bald"; "hair.bald" ] });
+    check
+      bool
+      "a beard for no body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [] } ] });
+    check
+      bool
+      "no beard for the male body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [ `Female ] } ] });
+    check bool "a bare hair that is not an option" false (ok { base with bare = { base.bare with hair = "hair.bob" } });
+    check
+      bool
+      "a bare hair colour not allowed on the bare skin"
+      false
+      (ok { base with bare = { base.bare with haircolor = "haircolor.grey" } })
+  ;;
+end
+
+let hero_look_tests = [ "hero look options", `Quick, HeroLookTests.test_hero_look ]
 
 module MerchantKeeperTests = struct
   let valid keeper =
@@ -3020,14 +3080,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; card_combo = None; whole = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3071,7 +3131,32 @@ module TriggerValidationTests = struct
     List.iter
       (fun on -> ok "no boss, no summon" (validate_trigger (trigger ~skip_bosses:true ~skip_summons:true on)))
       [ `Kill; `EnemyDeath ];
-    refused "a hit asks no rank" (validate_trigger (trigger ~skip_bosses:true `Hit))
+    ok "a hit that spares bosses" (validate_trigger (trigger ~skip_bosses:true `Hit));
+    refused "a hit asks not who called the victim" (validate_trigger (trigger ~skip_summons:true `Hit));
+    refused "a heal asks no rank" (validate_trigger (trigger ~skip_bosses:true `Heal));
+    ok "the death of one the owner hurt" (validate_trigger (trigger ~hurt_by_owner:true `EnemyDeath));
+    refused "a kill is by the owner's hand anyway" (validate_trigger (trigger ~hurt_by_owner:true `Kill));
+    let mark = make_entity_reference ~entity_type:`Status () in
+    ok "a hit on one who carries four stacks" (validate_trigger (trigger ~status:mark ~min_stacks:4 `Hit));
+    refused "a heal asks for no status" (validate_trigger (trigger ~status:mark `Heal));
+    refused "only a skill goes off whole" (validate_trigger_effect { hit_only with whole = Some true });
+    let applied = Some [ trigger ~by_applier:true `DamageTaken ] in
+    ok "a status fires for the one who put it on" (validate_status_triggers applied);
+    refused "a skill has no applier" (validate_textless_triggers applied);
+    refused "an item has no applier"
+      (validate_item_triggers (Some [ { (trigger ~by_applier:true `DamageTaken) with text = Some "x" } ]))
+  ;;
+
+  let test_validate_passives () =
+    let passive : Data.Balance_t.passive = { key = "last-flame"; title = "Last Flame"; text = "It bursts."; triggers = [ trigger `Hit ] } in
+    check bool "none" true (validate_passives []);
+    check bool "one" true (validate_passives [ passive ]);
+    check bool "one key twice" false (validate_passives [ passive; passive ]);
+    check bool "no text" false (validate_passives [ { passive with text = " " } ]);
+    check bool "no title" false (validate_passives [ { passive with title = "" } ]);
+    check bool "no trigger" false (validate_passives [ { passive with triggers = [] } ]);
+    check bool "a trigger with a text of its own" false
+      (validate_passives [ { passive with triggers = [ { (trigger `Hit) with text = Some "x" } ] } ])
   ;;
 
   let burn : Data.Effect_t.status_effect =
@@ -3207,7 +3292,7 @@ module TriggerValidationTests = struct
       bool
       "status filter on another event"
       false
-      (validate_trigger (trigger ~status `Hit));
+      (validate_trigger (trigger ~status `Crit));
     check bool "min stacks with a status" true
       (validate_trigger (trigger ~status ~min_stacks:3 `StatusApplied));
     check bool "min stacks of one" true
@@ -3319,6 +3404,7 @@ let trigger_validation_tests =
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
+    ("validate_passives", `Quick, TriggerValidationTests.test_validate_passives);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
@@ -3450,6 +3536,7 @@ let stat_rules_tests =
 let () =
   let all_tests =
     [ ("Basic Validation", basic_validation_tests);
+      ("Hero Look Validation", hero_look_tests);
       ("String Validation", string_validation_tests);
       ("Geometry Validation", geometry_validation_tests);
       ("Range Validation", range_validation_tests);
