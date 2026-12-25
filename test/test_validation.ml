@@ -2424,6 +2424,14 @@ module NestValidationTests = struct
     check bool "a colour past full" false (looks (fun l -> { first with moon_colour = (1.2, 0.5, 0.5) } :: List.tl l));
     check bool "a sun under the ground" false (looks (fun l -> { first with sun = (-5., 20.) } :: List.tl l));
     check bool "a sky past full" false (looks (fun l -> { first with sky = Some (0., 0., 2.) } :: List.tl l));
+    (* fey-rs H205 of #565: the gloom of a dark place is its data *)
+    let gloom g = Data.Stage_v.validate_gloom [] g = None in
+    check bool "the Mire's gloom" true (gloom Test_fixtures.minimal_gloom);
+    check bool "nearer sight in no gloom than in the deepest" false
+      (gloom { Test_fixtures.minimal_gloom with sight_near = 30. });
+    check bool "no gloom levels" false (gloom { Test_fixtures.minimal_gloom with levels = 0. });
+    check bool "an instant gain" false (gloom { Test_fixtures.minimal_gloom with gain_seconds = 0. });
+    check bool "a hide shade past opaque" false (gloom { Test_fixtures.minimal_gloom with hide_shade = 1.5 });
     let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
     check bool "the shipped pace" true (pace Fun.id);
     check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
