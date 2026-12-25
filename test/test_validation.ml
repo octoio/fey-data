@@ -3076,10 +3076,10 @@ module TriggerValidationTests = struct
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?first_hit ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_attack ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_hit; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3111,8 +3111,8 @@ module TriggerValidationTests = struct
     ok "a hit on one that bleeds" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Hit));
     refused "a hit with a status and no count" (validate_trigger (trigger ~status:bleed `Hit));
     refused "a kill with a count" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Kill));
-    ok "a first hit" (validate_trigger (trigger ~first_hit:true `Hit));
-    refused "a first crit" (validate_trigger (trigger ~first_hit:true `Crit))
+    ok "a first attack" (validate_trigger (trigger ~first_attack:true `Hit));
+    refused "a first attack on a crit" (validate_trigger (trigger ~first_attack:true `Crit))
   ;;
 
   let test_validate_a_spread_and_an_imbue () =

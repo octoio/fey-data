@@ -1023,7 +1023,7 @@ let status_filter_has_its_event (trigger : Trigger_t.trigger) =
 ;;
 
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
-   on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_hit only on
+   on a terminal trigger; the status filter only makes sense for StatusApplied, or with min_stacks for a hit; first_attack only on
    Hit; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
    of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit,
    and a collapse a blow *)
@@ -1040,7 +1040,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && Option.fold ~none:true ~some:(float_min 0.) trigger.max_range
   && trigger.effects <> []
   && status_filter_has_its_event trigger
-  && (Option.is_none trigger.first_hit || trigger.on = `Hit)
+  && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && collapse_answers_a_blow trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && ((Option.is_none trigger.skip_bosses && Option.is_none trigger.skip_summons)

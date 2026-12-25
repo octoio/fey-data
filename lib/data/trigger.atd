@@ -162,10 +162,10 @@ type trigger = {
   (* only with [status]: fire only when the status now has at least this many stacks on "other" (at least 1), whoever
      put them there *)
   ?min_stacks: int option;
-  (* only on Hit, true: only the owner's first hit on "other" in the life of that one: a direct hit of the owner's own
-     skill or attack (no tick, no effect of a trigger, no echo, no hit of a summon) that was not dodged. A monster that
+  (* only on Hit, true: only the first hit of the owner's basic attack on "other" in the life of that one. A hit that was
+     dodged does not count, and neither does what else the owner does to it (a skill, a tick, a trigger). A monster that
      gives up and is healed whole at home counts as a new one. *)
-  ?first_hit: bool option;
+  ?first_attack: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)
   ?max_range: float option;
