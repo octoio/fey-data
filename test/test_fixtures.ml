@@ -738,6 +738,7 @@ let minimal_character =
     female_death_sound = None;
     aggro_sound = None;
     attack_sound = None;
+    leave_sound = None;
     call_sound = None;
     xp_chart = None;
     enrage = None;

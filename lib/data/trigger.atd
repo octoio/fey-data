@@ -87,6 +87,8 @@ type trigger_spread = {
   (* what each tick of the new stack deals: the owner's numbers, whoever applied the stacks it spreads from. It lasts as
      long as its status does; a status with no duration of its own, as long as the stacks it spreads from. *)
   scalers: effect_scaling list;
+  (* heard at the owner once for each blow that carries something, whatever it carries and to how many; absent = silent *)
+  ?sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
 } <ocaml valid="Validation.validate_trigger_spread">
 
 (* The finished cast leaves its element on the owner: the one of [marks] whose kind is the element of the damage the

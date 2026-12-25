@@ -3161,12 +3161,12 @@ module TriggerValidationTests = struct
     let mark key : Data.Common_t.entity_reference =
       { (make_entity_reference ~entity_type:`Status ()) with key; id = "Octoio:Status:" ^ key ^ ":1" }
     in
-    ok "a spread" (validate_trigger_spread { scalers = [ scaler ] });
-    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = [] });
+    ok "a spread" (validate_trigger_spread { scalers = [ scaler ]; sound = None });
+    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = []; sound = None });
     ok "an imbue" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Frost" ] });
     refused "no marks" (validate_trigger_imbue { marks = [] });
     refused "a mark twice" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Fire" ] });
-    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ] } } in
+    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ]; sound = None } } in
     let imbue = { hit_only with hit = None; imbue = Some { Data.Trigger_t.marks = [ mark "Fire" ] } } in
     let imbued = { hit_only with imbued = Some true } in
     refused "a hit and a spread" (validate_trigger_effect { spread with hit = hit_only.hit });
