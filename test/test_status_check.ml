@@ -323,7 +323,7 @@ let test_a_mark_is_one_element_that_stays () =
         effects =
           [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None;
               imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
-              card_combo = None; whole = None } ] }
+              card_combo = None } ] }
     in
     let owner =
       match status "Blade" "Blade" `AttackPower with

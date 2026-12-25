@@ -174,7 +174,8 @@ type trigger = {
   (* the event amount must be at least this share of the owner's maximum Health, in (0, 1]: a "heavy blow" that stays
      heavy at every level *)
   ?min_amount_share: float option;
-  (* StatusApplied: the status that was applied. Hit and Crit: a status "other" already carried when the blow landed *)
+  (* StatusApplied: the status that was applied. Hit and Crit: a status "other" carries once the blow has landed,
+     what the blow itself put on it included *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* only with [status]: fire only when the status has at least this many stacks on "other" (at least 1), whoever put
      them there. Absent, a Hit and a Crit ask for one *)
