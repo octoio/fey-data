@@ -10,6 +10,7 @@ type quality_type <ocaml from="Quality"> = abstract
 type stat_affix <ocaml from="Affix"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
+type light_look <ocaml from="Quest"> = abstract
 type int_range <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
@@ -382,6 +383,22 @@ type director_pacing = {
    every damage dealt. The monster growths scale what the level curves add to a monster's Health and damage:
    the factor is 1 + growth * (curve - 1) before the base multiplier (1.0 = the curve as it is, 0.0 = no growth
    with the level). *)
+(* What a light look a quest sends a stage to is (fey-rs H205 of #565): the stage's own light moved. Its brightness (the
+   sun as [moon], the shade as [ambient], the lamps) is a share of the stage's; its colours and the sun's angles
+   ([sun]: elevation and turn, in degrees) are the look's own; [sky] replaces the stage's sky when set; [dark] turns
+   the stage dark, as the Mire, with the party's lanterns. *)
+type light_look_def = {
+  look: light_look;
+  moon: float <ocaml valid="Validation.float_nonnegative">;
+  ambient: float <ocaml valid="Validation.float_nonnegative">;
+  lamps: float <ocaml valid="Validation.float_nonnegative">;
+  moon_colour: (float * float * float) <ocaml valid="Validation.colour_share">;
+  ambient_colour: (float * float * float) <ocaml valid="Validation.colour_share">;
+  sun: (float * float) <ocaml valid="Validation.sun_angles">;
+  ?sky: (float * float * float) option <ocaml valid="Validation.colour_share_if_some">;
+  ~dark: bool;
+}
+
 type balance = {
   (* At the point where a bubble absorbs a projectile. Absent = silent. *)
   ?projectile_absorbed_fx: absorption_fx option;
@@ -392,6 +409,8 @@ type balance = {
   nest_speed_per_level: float <ocaml valid="Validation.float_nonnegative">;
   (* the pace of the wave director *)
   director: director_pacing;
+  (* the four light looks a quest can send a stage to, each once *)
+  light_looks: light_look_def list <ocaml valid="Validation.validate_light_looks">;
   (* Maximum derived Health for a priority healer add. Absent = 100. *)
   ?priority_add_max_health: float option <ocaml valid="Validation.float_min_if_some 0.">;
   ?ward_factions: faction list option;
