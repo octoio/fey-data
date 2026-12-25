@@ -486,6 +486,7 @@ let minimal_balance =
     survival = minimal_survival;
     combat = minimal_combat;
     hero_look = minimal_hero_look;
+    quest_rules = { light_secs = 1.5; smother_radius = 2.5; post_range = 10.0; lead_clearance = 3.0 };
     light_looks = minimal_light_looks
   }
 ;;

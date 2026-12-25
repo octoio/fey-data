@@ -207,6 +207,16 @@ let test_balance_refuses_the_moved_rules_out_of_range () =
   check bool "a boss control share of 1" true (boss 1.0)
 ;;
 
+(* H209 (#565 on fey-rs): the lamp post and escort rules are positive *)
+let test_balance_refuses_quest_rules_not_above_zero () =
+  let rules f = balance_ok { shipped_balance with quest_rules = f shipped_balance.quest_rules } in
+  check bool "the shipped rules" true (rules Fun.id);
+  check bool "a lamp lit in 0 s" false (rules (fun r -> { r with light_secs = 0.0 }));
+  check bool "a smother radius of 0" false (rules (fun r -> { r with smother_radius = 0.0 }));
+  check bool "a post range of 0" false (rules (fun r -> { r with post_range = 0.0 }));
+  check bool "a lead clearance of 0" false (rules (fun r -> { r with lead_clearance = 0.0 }))
+;;
+
 let test_balance_combat_refuses_bad_diminishing_steps () =
   let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
   check bool "no step" false (balance_ok (steps []));
@@ -3581,6 +3591,7 @@ let () =
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("no trap out", `Quick, test_balance_combat_refuses_no_trap);
           ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
+          ("quest rules not above 0", `Quick, test_balance_refuses_quest_rules_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
