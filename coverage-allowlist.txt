@@ -29,7 +29,6 @@ quest.quest_wait_node.optional: default: absent for a required node (reader ques
 skill.skill_action_node_internal.Requirement: built: fey_core parses and executes Requirement nodes in skill trees
 skill.skill_experience.cooldown_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_experience.max_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
-skill.skill_experience.power_per_level: default: when the field is absent (progression.rs consts) (progression.rs:189)
 skill.skill_target_type.Any: built: fey_core target rules match Any targets
 stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
@@ -42,4 +41,3 @@ stage.ground_kind.Glyph: built: the maze generator lays Glyph zones from generat
 vfx.vfx_element.Fire: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Nature: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
 vfx.vfx_element.Void: built: the colour of a skill's kind when its vfx names no element (skillfx.rs skill_look)
-skill.trap_setter.HurtAlly: for #902: the Holy trap waits for a hurt ally; read by fey_core sim/traps.rs, tested in tests/it/weapon_skills/traps.rs

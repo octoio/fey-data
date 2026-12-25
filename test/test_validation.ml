@@ -961,7 +961,8 @@ module InterruptNodeValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1124,6 +1125,33 @@ module PresentationValidationTests = struct
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
     check bool "bubble cannot supply reach" false (validate_skill (skill `Position (bubble [ `ReleaseReach ])));
+    let status_area radius : Data.Skill_t.skill_action_node_internal =
+      `Status
+        { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
+          status_effect =
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }; target = `Enemy;
+              durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
+              status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
+            }
+        }
+    in
+    check bool "a status shows its area" true (validate_skill (skill `Position (status_area 3.)));
+    check bool "a status on a point has none" false (validate_skill (skill `Position (status_area 0.)));
+    let zone target_type mechanic =
+      validate_skill
+        (skill target_type
+           (`Status
+             { skill_action_node_type = `Status; name = "shelter"; presentation_roles = Some [ `Preview; `ReleaseReach ];
+               zone = Some "ground"; along = None;
+               status_effect =
+                 { target_mechanic = mechanic; target = `Ally; durations = []; scalers = [];
+                   status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
+             }))
+    in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10 } in
+    check bool "a status on the marked ground" true (zone `Position circle);
+    check bool "a status on the selected ally draws no ground" false
+      (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));
     check bool "clamping needs ground" false
       (validate_skill { (skill `Self (bubble [])) with clamp_cursor = Some true })
   ;;
@@ -1391,7 +1419,8 @@ module ProjectileKindValidationTests = struct
               scalers = [];
               status = make_entity_reference ~entity_type:`Status ();
               dispel = Some true;
-              drain = None
+              drain = None;
+              pulsed = None
             }
         }
     in
@@ -1555,7 +1584,8 @@ module StatusDispelValidationTests = struct
       scalers;
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -1854,7 +1884,7 @@ module ReviveHitValidationTests = struct
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
     check bool "circles in a row" true (ok (sequence [ hit circle; hit circle ]));
-    check bool "a circle after a while" false (ok (sequence [ delay; hit circle ]));
+    check bool "a circle after a while" true (ok (sequence [ delay; hit circle ]));
     check bool "a hit on the selected target" false (ok (hit selected));
     check bool "a cone starts at the caster" false (ok (hit cone));
     check bool "a hit along the aim" false (ok (hit ~along:2. circle));
@@ -1865,7 +1895,13 @@ module ReviveHitValidationTests = struct
       { base with target_type; execution_root = { base.execution_root with child = `Trap (trap (hit circle)) } }
     in
     check bool "thrown at the ground" true (validate_skill (skill `Position));
-    check bool "thrown at an enemy" false (validate_skill (skill `Enemy))
+    check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
+    let held : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = Some "frost/held" }
+    in
+    check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
+    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -1953,7 +1989,8 @@ module EnrageValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2471,7 +2508,7 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None;
       triggered_release = None; show_all_links = None }
   ;;
 
@@ -2961,7 +2998,8 @@ module TriggerValidationTests = struct
       scalers = [];
       status = make_entity_reference ~entity_type:`Status ();
       dispel = None;
-      drain = None
+      drain = None;
+      pulsed = None
     }
   ;;
 
@@ -2972,6 +3010,17 @@ module TriggerValidationTests = struct
     check bool "over the limit" false (drains (Some 5.1));
     check bool "a dispel drains nothing" false
       (validate_status_effect { burn with dispel = Some true; drain = Some 1. })
+  ;;
+
+  let test_a_pulsed_application_is_timed () =
+    let pulsed ?dispel durations = validate_status_effect { burn with pulsed = Some true; dispel; durations } in
+    let lasting duration value : Data.Effect_t.status_duration = { duration; value } in
+    check bool "a little longer than a pulse" true (pulsed [ lasting `Chrono 0.13 ]);
+    check bool "nothing ends it" false (pulsed []);
+    check bool "no time" false (pulsed [ lasting `Chrono 0. ]);
+    check bool "until the room ends" false (pulsed [ lasting `Room 0. ]);
+    check bool "two times" false (pulsed [ lasting `Chrono 0.13; lasting `Chrono 6. ]);
+    check bool "a dispel" false (pulsed ~dispel:true [])
   ;;
 
   let test_validate_patch () =
@@ -3188,6 +3237,7 @@ let trigger_validation_tests =
       TriggerValidationTests.test_validate_trigger_effect );
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
+    ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
     ("validate_closing_in", `Quick, TriggerValidationTests.test_validate_closing_in);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
