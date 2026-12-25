@@ -245,6 +245,27 @@ let test_balance_refuses_quest_rules_not_above_zero () =
   check bool "a lead clearance of 0" false (rules (fun r -> { r with lead_clearance = 0.0 }))
 ;;
 
+(* H209 (#565 on fey-rs): the interact reaches are positive *)
+let test_balance_refuses_an_interact_reach_not_above_zero () =
+  let reach f = balance_ok { shipped_balance with interact = f shipped_balance.interact } in
+  check bool "the shipped reaches" true (reach Fun.id);
+  check bool "a margin of 0" false (reach (fun r -> { r with margin = 0.0 }));
+  check bool "a lamp reach of 0" false (reach (fun r -> { r with lamp_reach = 0.0 }));
+  check bool "a shrine reach of 0" false (reach (fun r -> { r with shrine_reach = 0.0 }));
+  check bool "a lever reach of 0" false (reach (fun r -> { r with lever_reach = 0.0 }));
+  check bool "a chest reach of 0" false (reach (fun r -> { r with chest_reach = 0.0 }));
+  check bool "a portal range of 0" false (reach (fun r -> { r with portal_range = 0.0 }));
+  check bool "a board range of 0" false (reach (fun r -> { r with board_range = 0.0 }))
+;;
+
+(* H211 (#565 on fey-rs): the authored mean hit is positive *)
+let test_balance_refuses_a_reference_hit_not_above_zero () =
+  let hit f = balance_ok { shipped_balance with reference_hit = f shipped_balance.reference_hit } in
+  check bool "the shipped mean hit" true (hit Fun.id);
+  check bool "a mean base of 0" false (hit (fun h -> { h with mean_base = 0.0 }));
+  check bool "a mean ratio of 0" false (hit (fun h -> { h with mean_ratio = 0.0 }))
+;;
+
 let test_balance_combat_refuses_bad_diminishing_steps () =
   let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
   check bool "no step" false (balance_ok (steps []));
@@ -758,6 +779,13 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   check bool "a kill may pay nothing" true (Data.Validation.float_share_below_one 0.);
   check bool "a kill that pays all of it says nothing" false (Data.Validation.float_share_below_one 1.);
   check bool "a kill never costs XP" false (Data.Validation.float_share_below_one (-0.1));
+  let bolt = make_entity_reference ~entity_type:`Skill () in
+  check bool "a rooted monster with a skill for casters" true
+    (ok { base with rooted; at_casters = Some bolt; skills = [ bolt ]; faction = Some `Wilds });
+  check bool "one that does not know it" false
+    (ok { base with rooted; at_casters = Some bolt; skills = []; faction = Some `Wilds });
+  check bool "one that walks" false
+    (ok { base with at_casters = Some bolt; skills = [ bolt ]; faction = Some `Wilds });
   check bool "a rooted structure is invalid" false (ok { base with rooted; structure = Some true });
   check bool "a rooted hit-and-run monster is invalid" false (ok { base with rooted; hit_and_run });
   let step : Data.Character_t.rota_step = { skill = Test_fixtures.minimal_entity_reference; pause = 1. } in
@@ -1149,6 +1177,13 @@ let ground_validation_tests =
 
 
 module PresentationValidationTests = struct
+  let test_shown_element () =
+    check bool "an item with no element" true (validate_shown_element None);
+    check bool "fire" true (validate_shown_element (Some `Fire));
+    check bool "lightning" true (validate_shown_element (Some `Lightning));
+    check bool "physical has no look" false (validate_shown_element (Some `Physical))
+  ;;
+
   let test_layer_id () =
     check bool "family" true (validate_layer_id "body_green");
     check bool "item layer" true (validate_layer_id "chest.strappedleathertunic");
@@ -1387,6 +1422,7 @@ end
 
 let presentation_validation_tests =
   [ "validate_layer_id", `Quick, PresentationValidationTests.test_layer_id;
+    "validate_shown_element", `Quick, PresentationValidationTests.test_shown_element;
     "directional preview", `Quick, PresentationValidationTests.test_directional_preview;
     "presentation sources", `Quick, PresentationValidationTests.test_presentation;
     "presentation keys", `Quick, PresentationValidationTests.test_presentation_keys;
@@ -1743,6 +1779,7 @@ module ReviveHitValidationTests = struct
       gather;
       mana_on_hit;
       drain;
+      drain_to_summoner = None;
       kind = None;
       trigger_share
     }
@@ -1825,6 +1862,9 @@ module ReviveHitValidationTests = struct
   let test_drain () =
     let damage = effect ~hit_type:`Damage ~target:`Enemy in
     check bool "a drain on a damage hit" true (validate_hit_effect (damage ~drain:1. [ scaler 5. ]));
+    let to_summoner = Some true in
+    check bool "a drain for the summoner" true (validate_hit_effect { (damage ~drain:1. [ scaler 5. ]) with drain_to_summoner = to_summoner });
+    check bool "nothing drained for the summoner" false (validate_hit_effect { (damage [ scaler 5. ]) with drain_to_summoner = to_summoner });
     check bool "the most drain" true (validate_hit_effect (damage ~drain:5. [ scaler 5. ]));
     check bool "no drain" false (validate_hit_effect (damage ~drain:0. [ scaler 5. ]));
     check bool "a drain above five" false (validate_hit_effect (damage ~drain:5.5 [ scaler 5. ]));
@@ -1975,10 +2015,53 @@ module ReviveHitValidationTests = struct
     check bool "thrown at an enemy" false (validate_skill (skill `Enemy));
     let held : Data.Vfx_t.skill_vfx =
       { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
-        area = None; held = Some "frost/held" }
+        area = None; held = Some "frost/held"; called = None }
     in
     check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
-    check bool "held by no trap" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held })
+    check bool "held by nothing" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held });
+    let puts_a_status : skill =
+      let base = Test_fixtures.minimal_skill in
+      let status_effect : Data.Effect_t.status_effect =
+        { target_mechanic = `Selected { mechanic_type = `Selected };
+          target = `Enemy;
+          durations = [];
+          scalers = [];
+          status = Test_fixtures.minimal_ref `Status "Status";
+          dispel = None;
+          drain = None;
+          pulsed = None
+        }
+      in
+      let child =
+        `Status
+          { Data.Skill_t.presentation_roles = None;
+            zone = None;
+            skill_action_node_type = `Status;
+            name = "status";
+            status_effect;
+            along = None
+          }
+      in
+      { base with vfx = Some held; execution_root = { base.execution_root with child } }
+    in
+    check bool "on whom the skill puts its status" true (validate_skill puts_a_status)
+  ;;
+
+  let test_called_effect_needs_a_body () =
+    let called : Data.Vfx_t.called_vfx =
+      { arrives = Some "stone/arrives"; leaves = Some "stone/leaves"; breaks = Some "stone/breaks" }
+    in
+    let vfx : Data.Vfx_t.skill_vfx =
+      { triggered_release = None; show_all_links = None; element = None; cast = None; release = None; impact = None;
+        area = None; held = None; called = Some called }
+    in
+    let base = Test_fixtures.minimal_skill in
+    let calls : Data.Skill_t.skill =
+      let child = `Summon (SummonControlValidationTests.summon ()) in
+      { base with target_type = `None; execution_root = { base.execution_root with child } }
+    in
+    check bool "an effect on what it calls" true (validate_skill { calls with vfx = Some vfx });
+    check bool "it calls nobody" false (validate_skill { base with vfx = Some vfx })
   ;;
 
   let revive_node ?(name = "revive") () : Data.Skill_t.skill_action_node_internal =
@@ -2036,6 +2119,7 @@ let revive_hit_validation_tests =
     "hook", `Quick, ReviveHitValidationTests.test_hook;
     "gather", `Quick, ReviveHitValidationTests.test_gather;
     "trap", `Quick, ReviveHitValidationTests.test_trap;
+    "an effect on what a skill calls", `Quick, ReviveHitValidationTests.test_called_effect_needs_a_body;
     "mana on hit", `Quick, ReviveHitValidationTests.test_mana_on_hit;
     "drain", `Quick, ReviveHitValidationTests.test_drain;
     "from behind", `Quick, ReviveHitValidationTests.test_from_behind;
@@ -2602,7 +2686,7 @@ let cone_and_burst_validation_tests =
 
 module DamageKindValidationTests = struct
   let skill_vfx element : Data.Vfx_t.skill_vfx =
-    { element; cast = None; release = None; impact = None; area = None; held = None;
+    { element; cast = None; release = None; impact = None; area = None; held = None; called = None;
       triggered_release = None; show_all_links = None }
   ;;
 
@@ -3130,6 +3214,7 @@ module TriggerValidationTests = struct
       gather = None;
       mana_on_hit = None;
       drain = None;
+      drain_to_summoner = None;
       kind = None;
       trigger_share = None
     }
@@ -3168,12 +3253,12 @@ module TriggerValidationTests = struct
     let mark key : Data.Common_t.entity_reference =
       { (make_entity_reference ~entity_type:`Status ()) with key; id = "Octoio:Status:" ^ key ^ ":1" }
     in
-    ok "a spread" (validate_trigger_spread { scalers = [ scaler ] });
-    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = [] });
+    ok "a spread" (validate_trigger_spread { scalers = [ scaler ]; sound = None });
+    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = []; sound = None });
     ok "an imbue" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Frost" ] });
     refused "no marks" (validate_trigger_imbue { marks = [] });
     refused "a mark twice" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Fire" ] });
-    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ] } } in
+    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ]; sound = None } } in
     let imbue = { hit_only with hit = None; imbue = Some { Data.Trigger_t.marks = [ mark "Fire" ] } } in
     let imbued = { hit_only with imbued = Some true } in
     refused "a hit and a spread" (validate_trigger_effect { spread with hit = hit_only.hit });
@@ -3204,13 +3289,15 @@ module TriggerValidationTests = struct
     refused "no health" (validate_trigger_summon { summon with health_share = 0. });
     refused "none may stand" (validate_trigger_summon { summon with max_alive = 0 });
     refused "hunts nowhere" (validate_trigger_summon { summon with seek = Some 0. });
-    ok "an echo" (validate_trigger_echo { delay = 1.; share = 0.5 });
-    refused "an echo of nothing" (validate_trigger_echo { delay = 1.; share = 0. });
+    ok "an echo" (validate_trigger_echo { delay = 1.; share = 0.5; amounts_only = None });
+    refused "an echo of nothing" (validate_trigger_echo { delay = 1.; share = 0.; amounts_only = None });
     let calls = { hit_only with hit = None; summon = Some summon } in
     ok "one summon" (validate_trigger_effect calls);
     refused "a hit and a summon" (validate_trigger_effect { hit_only with summon = Some summon });
-    let echo = [ { hit_only with hit = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5 } } ] in
+    let echo = [ { hit_only with hit = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; amounts_only = None } } ] in
     ok "the echo of a finished cast" (validate_trigger (trigger ~terminal:true ~every:4 ~effects:echo `CastFinish));
+    ok "the echo of the cast of whoever called the owner" (validate_trigger (trigger ~terminal:true ~effects:echo `SummonerCastFinish));
+    refused "one of those that could start another" (validate_trigger (trigger ~effects:echo `SummonerCastFinish));
     refused "an echo that could start another" (validate_trigger (trigger ~effects:echo `CastFinish));
     refused "the echo of a hit" (validate_trigger (trigger ~terminal:true ~effects:echo `Hit));
     refused "every one is no count" (validate_trigger (trigger ~every:1 `CastFinish));
@@ -3305,7 +3392,7 @@ module TriggerValidationTests = struct
             } ]
       };
     refused "an echo"
-      { patch with effects = [ { pulse with status = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5 } } ] };
+      { patch with effects = [ { pulse with status = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; amounts_only = None } } ] };
     refused "a skill"
       { patch with
         effects = [ { pulse with status = None; skill = Some (make_entity_reference ~entity_type:`Skill ()) } ]
@@ -3697,6 +3784,8 @@ let () =
           ("no trap out", `Quick, test_balance_combat_refuses_no_trap);
           ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
           ("quest rules not above 0", `Quick, test_balance_refuses_quest_rules_not_above_zero);
+          ("an interact reach not above 0", `Quick, test_balance_refuses_an_interact_reach_not_above_zero);
+          ("a reference hit not above 0", `Quick, test_balance_refuses_a_reference_hit_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);

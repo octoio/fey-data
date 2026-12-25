@@ -23,6 +23,16 @@ type triggered_release = {
   ?duration_scale: float option;
 }
 
+(* What shows where a body stands that a skill called into the world, for each way it comes and goes.
+   - [arrives]: as it is called
+   - [leaves]: as it goes by itself: its time is over, or its hero called another
+   - [breaks]: as it is killed, in place of the smoke every body dies in *)
+type called_vfx = {
+  ?arrives: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?leaves: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?breaks: string option <ocaml valid="Validation.vfx_key_if_some">;
+}
+
 (* Effects of a skill, by phase. [element] is the colour family of every effect of the skill (hit sparks and cast
    glow included); absent, the colour of the skill's kind. Named only where the look differs from the kind (a
    Holy heal with the Heal look): an element equal to the kind is refused. Each key is optional.
@@ -30,8 +40,10 @@ type triggered_release = {
    - [release]: on the caster at the landing tick (a dash or blink: at the point it left from)
    - [impact]: on every character this skill hits (a blink or dash: at the arrival point)
    - [area]: on the ground over the telegraphed area when it lands (centre and radius of the telegraph)
-   - [held]: on the one that set the skill's trap off, for as long as the crowd control of the trap holds it; beside
-     the effect of the status itself. Only for a skill that throws a trap *)
+   - [held]: on a body for as long as a status of the skill is on it, beside the effect of the status itself: on the
+     one that set the skill's trap off, while the crowd control of the trap holds it; for a skill that throws none, on
+     whom it puts its status. Only for a skill that throws a trap or puts a status on someone
+   - [called]: on the body the skill calls into the world. Only for a skill that calls one *)
 type skill_vfx = {
   (* Absent: no triggered swing. By default only the first link draws. *)
   ?triggered_release: triggered_release option;
@@ -42,6 +54,7 @@ type skill_vfx = {
   ?impact: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?area: string option <ocaml valid="Validation.vfx_key_if_some">;
   ?held: string option <ocaml valid="Validation.vfx_key_if_some">;
+  ?called: called_vfx option;
 }
 
 (* Effects of a projectile (coloured by the element of the skill that fired it). [body] rides the projectile,

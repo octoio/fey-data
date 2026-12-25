@@ -1,3 +1,5 @@
+type damage_kind <ocaml from="Effect"> = abstract
+
 type entity_reference <ocaml from="Common"> = abstract
 
 (* One layer of a character's 3D look. The client resolves [layer] to a layer of the model's look file in the
@@ -10,4 +12,15 @@ type visual_layer = {
   layer: string <ocaml valid="Validation.validate_layer_id">;
   (* order among the layers of a character *)
   sort: int;
+}
+
+(* The look of a weapon or a piece of equipment: its layer, and the element it shows on itself (fey-rs#777): along
+   the edge of a blade, in the head of a staff, on the limbs of a bow, the rim of a shield or one part of a piece of
+   armour. Every item of one element shows the same effect. An item whose element changes with what is cast (a status
+   that lies on the weapon) names none; where both are on a weapon the one of the status shows. *)
+type item_visual = {
+  layer: string <ocaml valid="Validation.validate_layer_id">;
+  sort: int;
+  (* A Physical one has no look and is refused. Absent: the item has no element. *)
+  ?element: damage_kind option <ocaml valid="Validation.validate_shown_element">;
 }

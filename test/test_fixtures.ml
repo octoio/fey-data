@@ -488,6 +488,16 @@ let minimal_balance =
     combat = minimal_combat;
     hero_look = minimal_hero_look;
     quest_rules = { light_secs = 1.5; smother_radius = 2.5; post_range = 10.0; lead_clearance = 3.0 };
+    interact =
+      { margin = 1.5;
+        lamp_reach = 2.0;
+        shrine_reach = 2.0;
+        lever_reach = 2.0;
+        chest_reach = 2.0;
+        portal_range = 5.0;
+        board_range = 6.0
+      };
+    reference_hit = { mean_base = 2.930782502516502; mean_ratio = 0.08701501131312411 };
     light_looks = minimal_light_looks
   }
 ;;
@@ -671,6 +681,7 @@ let minimal_status =
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
     break_burst = None;
+    way_out = None;
     triggers = None;
     patches = None;
     vfx = None;
@@ -774,6 +785,7 @@ let minimal_character =
     female_death_sound = None;
     aggro_sound = None;
     attack_sound = None;
+    leave_sound = None;
     call_sound = None;
     xp_chart = None;
     enrage = None;
@@ -803,7 +815,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None; rota = None; rooted = None; own_room_only = None }
+    kill_xp_share = None; rota = None; rooted = None; own_room_only = None; at_casters = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =

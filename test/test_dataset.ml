@@ -824,6 +824,24 @@ let test_an_attack_sound_naming_no_sound_is_refused () =
     | _ -> fail "expected a character fixture")
 ;;
 
+let test_a_leave_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown leave sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with leave_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
+let test_a_spread_sound_is_a_reference () =
+  let sound = { minimal_entity_reference with entity_type = `Sound; key = "Swipe"; id = "ownr:Sound:Swipe:1" } in
+  let effect : Data.Trigger_t.trigger_effect =
+    { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None;
+      spread = Some { scalers = []; sound = Some sound }; imbue = None; imbued = None; whole = None; card_combo = None }
+  in
+  check int "the sound of a spread is one of the references of its trigger" 1
+    (List.length (Dataset.extract_entity_reference_from_trigger_effect effect))
+;;
+
 let test_a_call_sound_naming_no_sound_is_refused () =
   check_missing_sound_refused "the unknown call sound fails reference validation" (fun sound ->
     match minimal_character_entity_definition with
@@ -2842,6 +2860,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
               gather = None;
               mana_on_hit = None;
               drain = None;
+              drain_to_summoner = None;
               kind = None;
               trigger_share = None
             };
@@ -3990,6 +4009,10 @@ let dataset_tests =
       test_an_aggro_sound_naming_no_sound_is_refused;
     test_case "An attack sound naming no sound is refused" `Quick
       test_an_attack_sound_naming_no_sound_is_refused;
+    test_case "A leave sound naming no sound is refused" `Quick
+      test_a_leave_sound_naming_no_sound_is_refused;
+    test_case "A spread's sound is a reference of its trigger" `Quick
+      test_a_spread_sound_is_a_reference;
     test_case "A call sound naming no sound is refused" `Quick
       test_a_call_sound_naming_no_sound_is_refused;
     test_case

@@ -2773,6 +2773,7 @@ let validate_entity_definitions dataset =
   let ambient_spawn_errors = ambient_spawn_error_messages (take_definitions dataset) in
   let animal_area_errors = animal_area_error_messages (take_definitions dataset) in
   let status_errors = Status_check.error_messages dataset.definitions in
+  let called_errors = Called_check.error_messages (take_definitions dataset) in
   let conversion_errors = conversion_error_messages (take_definitions dataset) in
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
@@ -2827,6 +2828,7 @@ let validate_entity_definitions dataset =
        @ ambient_spawn_errors
        @ animal_area_errors
        @ status_errors
+       @ called_errors
        @ conversion_errors
        @ character_sheet_errors
        @ attack_voice_errors
