@@ -311,12 +311,6 @@ type absorption_fx = {
   element: vfx_element;
 }
 
-(* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
-   once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
-   level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
-   every damage dealt. The monster growths scale what the level curves add to a monster's Health and damage:
-   the factor is 1 + growth * (curve - 1) before the base multiplier (1.0 = the curve as it is, 0.0 = no growth
-   with the level). *)
 (* The body of a hero (fey-rs#25): the hero model has a male and a female set of body parts on one rig *)
 type hero_body = [ Male <json name="male"> | Female <json name="female"> ]
 
@@ -351,6 +345,12 @@ type hero_look = {
   bare: hero_bare;
 } <ocaml valid="Validation.validate_hero_look">
 
+(* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
+   once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
+   level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
+   every damage dealt. The monster growths scale what the level curves add to a monster's Health and damage:
+   the factor is 1 + growth * (curve - 1) before the base multiplier (1.0 = the curve as it is, 0.0 = no growth
+   with the level). *)
 type balance = {
   (* At the point where a bubble absorbs a projectile. Absent = silent. *)
   ?projectile_absorbed_fx: absorption_fx option;
