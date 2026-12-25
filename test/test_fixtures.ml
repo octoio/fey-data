@@ -150,7 +150,8 @@ let minimal_weapon =
     model_anchor_set = minimal_model_anchor_set;
     min_level = None;
     visual = None;
-    triggers = None
+    triggers = None;
+    passives = None
   }
 ;;
 
@@ -471,6 +472,7 @@ let minimal_balance =
         chance = minimal_rarity_sizes;
         synergy = { per_piece = 0.; steps = [] };
         epic_lines = [] };
+    passives = [];
     progression = minimal_progression;
     delirium = minimal_delirium;
     threat = minimal_threat;

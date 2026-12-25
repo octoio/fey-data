@@ -1489,8 +1489,8 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None } ] }
+      min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = None } ] }
   in
   let owner =
     skill "O"
@@ -1552,7 +1552,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None; effects = [] }
+    min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
 (* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
@@ -1590,6 +1590,27 @@ let test_an_elite_buff_lasts_as_long_as_its_body () =
   refused "one a burst breaks" { buff with break_burst = Some 0.3 } "break_burst";
   refused "one a hit spends" { buff with mechanic = `HitShield { mechanic_type = `HitShield } } "StatChange";
   refused "one whose hits do nothing" { buff with triggers = None } "triggers"
+;;
+
+(* fey-rs#901 *)
+let test_a_weapon_rolls_only_passives_of_the_balance () =
+  let passive : Data.Balance_t.passive =
+    { key = "last-flame"; title = "Last Flame"; text = "It bursts."; triggers = [ armour_trigger `EnemyDeath ] }
+  in
+  let errors passives =
+    Validate.weapon_passive_error_messages
+      [ `Balance
+          { Data.Entity_t.owner = "ownr"; entity_type = `Balance; key = "Global"; version = 1; id = "ownr:Balance:Global:1";
+            entity = { minimal_balance with passives = [ passive ] } };
+        `Weapon
+          { Data.Entity_t.owner = "ownr"; entity_type = `Weapon; key = "Wax"; version = 1; id = "ownr:Weapon:Wax:1";
+            entity = { Test_fixtures.minimal_weapon with passives } }
+      ]
+  in
+  check (list string) "no list" [] (errors None);
+  check (list string) "a known one" [] (errors (Some [ "last-flame" ]));
+  check (list string) "an unknown one" [ "Weapon Wax: its passive last-flam is none of the balance's passives" ]
+    (errors (Some [ "last-flame"; "last-flam" ]))
 ;;
 
 let test_an_armour_piece_without_a_purpose_is_refused () =
@@ -2839,9 +2860,9 @@ let test_card_combo () =
     let trigger : Data.Trigger_t.trigger =
       { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
-        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
+        min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
         label_skill = None; terminal = None;
-        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = Some true } ] }
+        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = Some true } ] }
     in
     let owner =
       match minimal_skill_entity_definition with
@@ -2970,7 +2991,7 @@ let beam_definition key range =
                on_end = [];
                vfx = None;
                range;
-               width = 0.8; melts = None }
+               width = 0.8; angle = None; melts = None }
        }
         : Data.Entity_t.projectile_entity_definition) )
 ;;
@@ -3006,7 +3027,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; turns = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; turns = None; walk_speed = None; held = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3170,7 +3191,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; turns = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; turns = None; walk_speed = None; held = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3878,6 +3899,8 @@ let dataset_tests =
       "Rule statuses are ones their rules can give"
       `Quick
       test_rule_statuses_are_ones_their_rules_can_give;
+    test_case "a weapon rolls only passives of the balance" `Quick
+      test_a_weapon_rolls_only_passives_of_the_balance;
     test_case
       "an Elite buff lasts as long as its body"
       `Quick

@@ -347,7 +347,7 @@ type cast_distance = {
   max: float;
 }
 
-(* A channelled skill: the caster stands still and the skill keeps working until the mana cannot pay the next pulse,
+(* A channelled skill: the caster stands still (or walks, [walk_speed]) and the skill keeps working until the mana cannot pay the next pulse,
    [duration] seconds have passed, the caster moves, casts, is stunned or silenced, or cancels. An Animation node before
    the beam is its wind-up: the line it starts on is marked from the start of the cast. [cost.mana] is the start cost, paid when the cast
    starts. Every [pulse_interval] seconds the channel pays [pulse_cost] mana (it ends when it cannot) and the
@@ -364,6 +364,10 @@ type skill_channel = {
   ?turns: bool option;
   (* The longest it lasts, in seconds; absent = as long as the mana pays *)
   ?duration: float option <ocaml valid="Validation.float_min_if_some 0.1">;
+  (* The share of its speed the caster walks at while it channels: a step does not end the channel. Absent: a step does *)
+  ?walk_speed: float option <ocaml valid="Validation.share_if_some">;
+  (* true: it lasts as long as the player holds the key, and letting go ends it. Absent: pressed once, it runs on *)
+  ?held: bool option;
   (* What a model that stages the skill plays while it is held, and once when it ends *)
   ?hold_animation: skill_animation_key option;
   ?end_animation: skill_animation_key option;

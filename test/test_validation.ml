@@ -1355,7 +1355,6 @@ module PresentationValidationTests = struct
     check bool "a sword is no off-hand" false (validate_weapon_off_hands (weapon `MainHand [ `OneHandSword ]));
     check bool "twice" false (validate_weapon_off_hands (weapon `MainHand [ `Shield; `Shield ]))
   ;;
-
 end
 
 let presentation_validation_tests =
@@ -1422,7 +1421,7 @@ module ProjectileKindValidationTests = struct
     }
   ;;
 
-  let beam ~on_end : Data.Projectile_t.projectile_beam =
+  let beam ?angle ~on_end () : Data.Projectile_t.projectile_beam =
     { metadata = { Data.Common_t.title = "t"; description = "d" };
       projectile_type = `Beam;
       model;
@@ -1433,6 +1432,7 @@ module ProjectileKindValidationTests = struct
       vfx = None;
       range = 10.;
       width = 0.8;
+      angle;
       melts = None
     }
   ;;
@@ -1454,8 +1454,11 @@ module ProjectileKindValidationTests = struct
             }
         }
     in
-    check bool "a beam with nothing at its end" true (validate_projectile_beam (beam ~on_end:[]));
-    check bool "a beam with nodes at its end" false (validate_projectile_beam (beam ~on_end:[ status ]))
+    check bool "a beam with nothing at its end" true (validate_projectile_beam (beam ~on_end:[] ()));
+    check bool "a cone" true (Data.Projectile_v.validate_projectile_beam [] (beam ~angle:60. ~on_end:[] ()) = None);
+    check bool "a cone of no width" false (Data.Projectile_v.validate_projectile_beam [] (beam ~angle:0. ~on_end:[] ()) = None);
+    check bool "a cone melts nothing" false (validate_projectile_beam { (beam ~angle:60. ~on_end:[] ()) with melts = Some true });
+    check bool "a beam with nodes at its end" false (validate_projectile_beam (beam ~on_end:[ status ] ()))
   ;;
 
   (* A ring closes in: it starts farther out than it ends *)
@@ -1519,14 +1522,17 @@ let projectile_kind_validation_tests =
 ;;
 
 module ChannelValidationTests = struct
-  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; turns = None }
+  let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration ?walk_speed () : Data.Skill_t.skill_channel =
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; turns = None; walk_speed; held = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
 
   let test_bounds () =
     check bool "the first values" true (valid (channel ()));
+    check bool "walked at a share of the speed" true (valid (channel ~walk_speed:0.4 ()));
+    check bool "walked at no speed" false (valid (channel ~walk_speed:0. ()));
+    check bool "walked faster than free" false (valid (channel ~walk_speed:1.5 ()));
     check bool "a fixed beam" true (valid (channel ~turn_rate:0. ()));
     check bool "no pulse cost: nothing would end it" false (valid (channel ~pulse_cost:0 ()));
     check bool "no pulse cost, but a duration" true (valid (channel ~pulse_cost:0 ~duration:6. ()));
@@ -3072,14 +3078,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3153,7 +3159,32 @@ module TriggerValidationTests = struct
     List.iter
       (fun on -> ok "no boss, no summon" (validate_trigger (trigger ~skip_bosses:true ~skip_summons:true on)))
       [ `Kill; `EnemyDeath ];
-    refused "a hit asks no rank" (validate_trigger (trigger ~skip_bosses:true `Hit))
+    ok "a hit that spares bosses" (validate_trigger (trigger ~skip_bosses:true `Hit));
+    refused "a hit asks not who called the victim" (validate_trigger (trigger ~skip_summons:true `Hit));
+    refused "a heal asks no rank" (validate_trigger (trigger ~skip_bosses:true `Heal));
+    ok "the death of one the owner hurt" (validate_trigger (trigger ~hurt_by_owner:true `EnemyDeath));
+    refused "a kill is by the owner's hand anyway" (validate_trigger (trigger ~hurt_by_owner:true `Kill));
+    let mark = make_entity_reference ~entity_type:`Status () in
+    ok "a hit on one who carries four stacks" (validate_trigger (trigger ~status:mark ~min_stacks:4 `Hit));
+    refused "a heal asks for no status" (validate_trigger (trigger ~status:mark `Heal));
+    refused "only a skill goes off whole" (validate_trigger_effect { hit_only with whole = Some true });
+    let applied = Some [ trigger ~by_applier:true `DamageTaken ] in
+    ok "a status fires for the one who put it on" (validate_status_triggers applied);
+    refused "a skill has no applier" (validate_textless_triggers applied);
+    refused "an item has no applier"
+      (validate_item_triggers (Some [ { (trigger ~by_applier:true `DamageTaken) with text = Some "x" } ]))
+  ;;
+
+  let test_validate_passives () =
+    let passive : Data.Balance_t.passive = { key = "last-flame"; title = "Last Flame"; text = "It bursts."; triggers = [ trigger `Hit ] } in
+    check bool "none" true (validate_passives []);
+    check bool "one" true (validate_passives [ passive ]);
+    check bool "one key twice" false (validate_passives [ passive; passive ]);
+    check bool "no text" false (validate_passives [ { passive with text = " " } ]);
+    check bool "no title" false (validate_passives [ { passive with title = "" } ]);
+    check bool "no trigger" false (validate_passives [ { passive with triggers = [] } ]);
+    check bool "a trigger with a text of its own" false
+      (validate_passives [ { passive with triggers = [ { (trigger `Hit) with text = Some "x" } ] } ])
   ;;
 
   let burn : Data.Effect_t.status_effect =
@@ -3289,7 +3320,7 @@ module TriggerValidationTests = struct
       bool
       "status filter on another event"
       false
-      (validate_trigger (trigger ~status `Hit));
+      (validate_trigger (trigger ~status `Crit));
     check bool "min stacks with a status" true
       (validate_trigger (trigger ~status ~min_stacks:3 `StatusApplied));
     check bool "min stacks of one" true
@@ -3392,16 +3423,31 @@ module TriggerValidationTests = struct
       false
       (validate_triggers (Some [ trigger ~key:"same" `Hit; trigger ~key:"same" `Crit ]))
   ;;
+
+  (* fey-rs#901 *)
+  let test_weapon_passives () =
+    let weapon ?triggers passives = { Test_fixtures.minimal_weapon with passives; triggers } in
+    let own = [ trigger `Hit ] in
+    check bool "none" true (validate_weapon (weapon None));
+    check bool "a fixed trigger alone" true (validate_weapon (weapon ~triggers:own None));
+    check bool "one, carried always" true (validate_weapon (weapon (Some [ "votive" ])));
+    check bool "three" true (validate_weapon (weapon (Some [ "soft-wax"; "last-flame"; "wax-thorn" ])));
+    check bool "an empty list" false (validate_weapon (weapon (Some [])));
+    check bool "a key twice" false (validate_weapon (weapon (Some [ "votive"; "votive" ])));
+    check bool "beside a fixed trigger of its own" false (validate_weapon (weapon ~triggers:own (Some [ "votive" ])))
+  ;;
 end
 
 let trigger_validation_tests =
-  [ ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
+  [ "validate_weapon_passives", `Quick, TriggerValidationTests.test_weapon_passives;
+    ("prefix rules", `Quick, TriggerValidationTests.test_prefix_rules);
     ("prefix texts", `Quick, TriggerValidationTests.test_prefix_texts);
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
     ("a spread and an imbue", `Quick, TriggerValidationTests.test_validate_a_spread_and_an_imbue);
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
+    ("validate_passives", `Quick, TriggerValidationTests.test_validate_passives);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
