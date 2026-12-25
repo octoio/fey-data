@@ -489,6 +489,16 @@ let minimal_balance =
     combat = minimal_combat;
     hero_look = minimal_hero_look;
     quest_rules = { light_secs = 1.5; smother_radius = 2.5; post_range = 10.0; lead_clearance = 3.0 };
+    interact =
+      { margin = 1.5;
+        lamp_reach = 2.0;
+        shrine_reach = 2.0;
+        lever_reach = 2.0;
+        chest_reach = 2.0;
+        portal_range = 5.0;
+        board_range = 6.0
+      };
+    reference_hit = { mean_base = 2.930782502516502; mean_ratio = 0.08701501131312411 };
     light_looks = minimal_light_looks
   }
 ;;
