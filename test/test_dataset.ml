@@ -1489,7 +1489,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; first_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
+      min_stacks = None; first_attack = None; own_basic_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
       effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None } ] }
   in
   let owner =
@@ -1552,7 +1552,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; first_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
+    min_stacks = None; first_attack = None; own_basic_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
 (* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
@@ -2860,7 +2860,7 @@ let test_card_combo () =
     let trigger : Data.Trigger_t.trigger =
       { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
-        min_stacks; first_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
+        min_stacks; first_attack = None; own_basic_attack = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
         label_skill = None; terminal = None;
         effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = Some true } ] }
     in

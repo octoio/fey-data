@@ -3103,10 +3103,10 @@ module TriggerValidationTests = struct
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?first_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_attack ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; own_basic_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3145,6 +3145,10 @@ module TriggerValidationTests = struct
     ok "a hit with a status asks for one stack" (validate_trigger (trigger ~status:bleed `Hit));
     ok "a crit with a status asks for one stack" (validate_trigger (trigger ~status:bleed `Crit));
     refused "a kill with a count" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Kill));
+    List.iter
+      (fun on -> ok "a weapon blow" (validate_trigger (trigger ~own_basic_attack:true on)))
+      [ `Hit; `Crit; `Kill ];
+    refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
     ok "a first attack" (validate_trigger (trigger ~first_attack:true `Hit));
     refused "a first attack on a crit" (validate_trigger (trigger ~first_attack:true `Crit))
   ;;

@@ -185,6 +185,9 @@ type trigger = {
      dodged does not count, and neither does what else the owner does to it (a skill, a tick, a trigger). A monster that
      gives up and is healed whole at home counts as a new one. *)
   ?first_attack: bool option;
+  (* On Hit, Crit or Kill: only the direct hit of the main-hand weapon's own basic attack.
+     A skill, a status tick and a triggered hit do not count. *)
+  ?own_basic_attack: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)
   ?max_range: float option;
@@ -208,7 +211,7 @@ type trigger = {
      (0: once over the whole chain; absent: the loop rule, once per ancestry path); at least 0, and not above 0
      on a terminal trigger *)
   ?repeats: int option;
-  (* true: the effects raise no further triggers *)
+  (* true: the effects raise only reactions to a death, including Kill *)
   ?terminal: bool option;
   effects: trigger_effect list;
 } <ocaml valid="Validation.validate_trigger">

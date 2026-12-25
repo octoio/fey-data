@@ -1078,6 +1078,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && status_filter_has_its_event trigger
   && inflicts_ask_of_a_status trigger
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
+  && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
   && collapse_answers_a_blow trigger
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
