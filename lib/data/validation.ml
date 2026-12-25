@@ -17,6 +17,7 @@ let float_open_share (x : float) = float_positive x && x < 1.
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
+let float_min_exclusive min (x : float) = Float.is_finite x && min < x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
 let string_max_length max s = String.length s <= max
@@ -65,6 +66,9 @@ let validate_hero_look (look : Balance_t.hero_look) =
 
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
+let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
 (* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
 let validate_diminishing_steps steps =

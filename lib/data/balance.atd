@@ -345,6 +345,37 @@ type hero_look = {
   bare: hero_bare;
 } <ocaml valid="Validation.validate_hero_look">
 
+(* The pace of the wave director (fey-rs #29, #300, H203 of #565): how fast the run clock adds levels to the monsters,
+   what the director earns and spends on its waves, and where a wave settles. The nests' speed per level is
+   [nest_speed_per_level] beside it. *)
+type director_pacing = {
+  (* the minutes of fighting on the base tier that add each of the first [early_levels] levels *)
+  minutes_per_level: float <ocaml valid="Validation.float_positive">;
+  early_levels: int <ocaml valid="Validation.int_min 0">;
+  (* how much longer each later level takes than the one before it *)
+  level_slowdown: float <ocaml valid="Validation.float_min_exclusive 1.">;
+  (* how much more credit each later level gives than the one before, as a share of [credits_per_level] *)
+  credit_step: float <ocaml valid="Validation.float_nonnegative">;
+  (* the credits per second earned for each level the clock added, for two players *)
+  credits_per_level: float <ocaml valid="Validation.float_nonnegative">;
+  (* what a monster costs in a wave, in credits, when its character sets no [director_cost] *)
+  cost_unit: float <ocaml valid="Validation.float_min 1.">;
+  (* the most monsters a wave holds *)
+  wave_max: int <ocaml valid="Validation.int_min 1">;
+  (* the gap between two waves is drawn between these, in seconds *)
+  wave_gap_min_seconds: int <ocaml valid="Validation.int_min 1">;
+  wave_gap_max_seconds: int <ocaml valid="Validation.int_min 1">;
+  (* the bought monsters alive are at most [cap_base] + [cap_per_member] per party member *)
+  cap_base: int <ocaml valid="Validation.int_min 0">;
+  cap_per_member: int <ocaml valid="Validation.int_min 0">;
+  (* the run clock spent on a stage before its first wave can come, in seconds *)
+  wave_grace_seconds: int <ocaml valid="Validation.int_min 0">;
+  (* the radius of the area a wave settles in around its spot, within the brains' leash *)
+  wave_area_radius: float <ocaml valid="Validation.float_positive">;
+  (* the spread of a wave's pack around its spot *)
+  pack_spread: float <ocaml valid="Validation.float_nonnegative">;
+} <ocaml valid="Validation.validate_director_pacing">
+
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at
    once (1.0 = no change). The party side is every adventurer; the monster side is every hostile, after the
    level curves (fey-rs docs/systems/balance.md). Health and mana multiply the maximum, damage multiplies
@@ -359,6 +390,8 @@ type balance = {
   metadata: metadata;
   (* Increase in breeding speed per director level. *)
   nest_speed_per_level: float <ocaml valid="Validation.float_nonnegative">;
+  (* the pace of the wave director *)
+  director: director_pacing;
   (* Maximum derived Health for a priority healer add. Absent = 100. *)
   ?priority_add_max_health: float option <ocaml valid="Validation.float_min_if_some 0.">;
   ?ward_factions: faction list option;
