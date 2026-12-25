@@ -18,6 +18,8 @@ type status_effect_mechanic_type =
     | Submerge
     | HitShield
     | Swallow
+    | Open
+    | Dormant
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -34,6 +36,8 @@ type status_effect_mechanic_internal =
     | Submerge of status_effect_mechanic_submerge
     | HitShield of status_effect_mechanic_hit_shield
     | Swallow of status_effect_mechanic_swallow
+    | Open of status_effect_mechanic_open
+    | Dormant of status_effect_mechanic_dormant
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
@@ -74,6 +78,17 @@ type status_effect_mechanic_swallow = {
     bite: float <ocaml valid="Validation.float_open_share">;
     digest: float <ocaml valid="Validation.float_open_share">;
     ?carrier: status_effect option;
+}
+
+(* The afflicted can be hurt while it lasts although its character is [closed] (character.atd) *)
+type status_effect_mechanic_open = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+(* The afflicted fights only who hurts it, and is quiet again once nobody has for [calm] seconds *)
+type status_effect_mechanic_dormant = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+    calm: float <ocaml valid="Validation.float_min 0.1">;
 }
 
 type status_effect_mechanic_hit_over_time = {
@@ -181,6 +196,10 @@ type patch = {
     (* what a pulse does to each enemy of the bearer that stands in the patch: hit and status effects, each aimed at
        the Selected Enemy *)
     effects: trigger_effect list;
+    (* true: a shelter. Nothing that comes out of the floor (a [floor] hit, effect.atd) reaches whoever stands on it,
+       from the moment it lies, and what [melts] (projectile.atd) takes it away. It pulses nothing, so [effects] is
+       empty; its first pulse is when it has set ([delay]), its last when it is gone. *)
+    ?shelter: bool option;
     (* the area effect shown on the ground (see vfx.atd) *)
     vfx: string <ocaml valid="Validation.vfx_key">;
 } <ocaml valid="Validation.validate_patch">
@@ -202,6 +221,9 @@ type status = {
     ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
     (* the areas the afflicted character leaves on the ground *)
     ?patches: patch list option;
+    (* When the bearer dies, whoever called it (its summoner) casts this skill at once, whole and for
+       free, as an echo is; the cast it was in is over *)
+    ?death_casts: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
   (* the family of the status: the kind of its ticks and the colour of its effect (required on a HitOverTime status
      and on a status with a vfx, effect.atd) *)
   ?kind: damage_kind option;

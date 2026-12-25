@@ -56,6 +56,9 @@ After validation, coverage and the index passed, `gamedata` writes `data_stamp_p
 ## Status names (not an entity)
 `lib/status_check.ml` (run by `Validate.validate_entity_definitions`): a status is never titled after a stat (its key or title, read without case, spaces or a trailing "Modifier"), a StatChange status is applied as a gain or as a loss only (the sign of its scalers against the stat's `lower_is_better`), and its `vfx.effect` family (`buff/` or `debuff/`) agrees. One status per meaning. Tests: `test/test_status_check.ml`.
 
+## A monster's rota (fey-rs#896)
+`character.rota` is what a monster casts in a fight, phase by phase; `Validate.rota_error_messages` refuses a step whose skill is not on the character's `skills`. A character may be `rooted` (fights, never leaves its place) and `closed` (nothing touches it but under an `Open` status), and its `enrage` may have the floor close in (`closing_in`). A patch with `shelter` harms nobody and keeps off every `floor` hit. A `Closing` projectile is a channelled ring: it draws in over the channel's `duration` and never turns (`Validate.channel_error_messages`). Tests: `test/test_validation.ml`, `test/test_dataset.ml`.
+
 ## Parked quests (fey-rs#862)
 A quest whose `origin` is `Parked` is out of the game: the Rust loader skips it, so no player reaches it, while its file is still validated and its characters stay reached. `Validate.parked_quest_error_messages` refuses any achievement, stage, balance row or quest that names one. Tests: `test/test_dataset.ml`.
 
