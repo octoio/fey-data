@@ -195,6 +195,9 @@ type status = {
     (* Every application of the status ends early once its SOURCE has taken this fraction of its maximum health in
        damage since the application (a grab that the others break with a burst of damage) *)
     ?break_burst: float option <ocaml valid="Validation.validate_break_burst">;
+    (* One short line that tells the player who has the status how to end it, shown at the character while the status
+       lasts (a hero in a belly). Absent = none (fey-rs#859) *)
+    ?way_out: string option <ocaml valid="Validation.plain_message_if_some">;
     (* effects that fire on something happening to the afflicted character while it has the status (see trigger.atd) *)
     ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
     (* the areas the afflicted character leaves on the ground *)
