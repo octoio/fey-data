@@ -365,6 +365,19 @@ type hero_bare = {
   haircolor: string;
 }
 
+(* The rules of the quest conditions that stay the same on every stage (fey-rs H209 of #565) *)
+type quest_rules = {
+  (* how long lighting a lamp post takes, in seconds *)
+  light_secs: float <ocaml valid="Validation.float_positive">;
+  (* a living nest this close to a lamp post keeps it from being lit, in metres *)
+  smother_radius: float <ocaml valid="Validation.float_positive">;
+  (* how far a lit lamp post lights the ground, in metres: the client draws it, and a generated boardwalk keeps
+     every plank within it of a post *)
+  post_range: float <ocaml valid="Validation.float_positive">;
+  (* how far ahead along an escort's route the party leads, beyond the escort's own proximity limit, in metres *)
+  lead_clearance: float <ocaml valid="Validation.float_positive">;
+}
+
 (* The options of a hero's born look (fey-rs H202 of #565), the layer keys of the hero pack's `hero.look.json`, in its
    order: the hairs, the beards with the bodies each fits, the skins with the hair colours allowed on each, and the bare
    look. A hero or companion is rolled from them and a saved look is checked against them; the fey-rs client checks
@@ -478,4 +491,6 @@ type balance = {
   combat: combat;
   (* the options of a hero's born look (fey-rs H202 of #565) *)
   hero_look: hero_look;
+  (* the lamp post and escort rules every quest shares (fey-rs H209 of #565) *)
+  quest_rules: quest_rules;
 }
