@@ -1430,7 +1430,7 @@ module ChannelValidationTests = struct
     let charge pairs =
       let stages = List.map (fun (after, power) -> { Data.Skill_t.after; power }) pairs in
       { Test_fixtures.minimal_skill with
-        charge = Some { stages; overhold = { every = 0.5; health = 0.05 } }
+        charge = Some { stages; overhold = { every = 0.5; health = 0.05 }; auto_release_secs = 5.0 }
       }
     in
     check bool "ordered charge stages" true (validate_skill (charge [ 0.6, 1.5; 1.2, 2.2 ]));
@@ -2301,7 +2301,8 @@ module ConeAndBurstValidationTests = struct
         check bool "explicit false" true (valid mechanic (Some false));
         check bool "no flag" true (valid mechanic None))
       [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
-        `Control { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None };
+        `Control
+          { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None; windup_secs = Some 2.0 };
         `Submerge { mechanic_type = `Submerge; vanish = None };
         `HitShield { mechanic_type = `HitShield }
       ]

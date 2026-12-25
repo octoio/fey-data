@@ -337,7 +337,8 @@ let minimal_loot : Data.Balance_t.loot =
     personal_book = minimal_ref `SkillBook "SkillBook";
     reward_table = minimal_ref `DropTable "DropTable";
     gear_table = minimal_ref `DropTable "DropTable";
-    reward_book_quality = `Rare
+    reward_book_quality = `Rare;
+    raise_cap = `Rare
   }
 ;;
 

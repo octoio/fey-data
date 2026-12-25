@@ -214,6 +214,8 @@ type loot = {
   reward_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
   (* the lowest rarity of that book (fey-rs#791) *)
   reward_book_quality: quality_type;
+  (* the best rarity a skill book's raise lifts an offered skill to *)
+  raise_cap: quality_type;
   (* the drop table whose unlocked equipment and weapons the merchant stocks and commissions and an armour cache
      rolls, with or without a merchant in the world (fey-rs#791) *)
   gear_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;

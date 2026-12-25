@@ -301,6 +301,8 @@ type overhold = {
 type skill_charge = {
   stages: charge_stage list;
   overhold: overhold;
+  (* the seconds a player may hold a full charge before it releases by itself (a bot releases at once) *)
+  auto_release_secs: float <ocaml valid="Validation.float_positive">;
 }
 
 (* Party also counts for resting. RestOnly does not qualify for rescue or healer focus. *)

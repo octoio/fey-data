@@ -685,6 +685,11 @@ let validate_status (s : Status_t.status) =
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
+  && (match s.mechanic with
+      | `Control { mode = `Dominate | `SwapWithSource; windup_secs; _ } ->
+        Option.fold ~none:false ~some:float_positive windup_secs
+      | `Control { mode = `Shuffle; windup_secs; _ } -> Option.is_none windup_secs
+      | _ -> true)
   && (Option.is_some s.kind
       ||
       match s.mechanic, s.vfx with
