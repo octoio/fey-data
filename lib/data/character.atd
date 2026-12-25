@@ -136,11 +136,6 @@ type character =
        generic death) *)
     ?female_hurt_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     ?female_death_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
-    (* The grunt the character lets out when it starts the swing of a skill marked `effort` (a heavy two-handed blow,
-       a shield bash); absent = no grunt. `female_effort_sound` is the female body's, absent = `effort_sound` for
-       both bodies *)
-    ?effort_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
-    ?female_effort_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
     (* The cry the monster lets out the first time it turns on the party (its first threat on a party member), once
        per monster and stage; monsters with the same cry shout one at a time. Absent = silent (fey-rs#121) *)
     ?aggro_sound: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Sound">;
