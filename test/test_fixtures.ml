@@ -489,6 +489,7 @@ let minimal_balance =
         portal_range = 5.0;
         board_range = 6.0
       };
+    reference_hit = { mean_base = 2.930782502516502; mean_ratio = 0.08701501131312411 };
     light_looks = minimal_light_looks
   }
 ;;

@@ -226,6 +226,14 @@ let test_balance_refuses_an_interact_reach_not_above_zero () =
   check bool "a board range of 0" false (reach (fun r -> { r with board_range = 0.0 }))
 ;;
 
+(* H211 (#565 on fey-rs): the authored mean hit is positive *)
+let test_balance_refuses_a_reference_hit_not_above_zero () =
+  let hit f = balance_ok { shipped_balance with reference_hit = f shipped_balance.reference_hit } in
+  check bool "the shipped mean hit" true (hit Fun.id);
+  check bool "a mean base of 0" false (hit (fun h -> { h with mean_base = 0.0 }));
+  check bool "a mean ratio of 0" false (hit (fun h -> { h with mean_ratio = 0.0 }))
+;;
+
 let test_balance_combat_refuses_bad_diminishing_steps () =
   let steps steps = combat_with (fun c -> { c with diminishing = { c.diminishing with steps } }) in
   check bool "no step" false (balance_ok (steps []));
@@ -3222,6 +3230,7 @@ let () =
           ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
           ("quest rules not above 0", `Quick, test_balance_refuses_quest_rules_not_above_zero);
           ("an interact reach not above 0", `Quick, test_balance_refuses_an_interact_reach_not_above_zero);
+          ("a reference hit not above 0", `Quick, test_balance_refuses_a_reference_hit_not_above_zero);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);
