@@ -726,6 +726,13 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   let hit_and_run = Some true in
   let rooted = Some true in
   check bool "a rooted monster" true (ok { base with rooted; faction = Some `Wilds });
+  check bool "a rooted monster reached from its own room only" true
+    (ok { base with rooted; own_room_only = Some true; faction = Some `Wilds });
+  check bool "one that walks out of its room is reached from everywhere" false
+    (ok { base with own_room_only = Some true; faction = Some `Wilds });
+  check bool "a kill may pay nothing" true (Data.Validation.float_share_below_one 0.);
+  check bool "a kill that pays all of it says nothing" false (Data.Validation.float_share_below_one 1.);
+  check bool "a kill never costs XP" false (Data.Validation.float_share_below_one (-0.1));
   check bool "a rooted structure is invalid" false (ok { base with rooted; structure = Some true });
   check bool "a rooted hit-and-run monster is invalid" false (ok { base with rooted; hit_and_run });
   let step : Data.Character_t.rota_step = { skill = Test_fixtures.minimal_entity_reference; pause = 1. } in
@@ -898,7 +905,7 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled ?doorways ?max_alive ?group () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways ?max_alive ?group ?health_share ?damage_share () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
@@ -906,6 +913,8 @@ module SummonControlValidationTests = struct
       lifetime;
       max_alive;
       group;
+      health_share;
+      damage_share;
       controlled;
       along = None; renews = None; doorways; under = None }
   ;;
@@ -933,7 +942,13 @@ module SummonControlValidationTests = struct
       (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()));
     check bool "one of a group" true (validate_summon_control (summon ~max_alive:1 ~group:"sentry" ()));
     check bool "a group nobody counts" false (validate_summon_control (summon ~group:"sentry" ()));
-    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()))
+    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()));
+    let shares ?health_share ?damage_share () = validate_summon_control (summon ?health_share ?damage_share ()) in
+    check bool "with shares of its summoner" true (shares ~health_share:0.4 ~damage_share:0. ());
+    check bool "a share of the Health alone" false (shares ~health_share:0.4 ());
+    check bool "a share of the damage alone" false (shares ~damage_share:0.5 ());
+    check bool "no Health" false (shares ~health_share:0. ~damage_share:0.5 ());
+    check bool "less than no damage" false (shares ~health_share:0.4 ~damage_share:(-0.1) ())
   ;;
 end
 
@@ -2666,6 +2681,16 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
+    check bool "the shipped pace" true (pace Fun.id);
+    check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
+    check bool "later levels never come faster" false (pace (fun p -> { p with level_slowdown = 1. }));
+    check bool "a monster costs a credit" false (pace (fun p -> { p with cost_unit = 0.5 }));
+    check bool "a wave holds a monster" false (pace (fun p -> { p with wave_max = 0 }));
+    check bool "a fixed gap" true (pace (fun p -> { p with wave_gap_min_seconds = 30; wave_gap_max_seconds = 30 }));
+    check bool "a gap backwards" false (pace (fun p -> { p with wave_gap_min_seconds = 41 }));
+    check bool "no grace" true (pace (fun p -> { p with wave_grace_seconds = 0 }));
+    check bool "a wave needs an area" false (pace (fun p -> { p with wave_area_radius = 0. }));
     check bool "positive radius" true (roam 13.);
     check bool "zero radius" false (roam 0.)
   ;;
@@ -2765,6 +2790,37 @@ let block_validation_tests =
     "block taken is a share", `Quick, BlockValidationTests.test_block_taken ]
 ;;
 
+(* fey-rs H202 of #565: the hero's look options are balance data *)
+module HeroLookTests = struct
+  let base = Test_fixtures.minimal_hero_look
+  let ok hero_look = Data.Balance_v.validate_balance [] { Test_fixtures.minimal_balance with hero_look } = None
+
+  let test_hero_look () =
+    check bool "one of each layer" true (ok base);
+    check bool "no hair" false (ok { base with hairs = [] });
+    check bool "a hair of another layer" false (ok { base with hairs = [ "beard.full" ] });
+    check bool "a hair twice" false (ok { base with hairs = [ "hair.bald"; "hair.bald" ] });
+    check
+      bool
+      "a beard for no body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [] } ] });
+    check
+      bool
+      "no beard for the male body"
+      false
+      (ok { base with beards = [ { key = "beard.none"; bodies = [ `Female ] } ] });
+    check bool "a bare hair that is not an option" false (ok { base with bare = { base.bare with hair = "hair.bob" } });
+    check
+      bool
+      "a bare hair colour not allowed on the bare skin"
+      false
+      (ok { base with bare = { base.bare with haircolor = "haircolor.grey" } })
+  ;;
+end
+
+let hero_look_tests = [ "hero look options", `Quick, HeroLookTests.test_hero_look ]
+
 module MerchantKeeperTests = struct
   let valid keeper =
     Data.Anchor_v.validate_anchor_merchant [] (Test_fixtures.minimal_anchor_merchant keeper) = None
@@ -2774,9 +2830,27 @@ module MerchantKeeperTests = struct
     check bool "a character keeps the shop" true (valid (make_entity_reference ~entity_type:`Character ~key:"TheMerchant" ()));
     check bool "an item does not" false (valid (make_entity_reference ~entity_type:`Equipment ~key:"TheMerchant" ()))
   ;;
+
+  (* fey-rs H201 of #565: the grateful terms of a won escort are data, a count and a share *)
+  let test_grateful () =
+    let keeper = make_entity_reference ~entity_type:`Character ~key:"TheMerchant" () in
+    let with_grateful extra_stock discount =
+      Data.Anchor_v.validate_anchor_merchant
+        []
+        { (Test_fixtures.minimal_anchor_merchant keeper) with grateful = { extra_stock; discount } }
+      = None
+    in
+    check bool "two more pieces, a tenth off" true (with_grateful 2 0.1);
+    check bool "nothing more" true (with_grateful 0 0.);
+    check bool "fewer pieces is refused" false (with_grateful (-1) 0.1);
+    check bool "a discount over the whole price is refused" false (with_grateful 2 1.5);
+    check bool "a negative discount is refused" false (with_grateful 2 (-0.1))
+  ;;
 end
 
-let merchant_keeper_tests = [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper ]
+let merchant_keeper_tests =
+  [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper;
+    "grateful terms are a count and a share", `Quick, MerchantKeeperTests.test_grateful ]
 
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
@@ -3424,6 +3498,7 @@ let stat_rules_tests =
 let () =
   let all_tests =
     [ ("Basic Validation", basic_validation_tests);
+      ("Hero Look Validation", hero_look_tests);
       ("String Validation", string_validation_tests);
       ("Geometry Validation", geometry_validation_tests);
       ("Range Validation", range_validation_tests);

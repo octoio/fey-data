@@ -13,6 +13,7 @@ let float_share (x : float) = float_positive x && x <= 1.
 
 (* An open share: above 0 and below 1 *)
 let float_open_share (x : float) = float_positive x && x < 1.
+let float_share_below_one (x : float) = x = 0. || float_open_share x
 
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
@@ -21,6 +22,7 @@ let finite_if_some = Option.fold ~none:true ~some:(fun (x : float) -> Float.is_f
 
 (* A wedge turned by nothing is not turned *)
 let turned_if_some = Option.fold ~none:true ~some:(fun x -> x <> 0. && float_between (-180.) 180. x)
+let float_min_exclusive min (x : float) = Float.is_finite x && min < x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
 let string_max_length max s = String.length s <= max
@@ -39,8 +41,39 @@ let validate_faction_relations relations =
   && List.length (List.sort_uniq compare pairs) = List.length pairs
 ;;
 
+(* Keys of one look layer: at least one, each named after the layer, none twice *)
+let validate_layer_keys layer keys =
+  keys <> []
+  && List.for_all (string_starts_with (layer ^ ".")) keys
+  && List.length (List.sort_uniq compare keys) = List.length keys
+;;
+
+let validate_hairs = validate_layer_keys "hair"
+let validate_haircolors = validate_layer_keys "haircolor"
+
+(* The hero's look options (fey-rs H202): no beard or skin named twice, the male body has a beard, and the bare look
+   is made of known keys, its beard fitting the male body and its hair colour allowed on its skin *)
+let validate_hero_look (look : Balance_t.hero_look) =
+  let unique keys = List.length (List.sort_uniq compare keys) = List.length keys in
+  let beard_keys = List.map (fun (b : Balance_t.hero_beard) -> b.key) look.beards in
+  let skin_keys = List.map (fun (s : Balance_t.hero_skin) -> s.key) look.skins in
+  let fits_male (b : Balance_t.hero_beard) = List.mem `Male b.bodies in
+  let bare = look.bare in
+  unique beard_keys
+  && unique skin_keys
+  && List.exists fits_male look.beards
+  && List.mem bare.hair look.hairs
+  && List.exists (fun (b : Balance_t.hero_beard) -> b.key = bare.beard && fits_male b) look.beards
+  && List.exists
+       (fun (s : Balance_t.hero_skin) -> s.key = bare.skin && List.mem bare.haircolor s.haircolors)
+       look.skins
+;;
+
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
+let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
 (* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
 let validate_diminishing_steps steps =
@@ -153,10 +186,19 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
+(* What a summon takes from its summoner: some of its Health, and a share of its weapon's blow *)
+let summon_shares_ok ~health ~damage = float_positive health && float_min 0. damage
+
 (* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
-   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive] *)
+   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive]. The two shares of the
+   summoner come together *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   let controlled = node.controlled = Some true in
+  (match node.health_share, node.damage_share with
+   | None, None -> true
+   | Some health, Some damage -> summon_shares_ok ~health ~damage
+   | Some _, None | None, Some _ -> false)
+  &&
   Option.fold ~none:true ~some:(fun group -> group <> "" && Option.is_some node.max_alive) node.group
   &&
   if node.doorways = Some true
@@ -837,8 +879,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
 let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
   float_positive summon.lifetime
-  && float_positive summon.health_share
-  && float_min 0. summon.damage_share
+  && summon_shares_ok ~health:summon.health_share ~damage:summon.damage_share
   && int_min 1 summon.max_alive
   && Option.fold ~none:true ~some:float_positive summon.seek
 ;;
@@ -1053,9 +1094,10 @@ let validate_character_body (c : Character_t.character) =
     (not (flag c.rooted))
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
+  let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
