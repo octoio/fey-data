@@ -320,7 +320,8 @@ let minimal_progression : Data.Balance_t.progression =
 ;;
 
 let minimal_threat : Data.Balance_t.threat =
-  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0 }
+  { damage = 1.0; heal = 1.15; threat = 5.0; mana = 0.1; timeout_secs = 10.0; boss_fight_secs = 30.0;
+    taunt_lead = 1.1; search_secs = 5.0 }
 ;;
 
 (* A reference of [kind] to the minimal entity of that kind ("ownr:<Kind>:Minimal<Kind>:1") *)
@@ -342,8 +343,8 @@ let minimal_loot : Data.Balance_t.loot =
 
 let minimal_survival : Data.Balance_t.survival =
   { flask = { charges = 3; heal_fraction = 0.4; heal_secs = 2.0; cooldown_secs = 10.0 };
-    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5 };
-    globe = { lifetime_secs = 20.0 }
+    revive = { channel_secs = 6.0; mana_fraction = 0.4; cost_fraction = 0.5; range = 3.0 };
+    globe = { lifetime_secs = 20.0; touch_radius = 1.2 }
   }
 ;;
 
@@ -351,7 +352,7 @@ let minimal_combat : Data.Balance_t.combat =
   { mitigation = { cap = 0.7; decay = 0.01 };
     level_difference = { damage_step = 0.03; damage_limit = 0.3 };
     attack_speed = { min = 0.25; max = 4.0 };
-    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25] }
+    diminishing = { window_secs = 15.0; steps = [1.0; 0.5; 0.25]; boss_scale = 0.5 }
   }
 ;;
 
