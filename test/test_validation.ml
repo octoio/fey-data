@@ -154,7 +154,7 @@ let test_balance_survival_refuses_a_duration_not_above_zero () =
   check bool "a revive of 0 s" false
     (balance_ok (survival_with (fun s -> { s with revive = { s.revive with channel_secs = 0.0 } })));
   check bool "a globe lifetime of 0 s" false
-    (balance_ok (survival_with (fun s -> { s with globe = { lifetime_secs = 0.0 } })))
+    (balance_ok (survival_with (fun s -> { s with globe = { s.globe with lifetime_secs = 0.0 } })))
 ;;
 
 let combat_with f = { shipped_balance with combat = f shipped_balance.combat }
@@ -190,6 +190,21 @@ let test_balance_combat_refuses_a_diminishing_window_not_above_zero () =
 
 let test_balance_combat_refuses_no_trap () =
   check bool "no trap out" false (balance_ok (combat_with (fun c -> { c with traps_out = 0 })))
+;;
+
+(* H209 (#565 on fey-rs): the taunt lead, search, revive range, globe reach and boss control share are data *)
+let test_balance_refuses_the_moved_rules_out_of_range () =
+  let threat f = balance_ok { shipped_balance with threat = f shipped_balance.threat } in
+  check bool "a taunt lead of 0" false (threat (fun t -> { t with taunt_lead = 0.0 }));
+  check bool "a search of 0 s" false (threat (fun t -> { t with search_secs = 0.0 }));
+  check bool "a revive range of 0" false
+    (balance_ok (survival_with (fun s -> { s with revive = { s.revive with range = 0.0 } })));
+  check bool "a globe reach of 0" false
+    (balance_ok (survival_with (fun s -> { s with globe = { s.globe with touch_radius = 0.0 } })));
+  let boss boss_scale = balance_ok (combat_with (fun c -> { c with diminishing = { c.diminishing with boss_scale } })) in
+  check bool "a boss control share of 0" false (boss 0.0);
+  check bool "a boss control share above 1" false (boss 1.5);
+  check bool "a boss control share of 1" true (boss 1.0)
 ;;
 
 let test_balance_combat_refuses_bad_diminishing_steps () =
@@ -1548,7 +1563,7 @@ module ChannelValidationTests = struct
       let stages = List.map (fun (after, power) -> { Data.Skill_t.after; power }) pairs in
       let base = Test_fixtures.minimal_skill in
       { base with
-        charge = Some { strike; stages; overhold = { every = 0.5; health = 0.05 } };
+        charge = Some { strike; stages; overhold = { every = 0.5; health = 0.05 }; auto_release_secs = 5.0 };
         execution_root =
           { base.execution_root with
             child =
@@ -2512,7 +2527,8 @@ module ConeAndBurstValidationTests = struct
         check bool "explicit false" true (valid mechanic (Some false));
         check bool "no flag" true (valid mechanic None))
       [ `CrowdControl { mechanic_type = `CrowdControl; effect = `Root };
-        `Control { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None };
+        `Control
+          { mechanic_type = `Control; mode = `Dominate; possess_hostile = None; swap_guard = None; windup_secs = Some 2.0 };
         `Submerge { mechanic_type = `Submerge; vanish = None };
         `HitShield { mechanic_type = `HitShield }
       ]
@@ -2651,6 +2667,14 @@ module NestValidationTests = struct
     check bool "a colour past full" false (looks (fun l -> { first with moon_colour = (1.2, 0.5, 0.5) } :: List.tl l));
     check bool "a sun under the ground" false (looks (fun l -> { first with sun = (-5., 20.) } :: List.tl l));
     check bool "a sky past full" false (looks (fun l -> { first with sky = Some (0., 0., 2.) } :: List.tl l));
+    (* fey-rs H205 of #565: the gloom of a dark place is its data *)
+    let gloom g = Data.Stage_v.validate_gloom [] g = None in
+    check bool "the Mire's gloom" true (gloom Test_fixtures.minimal_gloom);
+    check bool "nearer sight in no gloom than in the deepest" false
+      (gloom { Test_fixtures.minimal_gloom with sight_near = 30. });
+    check bool "no gloom levels" false (gloom { Test_fixtures.minimal_gloom with levels = 0. });
+    check bool "an instant gain" false (gloom { Test_fixtures.minimal_gloom with gain_seconds = 0. });
+    check bool "a hide shade past opaque" false (gloom { Test_fixtures.minimal_gloom with hide_shade = 1.5 });
     let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
     check bool "the shipped pace" true (pace Fun.id);
     check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
@@ -3556,6 +3580,7 @@ let () =
           ("attack speed limits out of order", `Quick, test_balance_combat_refuses_attack_speed_limits_out_of_order);
           ("a diminishing window not above 0", `Quick, test_balance_combat_refuses_a_diminishing_window_not_above_zero);
           ("no trap out", `Quick, test_balance_combat_refuses_no_trap);
+          ("the moved rules out of range", `Quick, test_balance_refuses_the_moved_rules_out_of_range);
           ("bad diminishing steps", `Quick, test_balance_combat_refuses_bad_diminishing_steps);
           ("a delirium chance outside [0, 1]", `Quick, test_balance_delirium_refuses_a_chance_outside_zero_one);
           ("a strong unease below one point", `Quick, test_balance_delirium_refuses_a_strong_unease_below_one_point);

@@ -11,6 +11,7 @@ type stat_affix <ocaml from="Affix"> = abstract
 type trigger <ocaml from="Trigger"> = abstract
 type trigger_on <ocaml from="Trigger"> = abstract
 type light_look <ocaml from="Quest"> = abstract
+type gloom <ocaml from="Stage"> = abstract
 type int_range <ocaml from="Common"> = abstract
 type xp_chart <ocaml from="Common"> = abstract
 type faction_relation_kind = [ Hostile | Friendly ]
@@ -192,6 +193,10 @@ type threat = {
   timeout_secs: float <ocaml valid="Validation.float_positive">;
   (* the seconds a hit to or from a boss keeps it in that fight (the leash rule) *)
   boss_fight_secs: float <ocaml valid="Validation.float_positive">;
+  (* how far above the table's highest threat a Taunt puts its taunter, as a multiplier (1.1: 10% above) *)
+  taunt_lead: float <ocaml valid="Validation.float_positive">;
+  (* the seconds a monster whose last attacker vanished searches for it before its fight ends *)
+  search_secs: float <ocaml valid="Validation.float_positive">;
 }
 
 (* What a kill drops, how many cards a pick offers and how close one stands to loot a corpse (#38) *)
@@ -209,6 +214,8 @@ type loot = {
   reward_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
   (* the lowest rarity of that book (fey-rs#791) *)
   reward_book_quality: quality_type;
+  (* the best rarity a skill book's raise lifts an offered skill to *)
+  raise_cap: quality_type;
   (* the drop table whose unlocked equipment and weapons the merchant stocks and commissions and an armour cache
      rolls, with or without a merchant in the world (fey-rs#791) *)
   gear_table: entity_reference <ocaml valid="Validation.entity_reference_of_type `DropTable">;
@@ -260,11 +267,15 @@ type revive = {
   mana_fraction: float <ocaml valid="Validation.float_share">;
   (* the share of its maximum health a reviver must have to start a revive, and pays when it completes *)
   cost_fraction: float <ocaml valid="Validation.float_share">;
+  (* how close, in metres on the ground, a reviver must stand to the fallen player to start a revive *)
+  range: float <ocaml valid="Validation.float_positive">;
 }
 
 type globe = {
   (* how long a health globe lies before it fades, in seconds *)
   lifetime_secs: float <ocaml valid="Validation.float_positive">;
+  (* how close, in metres, a player's centre must come to a globe to pick it up *)
+  touch_radius: float <ocaml valid="Validation.float_positive">;
 }
 
 type survival = {
@@ -306,6 +317,8 @@ type diminishing = {
   (* the share of its duration the 1st, 2nd, ... application of one kind of crowd control within the window
      keeps; an application past the list is resisted *)
   steps: float list <ocaml valid="Validation.validate_diminishing_steps">;
+  (* the share of its duration a Stun, Root or Silence keeps on a boss, after the steps *)
+  boss_scale: float <ocaml valid="Validation.float_share">;
 }
 
 type combat = {
@@ -408,6 +421,8 @@ type light_look_def = {
   sun: (float * float) <ocaml valid="Validation.sun_angles">;
   ?sky: (float * float * float) option <ocaml valid="Validation.colour_share_if_some">;
   ~dark: bool;
+  (* The gloom a [dark] look brings; none: the stage's own, if any *)
+  ?gloom: gloom option;
 }
 
 (* The global balance knobs: one entity, key Global. Every multiplier scales a whole quantity of one side at

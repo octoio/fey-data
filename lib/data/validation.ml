@@ -83,6 +83,9 @@ let colour_share_if_some = function
 (* A sun over the horizon (elevation 0..90 degrees) turned at most half a turn either way. *)
 let sun_angles ((elevation, turn) : float * float) = float_between 0. 90. elevation && float_between (-180.) 180. turn
 
+(* The hero sees farther in no gloom than in the deepest (fey-rs H205 of #565). *)
+let validate_gloom (g : Stage_t.gloom) = g.sight_near <= g.sight_far
+
 (* Each of the four light looks a quest can name is said once (fey-rs H205 of #565). *)
 let validate_light_looks (defs : Balance_t.light_look_def list) =
   let looks = List.map (fun (d : Balance_t.light_look_def) -> d.look) defs in
@@ -851,6 +854,11 @@ let validate_status (s : Status_t.status) =
       | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
+      | _ -> true)
+  && (match s.mechanic with
+      | `Control { mode = `Dominate | `SwapWithSource; windup_secs; _ } ->
+        Option.fold ~none:false ~some:float_positive windup_secs
+      | `Control { mode = `Shuffle; windup_secs; _ } -> Option.is_none windup_secs
       | _ -> true)
   && (Option.is_some s.kind
       ||

@@ -256,7 +256,7 @@ let test_a_control_status_owns_no_duration () =
    | [ message ] -> check bool "names the status" true (contains "Status Stun" message)
    | other -> fail (Printf.sprintf "%d errors for a crowd control status with a duration" (List.length other)));
   check int "a Control status too" 1
-    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; possess_hostile = None; swap_guard = None }) ]));
+    (List.length (errors [ owning (`Control { mechanic_type = `Control; mode = `Shuffle; possess_hostile = None; swap_guard = None; windup_secs = None }) ]));
   check int "a StatChange status may own one" 0
     (List.length (errors [ owning (`StatChange { mechanic_type = `StatChange; stat = `MovementSpeed }) ]))
 ;;
@@ -346,7 +346,10 @@ let test_a_mark_is_one_element_that_stays () =
 let test_only_swap_with_source_accepts_a_guard () =
   let swap_guard = Some { Data.Status_t.effects = [ effect "Ward" 1. ]; recall_fraction = 0.2 } in
   let accepts mode =
-    let mechanic = `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard } in
+    let windup_secs = if mode = `Shuffle then None else Some 2.0 in
+    let mechanic =
+      `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard; windup_secs }
+    in
     Data.Validation.validate_status { minimal_status with mechanic }
   in
   check bool "swap" true (accepts `SwapWithSource);
@@ -354,9 +357,28 @@ let test_only_swap_with_source_accepts_a_guard () =
   check bool "dominate" false (accepts `Dominate)
 ;;
 
+(* H209 (fey-rs #565): a takeover's wind-up is its status's: Dominate and SwapWithSource name a positive one,
+   Shuffle none *)
+let test_a_takeover_names_its_windup () =
+  let valid mode windup_secs =
+    let mechanic =
+      `Control
+        { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None; windup_secs }
+    in
+    Data.Validation.validate_status { minimal_status with mechanic }
+  in
+  check bool "dominate with 2 s" true (valid `Dominate (Some 2.0));
+  check bool "swap with 2 s" true (valid `SwapWithSource (Some 2.0));
+  check bool "dominate without" false (valid `Dominate None);
+  check bool "swap of 0 s" false (valid `SwapWithSource (Some 0.0));
+  check bool "shuffle without" true (valid `Shuffle None);
+  check bool "shuffle with" false (valid `Shuffle (Some 2.0))
+;;
+
 let test_release_status () =
   let control mode =
-    `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None }
+    let windup_secs = if mode = `Shuffle then None else Some 2.0 in
+    `Control { Data.Status_t.mechanic_type = `Control; mode; possess_hostile = None; swap_guard = None; windup_secs }
   in
   let check_target key mechanic expected =
     let target =
@@ -385,6 +407,7 @@ let () =
     [ ( "status_check",
         [ test_case "Release requires Dominate" `Quick test_release_status;
           test_case "Only SwapWithSource accepts a guard" `Quick test_only_swap_with_source_accepts_a_guard;
+          test_case "A takeover names its wind-up" `Quick test_a_takeover_names_its_windup;
           test_case "A status is not titled after a stat" `Quick test_a_status_is_not_titled_after_a_stat;
           test_case "A mechanism named after a stat is caught" `Quick test_a_mechanism_named_after_a_stat_is_caught;
           test_case "Gain and loss are two meanings" `Quick test_a_status_applied_as_gain_and_loss_is_two_meanings;
