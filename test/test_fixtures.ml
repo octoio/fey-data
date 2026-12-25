@@ -550,7 +550,8 @@ let minimal_curse =
           price_multiplier = None;
           shells = None;
           shell_status = None;
-          volatile = None
+          volatile = None;
+          bomb = None
         }
       ]
   }
