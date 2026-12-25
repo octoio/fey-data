@@ -348,6 +348,14 @@ type hero_bare = {
   haircolor: string;
 }
 
+(* The authored mean hit the balance model's reference hit is calibrated to (fey-rs #797, H211 of #565): the mean
+   base and the mean scaling midpoint of the damage entries (Attack Power or Ability Power) of the skills an
+   Adventurer can use, measured in the shipped data. A fey-rs test checks they stay within 10% of the data. *)
+type reference_hit = {
+  mean_base: float <ocaml valid="Validation.float_positive">;
+  mean_ratio: float <ocaml valid="Validation.float_positive">;
+}
+
 (* How close a player must stand to use an anchor of each kind, in metres from its centre (fey-rs H209 of #565). A
    zone's reach is its radius and a corpse's is loot.loot_range. *)
 type interact = {
@@ -496,4 +504,6 @@ type balance = {
   quest_rules: quest_rules;
   (* how close a player uses an anchor of each kind (fey-rs H209 of #565) *)
   interact: interact;
+  (* the authored mean hit the balance model is calibrated to (fey-rs H211 of #565) *)
+  reference_hit: reference_hit;
 }
