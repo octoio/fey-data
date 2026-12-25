@@ -2,6 +2,7 @@ type entity_reference <ocaml from="Common"> = abstract
 type damage_kind <ocaml from="Effect"> = abstract
 type hit_effect <ocaml from="Effect"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
+type effect_scaling <ocaml from="Effect"> = abstract
 
 (* Triggers: effects that fire on something happening to their owner. Owned by an equipment
    (while worn), a status (while the character has it) or a skill (while the character knows it).
@@ -71,7 +72,26 @@ type trigger_echo = {
   share: float;
 } <ocaml valid="Validation.validate_trigger_echo">
 
-(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo. Targets come from the effect's own
+(* The blow carries wounds from one enemy to the others it struck. For each status that ticks damage which any enemy
+   struck by the same blow has, "other" gets one stack when it has fewer than that enemy. Every enemy is read before
+   any stack lands, so the order of the hits changes nothing. A blow with nothing to carry to "other" (it alone was
+   struck, or nobody has more than it) does not fire the trigger. *)
+type trigger_spread = {
+  (* what each tick of the new stack deals: the owner's numbers, whoever applied the stacks it spreads from. It lasts as
+     long as its status does; a status with no duration of its own, as long as the stacks it spreads from. *)
+  scalers: effect_scaling list;
+} <ocaml valid="Validation.validate_trigger_spread">
+
+(* The finished cast leaves its element on the owner: the one of [marks] whose kind is the element of the damage the
+   skill deals (a trap, a sentry or a creature it calls included; Physical is no element) goes on the owner, for as long
+   as it lives and wears the item, and any other of [marks] goes off. A cast with no such element, or of the element the
+   owner bears already, does not fire the trigger. *)
+type trigger_imbue = {
+  (* statuses with a kind of their own, no two of one kind *)
+  marks: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status"> list;
+} <ocaml valid="Validation.validate_trigger_imbue">
+
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
@@ -88,6 +108,13 @@ type trigger_effect = {
   (* only on a terminal CastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
      neither fires nor counts *)
   ?echo: trigger_echo option;
+  (* only on a Hit trigger *)
+  ?spread: trigger_spread option;
+  (* only on a CastFinish trigger *)
+  ?imbue: trigger_imbue option;
+  (* true, only with [hit] and without a kind of its own: the hit is of the kind of the mark the owner bears from an
+     [imbue] of the same item, status or skill; with no mark the trigger does not fire *)
+  ?imbued: bool option;
   (* leave "other" out of the targets (a chain jump to a different character) *)
   ?exclude_other: bool option;
 } <ocaml valid="Validation.validate_trigger_effect">
