@@ -677,6 +677,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.gather = None
     && effect.mana_on_hit = None
     && effect.drain = None
+    && effect.drain_to_summoner = None
   in
   (* A share already holds the firing hit's crit: the hit that carries it cannot crit again. *)
   let share_ok =
@@ -701,6 +702,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && (effect.gather = None || match effect.target_mechanic with `Circle _ -> true | _ -> false)
     && positive effect.mana_on_hit
     && drain_share effect.drain
+    && (Option.is_none effect.drain_to_summoner || Option.is_some effect.drain)
     && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
     && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook; effect.gather ]) <= 1
     && share_ok
@@ -957,7 +959,7 @@ let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
 (* An echo repeats the cast that raised the trigger, so only a finished cast has one; terminal: an echo starts no other *)
 let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
   List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.echo) trigger.effects
-  || (trigger.on = `CastFinish && trigger.terminal = Some true)
+  || (List.mem trigger.on [ `CastFinish; `SummonerCastFinish ] && trigger.terminal = Some true)
 ;;
 
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
@@ -1071,7 +1073,7 @@ let validate_rota = function
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
-   fighter is no structure, nest, lurker or animal *)
+   fighter is no structure, nest, lurker or animal; what is cast at casters is a skill of a rooted character *)
 let validate_character_body (c : Character_t.character) =
   let flag = Option.value ~default:false in
   let side_ok faction = Option.fold ~none:true ~some:faction c.faction in
@@ -1095,9 +1097,16 @@ let validate_character_body (c : Character_t.character) =
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
   let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
+  let at_casters_ok =
+    Option.fold
+      ~none:true
+      ~some:(fun (skill : Common_t.entity_reference) ->
+        flag c.rooted && List.exists (fun (own : Common_t.entity_reference) -> own.id = skill.id) c.skills)
+      c.at_casters
+  in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && at_casters_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

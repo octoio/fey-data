@@ -23,6 +23,7 @@ type trigger_on =
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
+  | SummonerCastFinish  (* whoever called the owner finished a cast that was no basic attack; other = that one *)
   ]
 
 (* How "other" must relate to the owner for the trigger to be considered *)
@@ -62,13 +63,17 @@ type trigger_summon = {
 
 (* The cast that raised the trigger goes off once more: the whole skill (projectiles, areas, every hit) without its
    movement and its summons, from where the owner stood when the cast finished, at the remembered target, point and
-   direction. No mana, no cooldown, no cast time, and it is no finished cast itself. *)
+   direction. No mana, no cooldown, no cast time, and it is no finished cast itself. On SummonerCastFinish it is still
+   the summoner's cast, by its power and to its credit, and goes off from where the owner (the summon) stands; one that
+   was aimed in a direction goes the way the owner looks. *)
 type trigger_echo = {
   (* seconds after the cast *)
   delay: float;
   (* the share of its damage, healing, wards and effects over time; any other status the owner already has on the target
      only has its time renewed *)
   share: float;
+  (* true: it throws no trap, and a cast that does nothing else is not repeated. Absent = false *)
+  ?skip_traps: bool option;
 } <ocaml valid="Validation.validate_trigger_echo">
 
 (* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo. Targets come from the effect's own
@@ -85,7 +90,7 @@ type trigger_effect = {
      projectiles and summons are ignored *)
   ?skill: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
   ?summon: trigger_summon option;
-  (* only on a terminal CastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
+  (* only on a terminal CastFinish or SummonerCastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
      neither fires nor counts *)
   ?echo: trigger_echo option;
   (* leave "other" out of the targets (a chain jump to a different character) *)
