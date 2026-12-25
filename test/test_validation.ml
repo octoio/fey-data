@@ -3118,12 +3118,12 @@ module TriggerValidationTests = struct
     refused "no health" (validate_trigger_summon { summon with health_share = 0. });
     refused "none may stand" (validate_trigger_summon { summon with max_alive = 0 });
     refused "hunts nowhere" (validate_trigger_summon { summon with seek = Some 0. });
-    ok "an echo" (validate_trigger_echo { delay = 1.; share = 0.5; skip_traps = None });
-    refused "an echo of nothing" (validate_trigger_echo { delay = 1.; share = 0.; skip_traps = None });
+    ok "an echo" (validate_trigger_echo { delay = 1.; share = 0.5; amounts_only = None });
+    refused "an echo of nothing" (validate_trigger_echo { delay = 1.; share = 0.; amounts_only = None });
     let calls = { hit_only with hit = None; summon = Some summon } in
     ok "one summon" (validate_trigger_effect calls);
     refused "a hit and a summon" (validate_trigger_effect { hit_only with summon = Some summon });
-    let echo = [ { hit_only with hit = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; skip_traps = None } } ] in
+    let echo = [ { hit_only with hit = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; amounts_only = None } } ] in
     ok "the echo of a finished cast" (validate_trigger (trigger ~terminal:true ~every:4 ~effects:echo `CastFinish));
     ok "the echo of the cast of whoever called the owner" (validate_trigger (trigger ~terminal:true ~effects:echo `SummonerCastFinish));
     refused "one of those that could start another" (validate_trigger (trigger ~effects:echo `SummonerCastFinish));
@@ -3196,7 +3196,7 @@ module TriggerValidationTests = struct
             } ]
       };
     refused "an echo"
-      { patch with effects = [ { pulse with status = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; skip_traps = None } } ] };
+      { patch with effects = [ { pulse with status = None; echo = Some { Data.Trigger_t.delay = 1.; share = 0.5; amounts_only = None } } ] };
     refused "a skill"
       { patch with
         effects = [ { pulse with status = None; skill = Some (make_entity_reference ~entity_type:`Skill ()) } ]

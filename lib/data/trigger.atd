@@ -23,7 +23,8 @@ type trigger_on =
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
-  | SummonerCastFinish  (* whoever called the owner finished a cast that was no basic attack; other = that one *)
+  | SummonerCastFinish  (* whoever called the owner finished a cast that was no basic attack; other = that one. Only on
+                           a skill of a character something calls (Called_check) *)
   ]
 
 (* How "other" must relate to the owner for the trigger to be considered *)
@@ -72,8 +73,9 @@ type trigger_echo = {
   (* the share of its damage, healing, wards and effects over time; any other status the owner already has on the target
      only has its time renewed *)
   share: float;
-  (* true: it throws no trap, and a cast that does nothing else is not repeated. Absent = false *)
-  ?skip_traps: bool option;
+  (* true: it repeats only what [share] weakens: damage, healing, wards and effects over time. No other status, push,
+     pull, interrupt, cleanse, dome, trap or mana; a cast that does nothing else is not repeated. Absent = false *)
+  ?amounts_only: bool option;
 } <ocaml valid="Validation.validate_trigger_echo">
 
 (* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo. Targets come from the effect's own

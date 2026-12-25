@@ -804,6 +804,9 @@ let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
 ;;
 
+(* A factor on damage dealt changes it: positive, finite and not 1 *)
+let damage_factor x = Float.is_finite x && x > 0. && x <> 1.
+
 (* A stack's per-position magnitudes name at least one stack *)
 let validate_stack_magnitudes (x : float list option) =
   Option.fold ~none:true ~some:(fun l -> list_min_length 1 l && List.for_all Float.is_finite l) x
@@ -839,7 +842,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ | `DamageDealt _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)

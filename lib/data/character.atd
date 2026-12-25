@@ -236,7 +236,7 @@ type character =
     (* true: the character fights but never leaves its place: it is placed exactly, never walks and is not pushed,
        pulled or carried (a structure never does either, and has no brain). Absent = false. *)
     ?rooted: bool option;
-    (* Of a [rooted] character only, one of its [skills]: what it casts at an enemy that is casting (one whose cast shows a
+    (* Of a [rooted] character that something calls only (Called_check), one of its [skills]: what it casts at an enemy that is casting (one whose cast shows a
        bar, or who holds a channel), the nearest in reach, before it attacks anybody else. Absent = nothing. *)
     ?at_casters: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Skill">;
     (* true, of a [rooted] character only: nothing from outside the room it stands in reaches it, harm or help (it cannot
