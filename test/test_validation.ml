@@ -877,13 +877,16 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled ?doorways () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways ?max_alive ?group ?health_share ?damage_share () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
       position_offset = make_vector3 0. 0. 0.;
       lifetime;
-      max_alive = None;
+      max_alive;
+      group;
+      health_share;
+      damage_share;
       controlled;
       along = None; renews = None; doorways; under = None }
   ;;
@@ -908,7 +911,16 @@ module SummonControlValidationTests = struct
     check bool "in the doorways for a while" true (validate_summon_control (summon ~doorways:true ~lifetime:5. ()));
     check bool "in the doorways for good" false (validate_summon_control (summon ~doorways:true ()));
     check bool "in the doorways and steered" false
-      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()))
+      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()));
+    check bool "one of a group" true (validate_summon_control (summon ~max_alive:1 ~group:"sentry" ()));
+    check bool "a group nobody counts" false (validate_summon_control (summon ~group:"sentry" ()));
+    check bool "a group without a name" false (validate_summon_control (summon ~max_alive:1 ~group:"" ()));
+    let shares ?health_share ?damage_share () = validate_summon_control (summon ?health_share ?damage_share ()) in
+    check bool "with shares of its summoner" true (shares ~health_share:0.4 ~damage_share:0. ());
+    check bool "a share of the Health alone" false (shares ~health_share:0.4 ());
+    check bool "a share of the damage alone" false (shares ~damage_share:0.5 ());
+    check bool "no Health" false (shares ~health_share:0. ~damage_share:0.5 ());
+    check bool "less than no damage" false (shares ~health_share:0.4 ~damage_share:(-0.1) ())
   ;;
 end
 
@@ -2616,6 +2628,16 @@ module NestValidationTests = struct
     check bool "full" false (goo (Some 1.));
     check bool "constant speed" true (speed 0.);
     check bool "negative slope" false (speed (-0.1));
+    let pace f = balance_ok { Test_fixtures.minimal_balance with director = f Test_fixtures.minimal_director_pacing } in
+    check bool "the shipped pace" true (pace Fun.id);
+    check bool "a level takes time" false (pace (fun p -> { p with minutes_per_level = 0. }));
+    check bool "later levels never come faster" false (pace (fun p -> { p with level_slowdown = 1. }));
+    check bool "a monster costs a credit" false (pace (fun p -> { p with cost_unit = 0.5 }));
+    check bool "a wave holds a monster" false (pace (fun p -> { p with wave_max = 0 }));
+    check bool "a fixed gap" true (pace (fun p -> { p with wave_gap_min_seconds = 30; wave_gap_max_seconds = 30 }));
+    check bool "a gap backwards" false (pace (fun p -> { p with wave_gap_min_seconds = 41 }));
+    check bool "no grace" true (pace (fun p -> { p with wave_grace_seconds = 0 }));
+    check bool "a wave needs an area" false (pace (fun p -> { p with wave_area_radius = 0. }));
     check bool "positive radius" true (roam 13.);
     check bool "zero radius" false (roam 0.)
   ;;

@@ -22,6 +22,7 @@ let finite_if_some = Option.fold ~none:true ~some:(fun (x : float) -> Float.is_f
 
 (* A wedge turned by nothing is not turned *)
 let turned_if_some = Option.fold ~none:true ~some:(fun x -> x <> 0. && float_between (-180.) 180. x)
+let float_min_exclusive min (x : float) = Float.is_finite x && min < x
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
 let string_max_length max s = String.length s <= max
@@ -70,6 +71,9 @@ let validate_hero_look (look : Balance_t.hero_look) =
 
 (* The AttackSpeed limits: the lowest above 0 and below the highest *)
 let validate_attack_speed (a : Balance_t.attack_speed) = float_positive a.min && Float.is_finite a.max && a.min < a.max
+
+(* The gap between two waves is drawn between its two ends, so the shorter comes first. *)
+let validate_director_pacing (p : Balance_t.director_pacing) = p.wave_gap_min_seconds <= p.wave_gap_max_seconds
 
 (* Diminishing steps: at least one, each in [0, 1], none larger than the one before it *)
 let validate_diminishing_steps steps =
@@ -182,10 +186,21 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
+(* What a summon takes from its summoner: some of its Health, and a share of its weapon's blow *)
+let summon_shares_ok ~health ~damage = float_positive health && float_min 0. damage
+
 (* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
-   steers, counts or aims *)
+   steers, counts or aims. A group is there to be counted, so it has a name and a [max_alive]. The two shares of the
+   summoner come together *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
   let controlled = node.controlled = Some true in
+  (match node.health_share, node.damage_share with
+   | None, None -> true
+   | Some health, Some damage -> summon_shares_ok ~health ~damage
+   | Some _, None | None, Some _ -> false)
+  &&
+  Option.fold ~none:true ~some:(fun group -> group <> "" && Option.is_some node.max_alive) node.group
+  &&
   if node.doorways = Some true
   then
     Option.is_some node.lifetime && (not controlled) && Option.is_none node.max_alive && Option.is_none node.along
@@ -856,8 +871,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
 let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
   float_positive summon.lifetime
-  && float_positive summon.health_share
-  && float_min 0. summon.damage_share
+  && summon_shares_ok ~health:summon.health_share ~damage:summon.damage_share
   && int_min 1 summon.max_alive
   && Option.fold ~none:true ~some:float_positive summon.seek
 ;;
