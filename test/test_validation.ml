@@ -982,8 +982,7 @@ module InterruptNodeValidationTests = struct
       name = "interrupt";
       target_mechanic = selected;
       target = `Enemy;
-      on_interrupt;
-      blocked_by = None
+      on_interrupt
     }
   ;;
 
@@ -1001,25 +1000,12 @@ module InterruptNodeValidationTests = struct
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
   ;;
-
-  (* [blocked_by] names a status (fey-rs#51) *)
-  let test_blocked_by_names_a_status () =
-    let valid blocked_by =
-      Data.Skill_v.validate_skill_action_interrupt_node [] { (node None) with blocked_by } = None
-    in
-    check bool "absent" true (valid None);
-    check bool "a status" true (valid (Some (make_entity_reference ~entity_type:`Status ())));
-    check bool "a skill" false (valid (Some (make_entity_reference ~entity_type:`Skill ())))
-  ;;
 end
 
 let interrupt_node_validation_tests =
   [ ( "validate_interrupt_node",
       `Quick,
-      InterruptNodeValidationTests.test_validate_interrupt_node );
-    ( "interrupt blocked_by names a status",
-      `Quick,
-      InterruptNodeValidationTests.test_blocked_by_names_a_status )
+      InterruptNodeValidationTests.test_validate_interrupt_node )
   ]
 ;;
 
@@ -1168,7 +1154,7 @@ module PresentationValidationTests = struct
     let cone : skill_action_node_internal =
       `Interrupt
         { skill_action_node_type = `Interrupt; name = "arc"; target = `Enemy;
-          presentation_roles = Some [ `Preview ]; on_interrupt = None; blocked_by = None;
+          presentation_roles = Some [ `Preview ]; on_interrupt = None;
           target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; turned = None }
         }
     in
@@ -3225,7 +3211,7 @@ module TriggerValidationTests = struct
     List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
       [`Hit; `Crit; `Kill; `DamageTaken];
     List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
-      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block];
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Overheal; `Block; `Interrupt];
     check bool "one per kind" true (validate_prefix p);
     check bool "missing" false (validate_prefix { p with families = rest });
     check bool "duplicate instead of another kind" false

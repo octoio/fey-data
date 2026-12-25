@@ -23,6 +23,7 @@ type trigger_on =
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Overheal       (* the owner healed past max health; amount = the overheal; other = the receiver *)
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
+  | Interrupt      (* the owner's skill or status ended a cast or channel of another: an Interrupt node, a stun, a silence, a forced move (fey-rs#972); other = the one interrupted *)
   ]
 
 (* How "other" must relate to the owner for the trigger to be considered *)
