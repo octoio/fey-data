@@ -1556,6 +1556,13 @@ let validate_layer_id (id : string) =
   && not (String.starts_with ~prefix:"." id || String.ends_with ~suffix:"." id)
 ;;
 
+(* The element an item shows on itself (visual.atd): every kind but Physical has a look *)
+let validate_shown_element (element : Effect_t.damage_kind option) =
+  match element with
+  | Some `Physical -> false
+  | None | Some _ -> true
+;;
+
 let validate_layer_id_if_some (id : string option) =
   Option.fold ~none:true ~some:validate_layer_id id
 ;;

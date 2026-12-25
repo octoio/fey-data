@@ -1177,6 +1177,13 @@ let ground_validation_tests =
 
 
 module PresentationValidationTests = struct
+  let test_shown_element () =
+    check bool "an item with no element" true (validate_shown_element None);
+    check bool "fire" true (validate_shown_element (Some `Fire));
+    check bool "lightning" true (validate_shown_element (Some `Lightning));
+    check bool "physical has no look" false (validate_shown_element (Some `Physical))
+  ;;
+
   let test_layer_id () =
     check bool "family" true (validate_layer_id "body_green");
     check bool "item layer" true (validate_layer_id "chest.strappedleathertunic");
@@ -1415,6 +1422,7 @@ end
 
 let presentation_validation_tests =
   [ "validate_layer_id", `Quick, PresentationValidationTests.test_layer_id;
+    "validate_shown_element", `Quick, PresentationValidationTests.test_shown_element;
     "directional preview", `Quick, PresentationValidationTests.test_directional_preview;
     "presentation sources", `Quick, PresentationValidationTests.test_presentation;
     "presentation keys", `Quick, PresentationValidationTests.test_presentation_keys;
