@@ -617,8 +617,7 @@ let minimal_status =
     kind = None;
     cannot_be_cleansed = None;
     fixed_strength = None;
-    duration = None
-  }
+    duration = None; death_casts = None }
 ;;
 
 let minimal_status_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -695,7 +694,7 @@ let minimal_character =
     character_type = `Adventurer;
     variant = None;
     body_radius = None;
-    summon_immune = None;
+    closed = None;
     summon_uses_own_faction = None;
     faction = None;
     vision_range = 1.0;
@@ -741,8 +740,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None
-  }
+    kill_xp_share = None; rota = None; rooted = None; own_room_only = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -1208,7 +1206,8 @@ let minimal_anchor_merchant keeper : Data.Anchor_t.anchor_merchant =
     sell_fraction = 0.2;
     commission_price = 1;
     stock = { size = 1; rarity = weights; kinds = { equipment = 1; weapon = 1 } };
-    showcase = { rarity = weights }
+    showcase = { rarity = weights };
+    grateful = { extra_stock = 2; discount = 0.1 }
   }
 ;;
 

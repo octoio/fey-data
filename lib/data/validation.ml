@@ -13,10 +13,15 @@ let float_share (x : float) = float_positive x && x <= 1.
 
 (* An open share: above 0 and below 1 *)
 let float_open_share (x : float) = float_positive x && x < 1.
+let float_share_below_one (x : float) = x = 0. || float_open_share x
 
 (* An XP chart whose every number is above 0 *)
 let positive_xp_chart (c : xp_chart) = c.base >= 1 && float_positive c.increment && float_positive c.growth
 let float_between min max (x : float) = float_min min x && float_max max x
+let finite_if_some = Option.fold ~none:true ~some:(fun (x : float) -> Float.is_finite x)
+
+(* A wedge turned by nothing is not turned *)
+let turned_if_some = Option.fold ~none:true ~some:(fun x -> x <> 0. && float_between (-180.) 180. x)
 let string_starts_with prefix s = String.starts_with ~prefix s
 let string_ends_with suffix s = String.ends_with ~suffix s
 let string_max_length max s = String.length s <= max
@@ -149,11 +154,14 @@ let validate_start_drains (drains : Quest_t.quest_action_start_drains) =
        [ drains.wake_radius; drains.call_reach; drains.flank_reach; drains.flank_min_gap ]
 ;;
 
-(* A controlled summon is steered for its lifetime, so it needs one *)
+(* A controlled summon is steered for its lifetime, so it needs one; so do the ones in the doorways, which nobody
+   steers, counts or aims *)
 let validate_summon_control (node : Skill_t.skill_action_summon_node) =
-  match node.controlled with
-  | Some true -> Option.is_some node.lifetime
-  | Some false | None -> true
+  let controlled = node.controlled = Some true in
+  if node.doorways = Some true
+  then
+    Option.is_some node.lifetime && (not controlled) && Option.is_none node.max_alive && Option.is_none node.along
+  else (not controlled) || Option.is_some node.lifetime
 ;;
 
 (* A dash or a retreat needs a length and a duration; the instant moves take none *)
@@ -178,6 +186,9 @@ let validate_projectile_arc (p : Projectile_t.projectile_arc) = p.flight_time <=
 
 (* A beam never ends by itself (its channel ends it): nodes at its end would never run *)
 let validate_projectile_beam (p : Projectile_t.projectile_beam) = p.on_end = []
+
+(* A closing ring draws in, and like a beam never ends by itself *)
+let validate_projectile_closing (p : Projectile_t.projectile_closing) = p.until < p.from
 
 (* A ring of shots: two at least (one is a plain shot), few enough that a client keeps the mark of each *)
 let validate_ring = function
@@ -679,6 +690,14 @@ let validate_self_effects (effects : Effect_t.status_effect list) =
        effects
 ;;
 
+let validate_self_effects_if_some = Option.fold ~none:true ~some:validate_self_effects
+
+let validate_closing_in (c : Character_t.closing_in) = c.until < c.from
+
+(* A ring's hole is smaller than the ring *)
+let validate_circle (c : Effect_t.effect_target_mechanic_circle) =
+  Option.fold ~none:true ~some:(fun inner -> inner < c.radius) c.inner
+
 (* A pack trait's below-health threshold is a fraction strictly between 0 and 1 *)
 let validate_low_health_below (x : float) = Float.is_finite x && x > 0. && x < 1.
 
@@ -763,7 +782,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -817,10 +836,7 @@ let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
    how long they go on, and effects that reach each enemy standing in it. No hit fired it, so none takes a share. *)
-let validate_patch (patch : Status_t.patch) =
-  let positive_if_some = Option.fold ~none:true ~some:float_positive in
-  (* The last pulse comes at [seconds]: a whole number of intervals, each a whole number of ticks (30 a second) *)
-  let whole x = Float.abs (x -. Float.round x) < 1e-6 in
+let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
   let at_the_enemy (m : Effect_t.effect_target_mechanic_internal) (target : Effect_t.effect_target) =
     match m with
     | `Selected _ -> target = `Enemy
@@ -837,6 +853,13 @@ let validate_patch (patch : Status_t.patch) =
     | None, Some s, None -> at_the_enemy s.target_mechanic s.target
     | _ -> false
   in
+  effects <> [] && List.for_all pulse effects
+;;
+
+let validate_patch (patch : Status_t.patch) =
+  let positive_if_some = Option.fold ~none:true ~some:float_positive in
+  (* The last pulse comes at [seconds]: a whole number of intervals, each a whole number of ticks (30 a second) *)
+  let whole x = Float.abs (x -. Float.round x) < 1e-6 in
   (match patch.when_ with
    | `Steps metres -> float_positive metres
    | `Death -> true)
@@ -846,8 +869,9 @@ let validate_patch (patch : Status_t.patch) =
       | Some every, Some seconds ->
         float_min 0.1 every && Float.is_finite seconds && seconds >= every && whole (every *. 30.) && whole (seconds /. every)
       | _ -> false)
-  && patch.effects <> []
-  && List.for_all pulse patch.effects
+  && if patch.shelter = Some true
+     then patch.effects = [] && Option.is_some patch.delay && patch.every = patch.seconds && Option.is_some patch.seconds
+     else validate_ground_pulse patch.effects
 ;;
 
 let trigger_key_regex = Re.Perl.compile_pat "^[a-zA-Z0-9_-]{3,64}$"
@@ -976,6 +1000,21 @@ let validate_prefix (rules : Balance_t.prefix_rules) =
        rules.families
 ;;
 
+(* A rota: one phase at least; the first has no threshold, each later one a smaller share than the one before *)
+let validate_rota = function
+  | None -> true
+  | Some ([] : Character_t.rota_phase list) -> false
+  | Some (first :: later) ->
+    let rec falling previous = function
+      | [] -> true
+      | (p : Character_t.rota_phase) :: rest ->
+        (match p.below with
+         | Some share -> share < previous && falling share rest
+         | None -> false)
+    in
+    Option.is_none first.below && falling 1. later
+;;
+
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
    fighter is no structure, nest, lurker or animal *)
@@ -997,8 +1036,14 @@ let validate_character_body (c : Character_t.character) =
   let hit_and_run_ok =
     (not (flag c.hit_and_run)) || (plain && (not (flag c.lurks)) && Option.is_none c.skittish)
   in
+  let rooted_ok =
+    (not (flag c.rooted))
+    || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
+  in
+  let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
+  let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

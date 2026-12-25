@@ -724,6 +724,28 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
          faction = Some `Folk;
          skills = [ Test_fixtures.minimal_entity_reference ] });
   let hit_and_run = Some true in
+  let rooted = Some true in
+  check bool "a rooted monster" true (ok { base with rooted; faction = Some `Wilds });
+  check bool "a rooted monster reached from its own room only" true
+    (ok { base with rooted; own_room_only = Some true; faction = Some `Wilds });
+  check bool "one that walks out of its room is reached from everywhere" false
+    (ok { base with own_room_only = Some true; faction = Some `Wilds });
+  check bool "a kill may pay nothing" true (Data.Validation.float_share_below_one 0.);
+  check bool "a kill that pays all of it says nothing" false (Data.Validation.float_share_below_one 1.);
+  check bool "a kill never costs XP" false (Data.Validation.float_share_below_one (-0.1));
+  check bool "a rooted structure is invalid" false (ok { base with rooted; structure = Some true });
+  check bool "a rooted hit-and-run monster is invalid" false (ok { base with rooted; hit_and_run });
+  let step : Data.Character_t.rota_step = { skill = Test_fixtures.minimal_entity_reference; pause = 1. } in
+  let phase below : Data.Character_t.rota_phase = { below; opening = []; cycle = [ step ] } in
+  check bool "a structure casts no rota" false
+    (ok { base with rota = Some [ phase None ]; structure = Some true });
+  check bool "a rota of one phase" true (validate_rota (Some [ phase None ]));
+  check bool "a rota with falling thresholds" true
+    (validate_rota (Some [ phase None; phase (Some 0.5); phase (Some 0.2) ]));
+  check bool "a rota without a phase" false (validate_rota (Some []));
+  check bool "a first phase with a threshold" false (validate_rota (Some [ phase (Some 0.5) ]));
+  check bool "a later phase without one" false (validate_rota (Some [ phase None; phase None ]));
+  check bool "thresholds that rise" false (validate_rota (Some [ phase None; phase (Some 0.2); phase (Some 0.5) ]));
   check bool "a hit-and-run monster" true (ok { base with hit_and_run; faction = Some `Wilds });
   check bool "a hit-and-run structure is invalid" false (ok { base with hit_and_run; structure = Some true });
   check bool "a hit-and-run lurker is invalid" false (ok { base with hit_and_run; lurks = Some true });
@@ -883,7 +905,7 @@ let achievement_validation_tests =
 ;;
 
 module SummonControlValidationTests = struct
-  let summon ?lifetime ?controlled () : Data.Skill_t.skill_action_summon_node =
+  let summon ?lifetime ?controlled ?doorways () : Data.Skill_t.skill_action_summon_node =
     { skill_action_node_type = `Summon;
       name = "summon";
       summon_entity = make_entity_reference ~entity_type:`Character ();
@@ -891,8 +913,7 @@ module SummonControlValidationTests = struct
       lifetime;
       max_alive = None;
       controlled;
-      along = None
-    }
+      along = None; renews = None; doorways; under = None }
   ;;
 
   let test_validate_summon_control () =
@@ -911,7 +932,11 @@ module SummonControlValidationTests = struct
       bool
       "uncontrolled without a lifetime"
       true
-      (validate_summon_control (summon ~controlled:false ()))
+      (validate_summon_control (summon ~controlled:false ()));
+    check bool "in the doorways for a while" true (validate_summon_control (summon ~doorways:true ~lifetime:5. ()));
+    check bool "in the doorways for good" false (validate_summon_control (summon ~doorways:true ()));
+    check bool "in the doorways and steered" false
+      (validate_summon_control (summon ~doorways:true ~controlled:true ~lifetime:5. ()))
   ;;
 end
 
@@ -999,7 +1024,7 @@ module InterruptNodeValidationTests = struct
          (node
             (Some
                (status_on
-                  (`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+                  (`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None })
                   ()))));
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
@@ -1129,8 +1154,7 @@ module PresentationValidationTests = struct
         { skill_action_node_type = `Parallel;
           name = "group";
           children = [ preview; nested ];
-          loop = 1
-        }
+          loop = 1; pick = None }
     in
     check bool "one preview" true (validate_skill (skill `Position nested));
     check bool "nested duplicate" false (validate_skill (skill `Position group));
@@ -1140,7 +1164,7 @@ module PresentationValidationTests = struct
       `Status
         { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
           status_effect =
-            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }; target = `Enemy;
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None }; target = `Enemy;
               durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
               status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
             }
@@ -1159,7 +1183,7 @@ module PresentationValidationTests = struct
                    status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
              }))
     in
-    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10 } in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10; inner = None; floor = None } in
     check bool "a status on the marked ground" true (zone `Position circle);
     check bool "a status on the selected ally draws no ground" false
       (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));
@@ -1173,19 +1197,19 @@ module PresentationValidationTests = struct
       `Interrupt
         { skill_action_node_type = `Interrupt; name = "arc"; target = `Enemy;
           presentation_roles = Some [ `Preview ]; on_interrupt = None; blocked_by = None;
-          target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; behind = None }
+          target_mechanic = `Cone { mechanic_type = `Cone; radius = 3.; hit_count = 1; angle = 60.; turned = None }
         }
     in
     let circle radius : skill_action_node_internal =
       `Cleanse
         { skill_action_node_type = `Cleanse; name = "field"; target = `Ally;
-          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1 }
+          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None }
         }
     in
     let valid children =
       let base = Test_fixtures.minimal_skill in
       let child : skill_action_node_internal =
-        `Parallel { skill_action_node_type = `Parallel; name = "group"; children; loop = 1 }
+        `Parallel { skill_action_node_type = `Parallel; name = "group"; children; loop = 1; pick = None }
       in
       validate_skill { base with target_type = `None; execution_root = { base.execution_root with child } }
     in
@@ -1414,7 +1438,8 @@ module ProjectileKindValidationTests = struct
       on_end;
       vfx = None;
       range = 10.;
-      width = 0.8
+      width = 0.8;
+      melts = None
     }
   ;;
 
@@ -1439,6 +1464,29 @@ module ProjectileKindValidationTests = struct
     check bool "a beam with nodes at its end" false (validate_projectile_beam (beam ~on_end:[ status ]))
   ;;
 
+  (* A ring closes in: it starts farther out than it ends *)
+  let test_closing_ring () =
+    let ring from until gap : Data.Projectile_t.projectile_closing =
+      { metadata = { Data.Common_t.title = "t"; description = "d" };
+        projectile_type = `Closing;
+        model;
+        spawn_offset = make_vector3 0. 0. 0.;
+        max_hit_count = 1;
+        on_impact = [];
+        vfx = None;
+        from;
+        until;
+        width = 1.;
+        gap;
+        melts = Some true
+      }
+    in
+    let valid p = Data.Projectile_v.validate_projectile_closing [] p = None in
+    check bool "a ring that closes" true (valid (ring 17. 2.5 45.));
+    check bool "a ring that opens" false (valid (ring 2.5 17. 45.));
+    check bool "a ring without a gap" false (valid (ring 17. 2.5 0.))
+  ;;
+
   let test_kinds () =
     let shot = straight ~lifetime:1.5 ~speed:20. ~max_range:18. in
     let valid levels = validate_projectile_straight { shot with extra_hits_from_levels = levels } in
@@ -1459,13 +1507,14 @@ end
 
 let projectile_kind_validation_tests =
   [ "validate_projectile_kinds", `Quick, ProjectileKindValidationTests.test_kinds;
-    "a beam has no end", `Quick, ProjectileKindValidationTests.test_beam_has_no_end
+    "a beam has no end", `Quick, ProjectileKindValidationTests.test_beam_has_no_end;
+    "a closing ring", `Quick, ProjectileKindValidationTests.test_closing_ring
   ]
 ;;
 
 module ChannelValidationTests = struct
   let channel ?(pulse_interval = 0.5) ?(pulse_cost = 1) ?(turn_rate = 120.) ?duration () : Data.Skill_t.skill_channel =
-    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None }
+    { track_target = None; pulse_interval; pulse_cost; turn_rate; duration; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
   ;;
 
   let valid c = Data.Skill_v.validate_skill_channel [] c = None
@@ -1523,7 +1572,7 @@ module ChannelValidationTests = struct
           { base.execution_root with
             child =
               `Parallel
-                { skill_action_node_type = `Parallel; name = "root"; loop = 1; children }
+                { skill_action_node_type = `Parallel; name = "root"; loop = 1; children; pick = None }
           }
       }
     in
@@ -1672,7 +1721,7 @@ module ReviveHitValidationTests = struct
       false
       (validate_hit_effect
          (effect
-            ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+            ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None })
             [ scaler 50. ]));
     check
       bool
@@ -1829,7 +1878,7 @@ module ReviveHitValidationTests = struct
   ;;
 
   let circle : Data.Effect_t.effect_target_mechanic_internal =
-    `Circle { mechanic_type = `Circle; hit_count = 9; radius = 4. }
+    `Circle { mechanic_type = `Circle; hit_count = 9; radius = 4.; inner = None; floor = None }
   ;;
 
   let test_gather () =
@@ -1849,7 +1898,7 @@ module ReviveHitValidationTests = struct
     let hit ?along mechanic : skill_action_node_internal =
       `Hit
         { combo_summary = None; presentation_roles = None; strike_cue = None; zone = None; subdued_impact = None;
-          skill_action_node_type = `Hit; name = "burst"; along;
+          skill_action_node_type = `Hit; name = "burst"; along; once = None;
           hit_effect = effect ~hit_type:`Damage ~target:`Enemy ~mechanic [ scaler 5. ]
         }
     in
@@ -1866,7 +1915,7 @@ module ReviveHitValidationTests = struct
         { skill_action_node_type = `Animation; name = "wave"; show_progress = false; duration = 1.; animations = [ "A" ] }
     in
     let cone : Data.Effect_t.effect_target_mechanic_internal =
-      `Cone { mechanic_type = `Cone; hit_count = 1; radius = 3.; angle = 60.; behind = None }
+      `Cone { mechanic_type = `Cone; hit_count = 1; radius = 3.; angle = 60.; turned = None }
     in
     let ok child = validate_trap_node (trap child) in
     check bool "a circle" true (ok (hit circle));
@@ -1896,7 +1945,8 @@ module ReviveHitValidationTests = struct
       { skill_action_node_type = `Hit; presentation_roles = None; zone = None; subdued_impact = None; combo_summary = None; strike_cue = None;
         name;
         hit_effect = effect [ scaler 50. ];
-        along = None
+        along = None;
+      once = None
       }
   ;;
 
@@ -1994,7 +2044,7 @@ module EnrageValidationTests = struct
       false
       (validate_self_effects
          [ effect
-             ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+             ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None })
              ()
          ])
   ;;
@@ -2080,7 +2130,7 @@ module PackTraitValidationTests = struct
   let test_effect_not_on_self () =
     let circle =
       EnrageValidationTests.effect
-        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1. })
+        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None })
         ()
     in
     check bool "a renewed effect on Self" true (valid (trait ~renew:{ every = 8.; effects = [ self_effect ] } ()));
@@ -2408,18 +2458,28 @@ let curse_validation_tests =
 ;;
 
 module ConeAndBurstValidationTests = struct
-  let cone ?behind angle radius : Data.Effect_t.effect_target_mechanic_cone =
-    { mechanic_type = `Cone; hit_count = 1; radius; angle; behind }
+  let cone ?turned angle radius : Data.Effect_t.effect_target_mechanic_cone =
+    { mechanic_type = `Cone; hit_count = 1; radius; angle; turned }
   ;;
 
   let valid c = Data.Effect_v.validate_effect_target_mechanic_cone [] c = None
 
   let test_cone () =
-    check bool "a rear arc" true (valid (cone ~behind:true 160. 3.5));
+    check bool "a rear arc" true (valid (cone ~turned:180. 160. 3.5));
+    check bool "turned to the left" true (valid (cone ~turned:(-75.) 38. 3.5));
+    check bool "turned by nothing" false (valid (cone ~turned:0. 38. 3.5));
+    check bool "turned past the back" false (valid (cone ~turned:181. 38. 3.5));
     check bool "a full circle" true (valid (cone 360. 3.));
     check bool "no opening" false (valid (cone 0. 3.));
     check bool "over a full circle" false (valid (cone 361. 3.));
     check bool "a negative reach" false (valid (cone 90. (-1.)))
+  ;;
+
+  let test_ring () =
+    let circle inner = validate_circle { mechanic_type = `Circle; hit_count = 1; radius = 5.; inner; floor = None } in
+    check bool "a whole circle" true (circle None);
+    check bool "a ring" true (circle (Some 3.));
+    check bool "a hole as wide as the circle" false (circle (Some 5.))
   ;;
 
   let test_break_burst () =
@@ -2475,6 +2535,7 @@ end
 
 let cone_and_burst_validation_tests =
   [ "cone", `Quick, ConeAndBurstValidationTests.test_cone;
+    "a ring on the ground", `Quick, ConeAndBurstValidationTests.test_ring;
     "break_burst", `Quick, ConeAndBurstValidationTests.test_break_burst;
     "fixed_strength", `Quick, ConeAndBurstValidationTests.test_fixed_strength;
     "keeps_through_death", `Quick, ConeAndBurstValidationTests.test_keeps_through_death
@@ -2698,9 +2759,27 @@ module MerchantKeeperTests = struct
     check bool "a character keeps the shop" true (valid (make_entity_reference ~entity_type:`Character ~key:"TheMerchant" ()));
     check bool "an item does not" false (valid (make_entity_reference ~entity_type:`Equipment ~key:"TheMerchant" ()))
   ;;
+
+  (* fey-rs H201 of #565: the grateful terms of a won escort are data, a count and a share *)
+  let test_grateful () =
+    let keeper = make_entity_reference ~entity_type:`Character ~key:"TheMerchant" () in
+    let with_grateful extra_stock discount =
+      Data.Anchor_v.validate_anchor_merchant
+        []
+        { (Test_fixtures.minimal_anchor_merchant keeper) with grateful = { extra_stock; discount } }
+      = None
+    in
+    check bool "two more pieces, a tenth off" true (with_grateful 2 0.1);
+    check bool "nothing more" true (with_grateful 0 0.);
+    check bool "fewer pieces is refused" false (with_grateful (-1) 0.1);
+    check bool "a discount over the whole price is refused" false (with_grateful 2 1.5);
+    check bool "a negative discount is refused" false (with_grateful 2 (-0.1))
+  ;;
 end
 
-let merchant_keeper_tests = [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper ]
+let merchant_keeper_tests =
+  [ "keeper is a character", `Quick, MerchantKeeperTests.test_keeper;
+    "grateful terms are a count and a share", `Quick, MerchantKeeperTests.test_grateful ]
 
 module ChestTests = struct
   let chest ?(guard_type = `Anchor) min_quality : Data.Anchor_t.anchor_chest =
@@ -3007,7 +3086,7 @@ module TriggerValidationTests = struct
   let test_validate_patch () =
     let pulse = { hit_only with hit = None; status = Some burn } in
     let patch : Data.Status_t.patch =
-      { when_ = `Death; radius = 3.; delay = None; every = None; seconds = None; effects = [ pulse ]; vfx = "fire/zone" }
+      { when_ = `Death; radius = 3.; delay = None; every = None; seconds = None; effects = [ pulse ]; vfx = "fire/zone"; shelter = None }
     in
     let ok name patch = check bool name true (validate_patch patch) in
     let refused name patch = check bool name false (validate_patch patch) in
@@ -3028,7 +3107,7 @@ module TriggerValidationTests = struct
       { patch with
         effects =
           [ { pulse with
-              status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4. } }
+              status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4.; inner = None; floor = None } }
             } ]
       };
     refused "an echo"
@@ -3036,7 +3115,22 @@ module TriggerValidationTests = struct
     refused "a skill"
       { patch with
         effects = [ { pulse with status = None; skill = Some (make_entity_reference ~entity_type:`Skill ()) } ]
-      }
+      };
+    let shelter = { patch with effects = []; shelter = Some true; delay = Some 3.; every = Some 8.; seconds = Some 8. } in
+    ok "a shelter" shelter;
+    refused "a shelter that hurts" { shelter with effects = [ pulse ] };
+    refused "a shelter that never sets" { shelter with delay = None };
+    refused "a shelter without an end" { shelter with every = None; seconds = None }
+  ;;
+
+  let test_validate_closing_in () =
+    let effects = [ { hit_only with hit = None; status = Some burn } ] in
+    let floor : Data.Character_t.closing_in = { from = 18.; until = 4.; over = 60.; every = 1.; effects; vfx = "fire/zone" } in
+    let valid c = Data.Character_v.validate_closing_in [] c = None in
+    check bool "from the walls inwards" true (valid floor);
+    check bool "outwards" false (valid { floor with until = 20. });
+    check bool "without effect" false (valid { floor with effects = [] });
+    check bool "in no time" false (valid { floor with over = 0. })
   ;;
 
   let test_validate_trigger () =
@@ -3108,7 +3202,7 @@ module TriggerValidationTests = struct
         hit =
           Some
             { hit_effect with
-              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2. }
+              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2.; inner = None; floor = None }
             }
       }
     in
@@ -3205,6 +3299,7 @@ let trigger_validation_tests =
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
+    ("validate_closing_in", `Quick, TriggerValidationTests.test_validate_closing_in);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
     ("trigger texts", `Quick, TriggerValidationTests.test_trigger_texts);
     ("validate_triggers", `Quick, TriggerValidationTests.test_validate_triggers)

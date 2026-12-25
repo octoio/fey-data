@@ -4,6 +4,7 @@ type vector3 <ocaml from="Common"> = abstract
 type entity_reference <ocaml from="Common"> = abstract
 type stat_sheet <ocaml from="Stat"> = abstract
 type status_effect <ocaml from="Effect"> = abstract
+type trigger_effect <ocaml from="Trigger"> = abstract
 type visual_layer <ocaml from="Visual"> = abstract
 
 type character_type = 
@@ -40,12 +41,44 @@ type character_variant =
   { scale: vector3;
   }
 
+(* The floor round a monster goes bad from the walls inwards: what is farther from it than a line that draws in from
+   [from] to [until] metres in [over] seconds, and stays there. Every [every] seconds each enemy of the monster beyond
+   the line, in the monster's room, takes [effects] (each aimed at the Selected Enemy). *)
+type closing_in = {
+  from: float <ocaml valid="Validation.float_positive">;
+  until: float <ocaml valid="Validation.float_positive">;
+  over: float <ocaml valid="Validation.float_positive">;
+  every: float <ocaml valid="Validation.float_min 0.1">;
+  effects: trigger_effect list <ocaml valid="Validation.validate_ground_pulse">;
+  (* the area effect shown on the ground (see vfx.atd) *)
+  vfx: string <ocaml valid="Validation.vfx_key">;
+} <ocaml valid="Validation.validate_closing_in">
+
 (* A monster that gets angrier the longer a fight lasts: [after] seconds after it entered combat, the
    [effects] are applied to it (each one must target [Self]; the monster is also the source), and they end when
    the fight does. Absent = no enrage timer. *)
 type enrage = {
   after: float <ocaml valid="Validation.float_min 1.">;
   effects: status_effect list <ocaml valid="Validation.validate_self_effects">;
+  (* The room closes in from then on, see [closing_in]; absent = it does not *)
+  ?closing_in: closing_in option;
+}
+
+(* What a monster casts in its fight, in order, at nobody in particular: the first phase from the start, a later one from
+   the moment its Health falls below its [below]. A phase casts its [opening] once, then its [cycle] round and round; a
+   step waits until its skill is ready and the one before is over (its channel too), then [pause] seconds go by before
+   the next. A step the rules refuse is left out. It starts anew with every fight. In the pauses the monster strikes
+   with its auto attack whoever stands in reach. *)
+type rota_step = {
+  skill: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  pause: float <ocaml valid="Validation.float_min 0.">;
+}
+
+type rota_phase = {
+  (* the first phase has none, each later one a smaller share than the one before *)
+  ?below: float option <ocaml valid="Validation.share_if_some">;
+  opening: rota_step list;
+  cycle: rota_step list <ocaml valid="Validation.list_min_length 1">;
 }
 
 (* The level cap of a character. [max_level] caps the character level: XP stops accruing there. Every level a player
@@ -117,7 +150,9 @@ type character =
     ?faction: faction option;
     (* Summons normally inherit the caster's faction and can be affected like other bodies. *)
     ?summon_uses_own_faction: bool option;
-    ?summon_immune: bool option;
+    (* true: nothing touches the character, harm or help, but what it does itself, unless it bears a status that opens
+       it ([Open], status.atd). Absent = false. *)
+    ?closed: bool option;
     (* The aggro radius in units: how far this character notices an enemy. Strictly positive. *)
     vision_range: float <ocaml valid="Validation.float_positive">;
     (* The skill the character attacks with when it has no weapon. Absent = no auto attack: only for what never
@@ -167,14 +202,16 @@ type character =
     ?level_growth: level_growth option;
     (* Normal (absent), Strong or Boss: drop tables gate and tilt their rewards by it *)
     ?rank: monster_rank option;
-    (* The share of a kill's XP this monster pays, for one of several bosses that are one fight's worth together;
-       absent = all of it *)
-    ?kill_xp_share: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_open_share">;
+    (* The share of a kill's XP this monster pays, for one of several bosses that are one fight's worth together; 0: a
+       part of another's fight, its kill pays nothing at all, no loot either. Absent = all of it *)
+    ?kill_xp_share: float option <ocaml valid="Option.fold ~none:true ~some:Validation.float_share_below_one">;
     (* What the director (fey-rs docs/systems/director.md) pays in credits to spawn this monster in a wave; absent =
        fey_core's [director::COST_UNIT]. The waves buy Normal monsters only: no Strong, Boss or nest. *)
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;
     (* Enrage timer, see [enrage] *)
     ?enrage: enrage option;
+    (* What it casts in a fight, phase by phase, see [rota_step]. Absent = its [skills] as its brain picks them *)
+    ?rota: rota_phase list option <ocaml valid="Validation.validate_rota">;
     (* true: the monster goes for whoever in reach carries a healing skill instead of the threat holder
        (a taunt still wins) *)
     ?hunts_healers: bool option;
@@ -196,6 +233,12 @@ type character =
        or charged) and takes no status; it only stands and takes damage. It shows a name and a health plate, no level.
        Absent = false. A plain flag, not a record like [nest]: it needs no field of its own (as [swims] and [lurks]). *)
     ?structure: bool option;
+    (* true: the character fights but never leaves its place: it is placed exactly, never walks and is not pushed,
+       pulled or carried (a structure never does either, and has no brain). Absent = false. *)
+    ?rooted: bool option;
+    (* true, of a [rooted] character only: nothing from outside the room it stands in reaches it, harm or help (it cannot
+       step out of a line through a doorway). A stage without rooms: no bound. Absent = false. *)
+    ?own_room_only: bool option;
     (* true: the character is background life: other characters walk through it (and it keeps apart from the other
        ambient bodies by the soft push), it has no name, shows a health bar only once hurt, has no mark on the small
        map, and takes its id from its own range so that it never renumbers the fight. Only Folk or Neutral (a monster

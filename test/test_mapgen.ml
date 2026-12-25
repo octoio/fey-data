@@ -531,7 +531,7 @@ let maze_spec : G.generator_spec =
       [ requirement `Entrance 1 1 `Small; requirement `Boss 1 1 `Small; requirement `Combat 4 5 `Small ];
     gates = None;
     pinned = None;
-    maze = Some { cells = 17; chamber = 3; loops = 0.15; loop_span = 10; dead_ends = range 15 25; patrol_circuits = 2; traps = None };
+    maze = Some { cells = 17; chamber = 3; centre = 5; loops = 0.15; loop_span = 10; dead_ends = range 15 25; patrol_circuits = 2; traps = None };
     slot_rooms = Some [ { slot = `Chest; role = Some `Boss }; { slot = `ChestGuard; role = Some `Boss } ]
   }
 ;;
