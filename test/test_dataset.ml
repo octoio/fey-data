@@ -823,6 +823,24 @@ let test_an_attack_sound_naming_no_sound_is_refused () =
     | _ -> fail "expected a character fixture")
 ;;
 
+let test_a_leave_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown leave sound fails reference validation" (fun sound ->
+    match minimal_character_entity_definition with
+    | `Character c ->
+      "data/json/grunt.character.json", `Character { c with entity = { c.entity with leave_sound = Some sound } }
+    | _ -> fail "expected a character fixture")
+;;
+
+let test_a_spread_sound_is_a_reference () =
+  let sound = { minimal_entity_reference with entity_type = `Sound; key = "Swipe"; id = "ownr:Sound:Swipe:1" } in
+  let effect : Data.Trigger_t.trigger_effect =
+    { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None;
+      spread = Some { scalers = []; sound = Some sound }; imbue = None; imbued = None; card_combo = None }
+  in
+  check int "the sound of a spread is one of the references of its trigger" 1
+    (List.length (Dataset.extract_entity_reference_from_trigger_effect effect))
+;;
+
 let test_a_call_sound_naming_no_sound_is_refused () =
   check_missing_sound_refused "the unknown call sound fails reference validation" (fun sound ->
     match minimal_character_entity_definition with
@@ -1473,7 +1491,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
       min_stacks = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None; label_skill = None; terminal = None;
-      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; card_combo = None } ] }
+      effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None } ] }
   in
   let owner =
     skill "O"
@@ -2820,6 +2838,7 @@ let strike_skill_definition key ~strikes ~hit_delay =
               gather = None;
               mana_on_hit = None;
               drain = None;
+              drain_to_summoner = None;
               kind = None;
               trigger_share = None
             };
@@ -2860,7 +2879,7 @@ let test_card_combo () =
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
         min_stacks; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; repeats = None;
         label_skill = None; terminal = None;
-        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; card_combo = Some true } ] }
+        effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = Some true } ] }
     in
     let owner =
       match minimal_skill_entity_definition with
@@ -3025,7 +3044,7 @@ let channel_skill_definition key ~beam_key ~cast_distance =
              target_type = `None;
              execution_root = { base.execution_root with child = node };
              cast_distance = { Data.Skill_t.max = cast_distance };
-             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; turns = None; hold_sound = None }
+             channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 120.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
            }
        }
         : Data.Entity_t.skill_entity_definition) )
@@ -3212,7 +3231,7 @@ let test_channel_pulses_through_one_beam_of_its_range () =
                 entity =
                   { minimal_skill with
                     target_type = `None;
-                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; turns = None; hold_sound = None }
+                    channel = Some { track_target = None; Data.Skill_t.pulse_interval = 0.5; pulse_cost = 1; turn_rate = 0.; duration = None; hold_animation = None; end_animation = None; hold_sound = None; turns = None }
                   }
               }
                : Data.Entity_t.skill_entity_definition) )
@@ -3966,6 +3985,10 @@ let dataset_tests =
       test_an_aggro_sound_naming_no_sound_is_refused;
     test_case "An attack sound naming no sound is refused" `Quick
       test_an_attack_sound_naming_no_sound_is_refused;
+    test_case "A leave sound naming no sound is refused" `Quick
+      test_a_leave_sound_naming_no_sound_is_refused;
+    test_case "A spread's sound is a reference of its trigger" `Quick
+      test_a_spread_sound_is_a_reference;
     test_case "A call sound naming no sound is refused" `Quick
       test_a_call_sound_naming_no_sound_is_refused;
     test_case

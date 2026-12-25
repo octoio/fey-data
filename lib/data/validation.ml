@@ -608,25 +608,37 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
   allowed n.child
 ;;
 
-let throws_trap (skill : Skill_t.skill) =
-  let rec has_trap (node : Skill_t.skill_action_node_internal) =
+let has_node wanted (skill : Skill_t.skill) =
+  let rec has (node : Skill_t.skill_action_node_internal) =
+    wanted node
+    ||
     match node with
-    | `Trap _ -> true
-    | `Sequence n -> List.exists has_trap n.children
-    | `Parallel n -> List.exists has_trap n.children
-    | `Requirement n -> has_trap n.child
+    | `Sequence n -> List.exists has n.children
+    | `Parallel n -> List.exists has n.children
+    | `Requirement n -> has n.child
     | _ -> false
   in
-  has_trap skill.execution_root.child
+  has skill.execution_root.child
 ;;
+
+let throws_trap = has_node (function `Trap _ -> true | _ -> false)
+let puts_a_status = has_node (function `Status _ -> true | _ -> false)
+let calls_a_body = has_node (function `Summon _ -> true | _ -> false)
 
 (* A trap is thrown at a point of the ground *)
 let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
 
-(* What shows on the one a trap holds needs a trap *)
-let held_effect_has_a_trap (skill : Skill_t.skill) =
+(* What shows on a body for as long as a status of the skill is on it needs a trap or a status *)
+let held_effect_has_a_hold (skill : Skill_t.skill) =
   match skill.vfx with
-  | Some { held = Some _; _ } -> throws_trap skill
+  | Some { held = Some _; _ } -> throws_trap skill || puts_a_status skill
+  | _ -> true
+;;
+
+(* What shows on a body that is called needs a skill that calls one *)
+let called_effect_has_a_body (skill : Skill_t.skill) =
+  match skill.vfx with
+  | Some { called = Some _; _ } -> calls_a_body skill
   | _ -> true
 ;;
 
@@ -641,7 +653,8 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
-  && held_effect_has_a_trap skill
+  && held_effect_has_a_hold skill
+  && called_effect_has_a_body skill
   && (skill.channel = None
       || (skill.target_type = `None && skill.walk_while_casting <> Some true))
 ;;
@@ -665,6 +678,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && effect.gather = None
     && effect.mana_on_hit = None
     && effect.drain = None
+    && effect.drain_to_summoner = None
   in
   (* A share already holds the firing hit's crit: the hit that carries it cannot crit again. *)
   let share_ok =
@@ -689,6 +703,7 @@ let validate_hit_effect (effect : Effect_t.hit_effect) =
     && (effect.gather = None || match effect.target_mechanic with `Circle _ -> true | _ -> false)
     && positive effect.mana_on_hit
     && drain_share effect.drain
+    && (Option.is_none effect.drain_to_summoner || Option.is_some effect.drain)
     && Option.fold ~none:true ~some:(fun f -> f >= 1. && f <= 5.) effect.from_behind
     && List.length (List.filter Option.is_some [ effect.knockback; effect.pull; effect.hook; effect.gather ]) <= 1
     && share_ok
@@ -790,6 +805,9 @@ let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   n >= 1 && n <= 4 && List.for_all (fun e -> curse_effect_changes e && curse_shells_named e) ranks
 ;;
 
+(* A factor on damage dealt changes it: positive, finite and not 1 *)
+let damage_factor x = Float.is_finite x && x > 0. && x <> 1.
+
 (* A stack's per-position magnitudes name at least one stack *)
 let validate_stack_magnitudes (x : float list option) =
   Option.fold ~none:true ~some:(fun l -> list_min_length 1 l && List.for_all Float.is_finite l) x
@@ -825,7 +843,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ | `DamageDealt _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -860,8 +878,12 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.skill
        ; Option.is_some effect.summon
        ; Option.is_some effect.echo
+       ; Option.is_some effect.spread
+       ; Option.is_some effect.imbue
        ])
   = 1
+  && (effect.imbued <> Some true
+      || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
 
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
@@ -874,6 +896,15 @@ let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
 
 let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
   float_min 0. echo.delay && float_positive echo.share
+;;
+
+(* A stack that ticks for nothing carries no wound *)
+let validate_trigger_spread (spread : Trigger_t.trigger_spread) = spread.scalers <> []
+
+let validate_trigger_imbue (imbue : Trigger_t.trigger_imbue) =
+  let ids = List.map (fun (r : Common_t.entity_reference) -> r.id) imbue.marks in
+  imbue.marks <> []
+  && List.length ids = List.length (List.sort_uniq compare ids)
 ;;
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
@@ -889,6 +920,9 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.exclude_other = None
     && e.summon = None
     && e.echo = None
+    && e.spread = None
+    && e.imbue = None
+    && e.imbued = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -945,13 +979,21 @@ let repeats_need_a_running_chain (trigger : Trigger_t.trigger) =
 (* An echo repeats the cast that raised the trigger, so only a finished cast has one; terminal: an echo starts no other *)
 let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
   List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.echo) trigger.effects
-  || (trigger.on = `CastFinish && trigger.terminal = Some true)
+  || (List.mem trigger.on [ `CastFinish; `SummonerCastFinish ] && trigger.terminal = Some true)
+;;
+
+(* Only a hit has others struck by the same blow, and only a finished cast has an element to leave *)
+let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
+  List.for_all
+    (fun (e : Trigger_t.trigger_effect) ->
+      (Option.is_none e.spread || trigger.on = `Hit) && (Option.is_none e.imbue || trigger.on = `CastFinish))
+    trigger.effects
 ;;
 
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
    filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
-   of another; a Death trigger aims at no Selected; an echo answers a finished cast *)
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -972,6 +1014,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
       || List.mem trigger.on [ `Kill; `EnemyDeath ])
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
+  && spread_and_imbue_have_their_event trigger
   && repeats_need_a_running_chain trigger
 ;;
 
@@ -995,13 +1038,15 @@ let stat_attribute (stat : Stat_t.stat_type) =
   | _ -> false
 ;;
 
-(* The keys of the triggers of one owner are unique *)
+(* The keys of the triggers of one owner are unique, and one with an imbued hit has the imbue that gives it its kind *)
 let validate_triggers (triggers : Trigger_t.trigger list option) =
   match triggers with
   | None -> true
   | Some triggers ->
     let keys = List.map (fun (t : Trigger_t.trigger) -> t.key) triggers in
+    let any what = List.exists (fun (t : Trigger_t.trigger) -> List.exists what t.effects) triggers in
     List.length keys = List.length (List.sort_uniq compare keys)
+    && ((not (any (fun e -> e.imbued = Some true))) || any (fun e -> Option.is_some e.imbue))
 ;;
 
 (* A trigger's card sentence: present and not blank *)
@@ -1059,7 +1104,7 @@ let validate_rota = function
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
-   fighter is no structure, nest, lurker or animal *)
+   fighter is no structure, nest, lurker or animal; what is cast at casters is a skill of a rooted character *)
 let validate_character_body (c : Character_t.character) =
   let flag = Option.value ~default:false in
   let side_ok faction = Option.fold ~none:true ~some:faction c.faction in
@@ -1083,9 +1128,16 @@ let validate_character_body (c : Character_t.character) =
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
   let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
+  let at_casters_ok =
+    Option.fold
+      ~none:true
+      ~some:(fun (skill : Common_t.entity_reference) ->
+        flag c.rooted && List.exists (fun (own : Common_t.entity_reference) -> own.id = skill.id) c.skills)
+      c.at_casters
+  in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && own_room_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && at_casters_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)
