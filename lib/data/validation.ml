@@ -860,8 +860,12 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.skill
        ; Option.is_some effect.summon
        ; Option.is_some effect.echo
+       ; Option.is_some effect.spread
+       ; Option.is_some effect.imbue
        ])
   = 1
+  && (effect.imbued <> Some true
+      || Option.fold ~none:false ~some:(fun (h : Effect_t.hit_effect) -> Option.is_none h.kind) effect.hit)
 ;;
 
 (* A trigger's summon lives for a while, has some Health, and at least one may stand *)
@@ -874,6 +878,15 @@ let validate_trigger_summon (summon : Trigger_t.trigger_summon) =
 
 let validate_trigger_echo (echo : Trigger_t.trigger_echo) =
   float_min 0. echo.delay && float_positive echo.share
+;;
+
+(* A stack that ticks for nothing carries no wound *)
+let validate_trigger_spread (spread : Trigger_t.trigger_spread) = spread.scalers <> []
+
+let validate_trigger_imbue (imbue : Trigger_t.trigger_imbue) =
+  let ids = List.map (fun (r : Common_t.entity_reference) -> r.id) imbue.marks in
+  imbue.marks <> []
+  && List.length ids = List.length (List.sort_uniq compare ids)
 ;;
 
 (* A patch on the ground: a positive stride, a delay that is one, pulses that repeat only with both their interval and
@@ -889,6 +902,9 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.exclude_other = None
     && e.summon = None
     && e.echo = None
+    && e.spread = None
+    && e.imbue = None
+    && e.imbued = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -948,10 +964,18 @@ let echo_answers_a_finished_cast (trigger : Trigger_t.trigger) =
   || (trigger.on = `CastFinish && trigger.terminal = Some true)
 ;;
 
+(* Only a hit has others struck by the same blow, and only a finished cast has an element to leave *)
+let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
+  List.for_all
+    (fun (e : Trigger_t.trigger_effect) ->
+      (Option.is_none e.spread || trigger.on = `Hit) && (Option.is_none e.imbue || trigger.on = `CastFinish))
+    trigger.effects
+;;
+
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, and min_stacks only with a status
    filter; skip_ticks only on the events a tick raises, skip_bosses and skip_summons only on the death
-   of another; a Death trigger aims at no Selected; an echo answers a finished cast *)
+   of another; a Death trigger aims at no Selected; an echo answers a finished cast, and so does an imbue; a spread answers a hit *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
   && float_between 0. 1. trigger.chance
@@ -972,6 +996,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
       || List.mem trigger.on [ `Kill; `EnemyDeath ])
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
+  && spread_and_imbue_have_their_event trigger
   && repeats_need_a_running_chain trigger
 ;;
 
@@ -995,13 +1020,15 @@ let stat_attribute (stat : Stat_t.stat_type) =
   | _ -> false
 ;;
 
-(* The keys of the triggers of one owner are unique *)
+(* The keys of the triggers of one owner are unique, and one with an imbued hit has the imbue that gives it its kind *)
 let validate_triggers (triggers : Trigger_t.trigger list option) =
   match triggers with
   | None -> true
   | Some triggers ->
     let keys = List.map (fun (t : Trigger_t.trigger) -> t.key) triggers in
+    let any what = List.exists (fun (t : Trigger_t.trigger) -> List.exists what t.effects) triggers in
     List.length keys = List.length (List.sort_uniq compare keys)
+    && ((not (any (fun e -> e.imbued = Some true))) || any (fun e -> Option.is_some e.imbue))
 ;;
 
 (* A trigger's card sentence: present and not blank *)

@@ -3001,7 +3001,7 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
@@ -3025,6 +3025,36 @@ module TriggerValidationTests = struct
       false
       (validate_trigger_effect
          { hit_only with skill = Some (make_entity_reference ~entity_type:`Skill ()) })
+  ;;
+
+  let test_validate_a_spread_and_an_imbue () =
+    let ok name = check bool name true and refused name = check bool name false in
+    let scaler : Data.Effect_t.effect_scaling = { base = 0.5; scaling = { min = 0.; max = 0. }; stat = `AttackPower } in
+    let mark key : Data.Common_t.entity_reference =
+      { (make_entity_reference ~entity_type:`Status ()) with key; id = "Octoio:Status:" ^ key ^ ":1" }
+    in
+    ok "a spread" (validate_trigger_spread { scalers = [ scaler ] });
+    refused "a spread that ticks for nothing" (validate_trigger_spread { scalers = [] });
+    ok "an imbue" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Frost" ] });
+    refused "no marks" (validate_trigger_imbue { marks = [] });
+    refused "a mark twice" (validate_trigger_imbue { marks = [ mark "Fire"; mark "Fire" ] });
+    let spread = { hit_only with hit = None; spread = Some { Data.Trigger_t.scalers = [ scaler ] } } in
+    let imbue = { hit_only with hit = None; imbue = Some { Data.Trigger_t.marks = [ mark "Fire" ] } } in
+    let imbued = { hit_only with imbued = Some true } in
+    refused "a hit and a spread" (validate_trigger_effect { spread with hit = hit_only.hit });
+    refused "a spread and an imbue" (validate_trigger_effect { spread with imbue = imbue.imbue });
+    ok "a hit of the mark's kind" (validate_trigger_effect imbued);
+    refused "the mark's kind and one of its own"
+      (validate_trigger_effect { imbued with hit = Some { hit_effect with kind = Some `Fire } });
+    refused "an imbued nothing" (validate_trigger_effect { spread with imbued = Some true });
+    ok "a hit spreads" (validate_trigger (trigger ~effects:[ spread ] `Hit));
+    refused "a kill spreads" (validate_trigger (trigger ~effects:[ spread ] `Kill));
+    let leaves = trigger ~key:"leaves" ~effects:[ imbue ] `CastFinish in
+    let strikes = trigger ~key:"strikes" ~effects:[ imbued ] `Hit in
+    ok "a finished cast imbues" (validate_trigger leaves);
+    refused "a started cast imbues" (validate_trigger { leaves with on = `CastStart });
+    ok "an imbued hit beside its imbue" (validate_triggers (Some [ leaves; strikes ]));
+    refused "an imbued hit with none" (validate_triggers (Some [ strikes ]))
   ;;
 
   let test_validate_a_summon_and_an_echo () =
@@ -3299,6 +3329,7 @@ let trigger_validation_tests =
     ( "validate_trigger_effect",
       `Quick,
       TriggerValidationTests.test_validate_trigger_effect );
+    ("a spread and an imbue", `Quick, TriggerValidationTests.test_validate_a_spread_and_an_imbue);
     ("a summon and an echo", `Quick, TriggerValidationTests.test_validate_a_summon_and_an_echo);
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
