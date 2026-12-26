@@ -3497,7 +3497,14 @@ module TriggerValidationTests = struct
   (* fey-rs#901 *)
   let test_weapon_passives () =
     let weapon ?triggers passives = { Test_fixtures.minimal_weapon with passives; triggers } in
-    let own = [ trigger `Hit ] in
+    let own = [ trigger ~own_basic_attack:true `Hit ] in
+    List.iter
+      (fun on ->
+        let valid t = validate_weapon (weapon ~triggers:[ t ] None) in
+        check bool "missing scope" false (valid (trigger on));
+        check bool "all skills" true (valid (trigger ~own_basic_attack:false on));
+        check bool "own attack" true (valid (trigger ~own_basic_attack:true on)))
+      [ `Hit; `Crit; `Kill ];
     check bool "none" true (validate_weapon (weapon None));
     check bool "a fixed trigger alone" true (validate_weapon (weapon ~triggers:own None));
     check bool "one, carried always" true (validate_weapon (weapon (Some [ "votive" ])));

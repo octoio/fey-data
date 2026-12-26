@@ -1646,7 +1646,14 @@ let validate_weapon_passives (w : Weapon_t.weapon) =
     && Option.value w.triggers ~default:[] = []
 ;;
 
-let validate_weapon w = validate_weapon_off_hands w && validate_weapon_passives w
+let validate_weapon w =
+  let explicit (t : Trigger_t.trigger) =
+    not (List.mem t.on [ `Hit; `Crit; `Kill ]) || Option.is_some t.own_basic_attack
+  in
+  validate_weapon_off_hands w
+  && validate_weapon_passives w
+  && List.for_all explicit (Option.value ~default:[] w.triggers)
+;;
 
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)
