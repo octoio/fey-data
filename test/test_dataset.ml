@@ -300,6 +300,20 @@ let test_control_status_references () =
     (List.exists (fun (kind, key, _) -> kind = `Status && key = "SoulShuffle") Dataset.reachability_root_keys)
 ;;
 
+let test_equipment_replacements () =
+  let piece key replaces =
+    match minimal_equipment_entity_definition with
+    | `Equipment d -> `Equipment { d with key; id = "ownr:Equipment:" ^ key ^ ":1";
+      entity = { d.entity with replaces } }
+    | _ -> assert false
+  in
+  let old = Some "ownr:Equipment:Old:1" in
+  let errors ds = List.length (Validate.replacement_error_messages ds) in
+  check int "one successor" 0 (errors [piece "Next" old]);
+  check int "old still lives" 1 (errors [piece "Old" None; piece "Next" old]);
+  check int "ambiguous" 1 (errors [piece "Next" old; piece "Another" old])
+;;
+
 let test_equipment_icon_reference_is_followed_by_reachability () =
   let image_ref =
     { Data.Common_t.owner = "ownr";
@@ -1489,7 +1503,7 @@ let trigger_cast_errors ~basic ~owner_mana =
   in
   let trigger : Data.Trigger_t.trigger =
     { key = "Cut"; text = None; on = `Hit; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-      min_stacks = None; first_attack = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
+      min_stacks = None; first_attack = None; below_share = None; in_turn = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None;
       effects = [ { hit = None; status = None; skill = Some (reference "F"); exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None } ] }
   in
   let owner =
@@ -1552,7 +1566,7 @@ let armour_errors ?(rules = armour_rules) (piece : Data.Equipment_t.equipment) =
 
 let armour_trigger on : Data.Trigger_t.trigger =
   { key = "Thorns"; text = None; on; relation = None; centre = None; chance = 1.0; cooldown = 0.0; min_amount = None; min_amount_share = None; status = None;
-    min_stacks = None; first_attack = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
+    min_stacks = None; first_attack = None; below_share = None; in_turn = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; label_skill = None; terminal = None; effects = [] }
 ;;
 
 (* fey-rs#803: an Elite buff lasts exactly as long as the body that carries it *)
@@ -2860,7 +2874,7 @@ let test_card_combo () =
     let trigger : Data.Trigger_t.trigger =
       { key = "Cut"; text = None; on = `StatusApplied; relation = None; centre = None;
         chance = 1.; cooldown = 0.; min_amount = None; min_amount_share = None; status;
-        min_stacks; first_attack = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
+        min_stacks; first_attack = None; below_share = None; in_turn = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None; kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
         label_skill = None; terminal = None;
         effects = [ { hit = None; status = None; skill; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = Some true } ] }
     in
@@ -4189,6 +4203,7 @@ let dataset_tests =
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
     ; test_case "Control status references" `Quick test_control_status_references
+    ; test_case "Equipment replacement ids" `Quick test_equipment_replacements
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
 
   ]

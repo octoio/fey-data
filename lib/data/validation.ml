@@ -866,6 +866,10 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.target_health_share, s.mechanic with
+      | None, _ -> true
+      | Some n, (`Shield _ | `HitOverTime { hit = `Heal; _ }) -> n > 0. && n <= 1.
+      | _ -> false)
   && (match s.passive_strength, s.mechanic, s.duration with
       | None, _, _ -> true
       | Some _, `HitOverTime { hit = `Damage; tick_rate = 1.; _ }, Some _ -> true
@@ -875,7 +879,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -1090,11 +1094,16 @@ let inflicts_ask_of_a_status (trigger : Trigger_t.trigger) =
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, Hit and Crit, and min_stacks only with a
    status filter; first_attack only on Hit; skip_ticks only on the events a tick raises, skip_bosses on a Hit and the
-   death of another, skip_summons and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo
+   death of another, skip_summons also on AllyBelow and hurt_by_owner only on EnemyDeath; a Death trigger aims at no Selected; an echo
    answers a finished cast, and so does an imbue; a spread answers a hit, and a collapse a blow; a hit for each stack
    never answers a death *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
+  && (match trigger.on, trigger.below_share with
+      | `AllyBelow, Some n -> n > 0. && n <= 1.
+      | `AllyBelow, None | _, Some _ -> false
+      | _, None -> true)
+  && (trigger.in_turn <> Some true || List.length trigger.effects >= 2)
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
@@ -1115,7 +1124,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && (Option.is_none trigger.skip_bosses || List.mem trigger.on [ `Hit; `Kill; `EnemyDeath ])
-  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath; `AllyBelow ])
   && (Option.is_none trigger.hurt_by_owner || trigger.on = `EnemyDeath)
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
