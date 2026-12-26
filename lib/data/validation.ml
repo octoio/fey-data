@@ -867,6 +867,7 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
   && (match s.mechanic with
+      | `ElementPower _ -> s.stack.full_stack = Some `ReplaceOldest && s.stack.accumulate <> Some true
       | `Charge { spend_on = `Full; _ } -> Option.value ~default:[] s.triggers <> [] && s.stack.accumulate <> Some true
       | `Charge _ -> Option.value ~default:[] s.triggers = []
       | _ -> true)
@@ -883,7 +884,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Charge _ | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `ElementPower _ | `Charge _ | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -1128,6 +1129,13 @@ let validate_trigger (trigger : Trigger_t.trigger) =
       | `AllyBelow, None | _, Some _ -> false
       | _, None -> true)
   && (trigger.in_turn <> Some true || List.length trigger.effects >= 2)
+  && (trigger.random_summon <> Some true ||
+      (trigger.in_turn <> Some true &&
+       match trigger.effects with
+       | { summon = Some first; _ } :: (_ :: _ as rest) ->
+         List.for_all (fun (e : Trigger_t.trigger_effect) ->
+           match e.summon with Some s -> s.max_alive = first.max_alive | None -> false) rest
+       | _ -> false))
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount

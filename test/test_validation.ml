@@ -3110,7 +3110,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?first_attack ?once_per_blow ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; min_enemies = None; per_charge = None; own_basic_attack; below_share = None; in_turn = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; min_enemies = None; per_charge = None; own_basic_attack; below_share = None; in_turn = None; random_summon = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3431,6 +3431,8 @@ module TriggerValidationTests = struct
     check bool "missing share" false (validate_trigger (trigger `AllyBelow));
     check bool "zero share" false (validate_trigger { below with below_share = Some 0. });
     check bool "wrong event" false (validate_trigger { below with on = `Hit });
+    check bool "only summons may be drawn" false
+      (validate_trigger { below with random_summon = Some true; effects = [hit_only; hit_only] });
     check bool "empty rotation" false (validate_trigger { below with in_turn = Some true });
     check bool "two gifts" true (validate_trigger { below with in_turn = Some true; effects = [hit_only; hit_only] });
     check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));

@@ -189,6 +189,8 @@ type trigger = {
   ?below_share: float option;
   (* Give one effect per successful firing, cycling in list order. *)
   ?in_turn: bool option;
+  (* Pick one of the summons on a successful roll. The list shares one living limit. *)
+  ?random_summon: bool option;
   (* StatusApplied: the status that was applied. Hit and Crit: a status "other" carries once the blow has landed,
      what the blow itself put on it included *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
