@@ -910,6 +910,17 @@ let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 
 let validate_monster_growth (x : float option) = Option.fold ~none:true ~some:(float_between 0. 3.) x
 
 (* A trigger effect does exactly one thing *)
+let shared_heal (e : Trigger_t.trigger_effect) =
+  match e.heal_share with
+  | None -> true
+  | Some share ->
+    share > 0. && share <= 1. && e.stacks = None && e.per_stack = None
+    && (match e.hit, e.status with
+        | Some h, None -> h.hit_type = `Heal && h.scalers = [] && h.trigger_share = None && not h.can_crit
+        | None, Some s -> s.dispel <> Some true && s.scalers = [] && s.durations = [] && s.pulsed <> Some true
+        | _ -> false)
+;;
+
 let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
   List.length
     (List.filter
@@ -923,12 +934,15 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.spread
        ; Option.is_some effect.imbue
        ; Option.is_some effect.collapse
+       ; Option.is_some effect.shorten_cooldowns
        ; Option.is_some effect.gold
        ])
   = 1
   && Option.fold ~none:true
        ~some:(fun (c : Trigger_t.trigger_collapse) -> Option.fold ~none:true ~some:float_positive c.factor)
        effect.collapse
+  && shared_heal effect
+  && Option.fold ~none:true ~some:float_positive effect.shorten_cooldowns
   && Option.fold ~none:true ~some:float_positive effect.repeat_trap
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
   && (match effect.stacks, effect.status with
@@ -983,6 +997,8 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.collapse = None
     && e.per_stack = None
     && e.gold = None
+    && e.shorten_cooldowns = None
+    && e.heal_share = None
     && e.most_hurt = None
     && e.stacks = None
     &&
@@ -1124,6 +1140,8 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
   && collapse_answers_a_blow trigger
+  && (List.for_all (fun (e : Trigger_t.trigger_effect) -> e.heal_share = None) trigger.effects
+      || (List.mem trigger.on [ `Heal; `Crit ] && trigger.terminal = Some true))
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && (Option.is_none trigger.skip_bosses || List.mem trigger.on [ `Hit; `Kill; `EnemyDeath ])

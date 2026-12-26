@@ -11,6 +11,7 @@ effect.character_team.Enemy: built: built from the faction at run time (render.r
 effect.character_team.Neutral: built: built from the faction at run time (render.rs:1275)
 effect.damage_school.Physical: built: set by the damage scaler at run time (hit.rs:55)
 effect.effect_target.Any: built: by the aim code (aim.rs:590)
+effect.hit_effect.drain: built: draining_strike in fey_core/tests/it/life_steal.rs builds hits that pay their dealer from Health actually taken (sim/combat.rs)
 effect.status_duration_type.Dungeon: built: status lifecycle ends Dungeon-scoped statuses on dungeon exit
 equipment.equipment_category.Earings: for #484: retained equipment category awaiting the issue implementation
 equipment.equipment_category.Eyes: for #484: retained equipment category awaiting the issue implementation
@@ -34,6 +35,8 @@ stage.ground_kind.Boardwalk: built: by the swamp generator (swamp.rs:129)
 stage.obstacle_kind.Water: built: by the swamp and sewer generators (swamp.rs:129)
 stage.stage_prop.scale: default: absent = the model at its own size (reader render_props.rs spawn_decor)
 stat.stat_sheet.health_globe_chance: default: 0 when the field is absent (stats.rs:112)
+trigger.trigger_on.AllyDeath: built: sim/lifecycle.rs raises it for living allies, exercised by TPack in tests/it/triggers.rs and the fall scenario
+trigger.trigger_on.CastStart: built: sim/casting.rs raises it before a skill lands, tested with triggers/held.rs on both hands
 trigger.trigger_centre.Other: default: an absent centre is Other, the other party of the event (fey_core sim/triggers.rs run_trigger_effects)
 weapon.weapon.random_stat_affixes: default: weapon files leave this optional list empty; item.rs uses it when present
 weapon.weapon_category.None: default: no weapon category = unarmed (skill_card.rs:335)

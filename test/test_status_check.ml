@@ -159,10 +159,32 @@ let applying_trigger application =
       min_stacks = None; first_attack = None; below_share = None; in_turn = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_range = None;
       kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some application; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some application; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None; card_combo = None } ]
     }
   in
   trigger
+;;
+
+let test_shared_heal () =
+  let errors ?(duration = Some 3.) ?(tick_rate = 1.) hit =
+    let healing =
+      match status "Care" "Care" `AttackPower with
+      | `Status ({ entity; _ } as d) ->
+        let mechanic = `HitOverTime { Data.Status_t.mechanic_type = `HitOverTime; hit; tick_rate } in
+        let stack = { entity.stack with scaling_strategy = `Additive } in
+        `Status { d with entity = { entity with mechanic; duration; stack } }
+      | other -> other
+    in
+    let trigger = applying_trigger { (effect "Care" 1.) with scalers = []; durations = [] } in
+    let effects = List.map (fun (e : Data.Trigger_t.trigger_effect) -> { e with heal_share = Some 0.3 }) trigger.effects in
+    let trigger = { trigger with effects; on = `Heal; terminal = Some true } in
+    let skill = skill_with "S" ~triggers:[ trigger ] minimal_skill.execution_root.child in
+    List.length (Gamedata.Status_check.shared_heal_errors (files [ skill; healing ]))
+  in
+  check int "split the copy among healing ticks" 0 (errors `Heal);
+  check int "no damage" 1 (errors `Damage);
+  check int "no duration" 1 (errors ~duration:None `Heal);
+  check int "at least one tick" 1 (errors ~tick_rate:4. `Heal)
 ;;
 
 let test_passive_strength () =
@@ -313,7 +335,7 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None;
+            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None;
             card_combo = None
           }
         ];
@@ -355,7 +377,7 @@ let test_a_mark_is_one_element_that_stays () =
         min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; below_share = None; in_turn = None; own_basic_attack = None; once_per_blow = None; inflicts = None; max_chain = None; skip_ticks = None;
         every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; max_range = None; label_skill = None; terminal = Some true;
         effects =
-          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None;
+          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None;
               imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
               card_combo = None } ] }
     in
@@ -395,7 +417,7 @@ let test_a_collapse_takes_a_wound_with_a_time_of_its_own () =
         every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; max_range = None; label_skill = None; terminal = None;
         effects =
           [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None;
-              imbued = None; whole = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None;
+              imbued = None; whole = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None; card_combo = None;
               collapse = Some { factor = Some 1.5; status = Gamedata.Dataset.entity_reference_of_entity_definition wound } } ] }
     in
     let owner =
@@ -488,6 +510,7 @@ let () =
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
           test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
           test_case "A mark is one element that stays" `Quick test_a_mark_is_one_element_that_stays;
+          test_case "A shared heal needs timed healing ticks" `Quick test_shared_heal;
           test_case "A passive uses the wound’s strength" `Quick test_passive_strength;
           test_case "A collapse takes a wound with a time of its own" `Quick test_a_collapse_takes_a_wound_with_a_time_of_its_own;
           test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration

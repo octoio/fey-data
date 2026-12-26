@@ -3103,7 +3103,7 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
@@ -3165,6 +3165,20 @@ module TriggerValidationTests = struct
     refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
     List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit; `StatusApplied ];
     refused "no blow on a kill" (validate_trigger (trigger ~once_per_blow:true `Kill));
+    let short = { hit_only with hit = None; shorten_cooldowns = Some 4. } in
+    check bool "running skills" true (validate_trigger_effect short);
+    refused "positive reduction" (validate_trigger_effect { short with shorten_cooldowns = Some 0. });
+    refused "one action" (validate_trigger_effect { short with hit = Some hit_effect });
+    let heal = { hit_effect with hit_type = `Heal; can_crit = false; scalers = [] } in
+    let share = { hit_only with hit = Some heal; heal_share = Some 1. } in
+    check bool "copy heal" true (validate_trigger_effect share);
+    refused "cannot crit twice" (validate_trigger_effect { share with hit = Some { heal with can_crit = true } });
+    refused "no share of damage" (validate_trigger_effect { hit_only with heal_share = Some 0.3 });
+    refused "positive fraction" (validate_trigger_effect { share with heal_share = Some 0. });
+    let effects = [ share ] in
+    check bool "critical heal" true (validate_trigger (trigger ~effects ~terminal:true `Crit));
+    refused "no further Heal" (validate_trigger (trigger ~effects `Heal));
+    refused "only a heal" (validate_trigger (trigger ~effects ~terminal:true `Hit));
     let again = { hit_only with hit = None; repeat_trap = Some 1. } in
     ok "a second spring" (validate_trigger (trigger ~effects:[ again ] `TrapSprung));
     refused "only a trap can spring again" (validate_trigger (trigger ~effects:[ again ] `Hit));

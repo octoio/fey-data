@@ -109,10 +109,14 @@ type trigger_collapse = {
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
 }
 
-(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse, gold. Targets come from the effect's own
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse, gold, shorten_cooldowns. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
+  (* Copy this fraction of the triggering heal, once as a hit or split over a healing status. *)
+  ?heal_share: float option;
+  (* Seconds taken off the owner's running skill cooldowns, including ultimates. *)
+  ?shorten_cooldowns: float option;
   (* Show this cast on its skill card in place of the trigger marker. *)
   ?card_combo: bool option;
   (* damage, heal or mana, resolved like a skill's Hit node (crit, mitigation, modifiers), drawing from the Trigger stream *)
