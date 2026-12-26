@@ -209,7 +209,7 @@ type trigger = {
   ?every: int option;
   (* true: not for a boss as "other" (Hit, Kill, EnemyDeath) *)
   ?skip_bosses: bool option;
-  (* true: not for a summon as "other" (Kill, EnemyDeath) *)
+  (* true: not for a summon as "other" (Kill, EnemyDeath, AllyBelow) *)
   ?skip_summons: bool option;
   (* true: only when the owner hurt "other" before it died, by a hit or a tick (EnemyDeath) *)
   ?hurt_by_owner: bool option;

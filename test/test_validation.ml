@@ -3392,6 +3392,7 @@ module TriggerValidationTests = struct
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
     let below = { (trigger `AllyBelow) with below_share = Some 0.2 } in
     check bool "cross a share" true (validate_trigger below);
+    check bool "rescue heroes" true (validate_trigger { below with skip_summons = Some true });
     check bool "missing share" false (validate_trigger (trigger `AllyBelow));
     check bool "zero share" false (validate_trigger { below with below_share = Some 0. });
     check bool "wrong event" false (validate_trigger { below with on = `Hit });
