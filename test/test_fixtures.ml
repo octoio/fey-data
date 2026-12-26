@@ -144,6 +144,7 @@ let minimal_weapon =
     sheathe_location = `Hips;
     icon_reference = minimal_entity_reference;
     critical_against = None;
+    purse = None;
     base_stat_affixes = [];
     random_stat_affix_count = minimal_int_range;
     random_stat_affixes = [];

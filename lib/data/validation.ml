@@ -1721,6 +1721,11 @@ let validate_weapon_passives (w : Weapon_t.weapon) =
     && Option.value w.triggers ~default:[] = []
 ;;
 
+let validate_purse_bonus (rule : Weapon_t.purse_bonus) =
+  rule.gold > 0 && rule.steps > 0 && Float.is_finite rule.damage && rule.damage > 0.
+  && String.trim rule.text <> ""
+;;
+
 let validate_critical_against (rule : Weapon_t.critical_against) =
   rule.chance > 0. && rule.chance <= 1. && String.trim rule.text <> ""
   && (Option.is_some rule.status <> Option.is_some rule.affliction)

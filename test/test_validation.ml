@@ -3133,6 +3133,13 @@ module TriggerValidationTests = struct
   let test_validate_the_passives_of_the_axes () =
     let ok name = check bool name true and refused name = check bool name false in
     let bleed = make_entity_reference ~entity_type:`Status () in
+    let purse : Data.Weapon_t.purse_bonus =
+      { gold = 10; damage = 0.04; steps = 5; text = "Per ten gold" } in
+    ok "gold steps" (validate_purse_bonus purse);
+    refused "free step" (validate_purse_bonus { purse with gold = 0 });
+    refused "no cap" (validate_purse_bonus { purse with steps = 0 });
+    refused "no damage" (validate_purse_bonus { purse with damage = 0. });
+    refused "no words" (validate_purse_bonus { purse with text = " " });
     let rule : Data.Weapon_t.critical_against =
       { chance = 0.3; status = Some bleed; affliction = None; text = "On a bleed" } in
     check bool "by status" true (validate_critical_against rule);
