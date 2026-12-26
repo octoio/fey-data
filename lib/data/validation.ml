@@ -1292,6 +1292,11 @@ let validate_character_body (c : Character_t.character) =
     || (plain && Option.is_none c.skittish && (not (flag c.hit_and_run)) && not (flag c.ambient))
   in
   let own_room_ok = (not (flag c.own_room_only)) || flag c.rooted in
+  let later_ok =
+    (not (flag c.after_first_fight))
+    || (plain && not (flag c.rooted) && not (flag c.ambient)
+        && Option.value ~default:`Normal c.rank = `Normal)
+  in
   let at_casters_ok =
     Option.fold
       ~none:true
@@ -1301,7 +1306,7 @@ let validate_character_body (c : Character_t.character) =
   in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && own_room_ok && at_casters_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && later_ok && at_casters_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

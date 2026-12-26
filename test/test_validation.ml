@@ -776,6 +776,11 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
     (ok { base with rooted; own_room_only = Some true; faction = Some `Wilds });
   check bool "one that walks out of its room is reached from everywhere" false
     (ok { base with own_room_only = Some true; faction = Some `Wilds });
+  let after_first_fight = Some true in
+  check bool "a mobile monster can be saved for a later group" true
+    (ok { base with after_first_fight; faction = Some `Wilds });
+  check bool "a rooted body cannot trade places with another group" false
+    (ok { base with after_first_fight; rooted; faction = Some `Wilds });
   check bool "a kill may pay nothing" true (Data.Validation.float_share_below_one 0.);
   check bool "a kill that pays all of it says nothing" false (Data.Validation.float_share_below_one 1.);
   check bool "a kill never costs XP" false (Data.Validation.float_share_below_one (-0.1));

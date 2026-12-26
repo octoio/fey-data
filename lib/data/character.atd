@@ -240,6 +240,9 @@ type character =
     (* true, of a [rooted] character only: nothing from outside the room it stands in reaches it, harm or help (it cannot
        step out of a line through a doorway). A stage without rooms: no bound. Absent = false. *)
     ?own_room_only: bool option;
+    (* Save this mobile Normal monster for a later group. At placement it trades places with
+       a companion in another group outside the first fight. Absent = false. *)
+    ?after_first_fight: bool option;
     (* true: the character is background life: other characters walk through it (and it keeps apart from the other
        ambient bodies by the soft push), it has no name, shows a health bar only once hurt, has no mark on the small
        map, and takes its id from its own range so that it never renumbers the fight. Only Folk or Neutral (a monster
