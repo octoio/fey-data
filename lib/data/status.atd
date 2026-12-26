@@ -42,7 +42,7 @@ type status_effect_mechanic_internal =
     | ReadyCrit of status_effect_mechanic_ready_crit
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
-(* Each application makes one landed hit critical. Its magnitude multiplies the critical damage. *)
+(* Each application makes one landed blow critical against every target. Its magnitude multiplies the critical damage. *)
 type status_effect_mechanic_ready_crit = {
     mechanic_type <json name="type">: status_effect_mechanic_type;
 }

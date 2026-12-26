@@ -193,7 +193,7 @@ type trigger = {
   (* On Hit, Crit or Kill: only the direct hit of the main-hand weapon's own basic attack.
      A skill, a status tick and a triggered hit do not count. *)
   ?own_basic_attack: bool option;
-  (* Only the first landed hit (or critical hit) of this blow rolls. *)
+  (* Only one roll per blow on Hit, Crit or StatusApplied. A spring and its statuses share a blow. *)
   ?once_per_blow: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)

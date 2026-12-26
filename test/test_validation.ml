@@ -3149,7 +3149,7 @@ module TriggerValidationTests = struct
       (fun on -> ok "a weapon blow" (validate_trigger (trigger ~own_basic_attack:true on)))
       [ `Hit; `Crit; `Kill ];
     refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
-    List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit ];
+    List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit; `StatusApplied ];
     refused "no blow on a kill" (validate_trigger (trigger ~once_per_blow:true `Kill));
     let again = { hit_only with hit = None; repeat_trap = Some 1. } in
     ok "a second spring" (validate_trigger (trigger ~effects:[ again ] `TrapSprung));
