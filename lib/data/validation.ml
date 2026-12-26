@@ -1089,7 +1089,7 @@ let inflicts_ask_of_a_status (trigger : Trigger_t.trigger) =
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, Hit and Crit, and min_stacks only with a
    status filter; first_attack only on Hit; skip_ticks only on the events a tick raises, skip_bosses on a Hit and the
-   death of another, skip_summons and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo
+   death of another, skip_summons also on AllyBelow and hurt_by_owner only on EnemyDeath; a Death trigger aims at no Selected; an echo
    answers a finished cast, and so does an imbue; a spread answers a hit, and a collapse a blow; a hit for each stack
    never answers a death *)
 let validate_trigger (trigger : Trigger_t.trigger) =
@@ -1119,7 +1119,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && (Option.is_none trigger.skip_bosses || List.mem trigger.on [ `Hit; `Kill; `EnemyDeath ])
-  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath; `AllyBelow ])
   && (Option.is_none trigger.hurt_by_owner || trigger.on = `EnemyDeath)
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger

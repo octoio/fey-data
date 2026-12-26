@@ -300,6 +300,20 @@ let test_control_status_references () =
     (List.exists (fun (kind, key, _) -> kind = `Status && key = "SoulShuffle") Dataset.reachability_root_keys)
 ;;
 
+let test_equipment_replacements () =
+  let piece key replaces =
+    match minimal_equipment_entity_definition with
+    | `Equipment d -> `Equipment { d with key; id = "ownr:Equipment:" ^ key ^ ":1";
+      entity = { d.entity with replaces } }
+    | _ -> assert false
+  in
+  let old = Some "ownr:Equipment:Old:1" in
+  let errors ds = List.length (Validate.replacement_error_messages ds) in
+  check int "one successor" 0 (errors [piece "Next" old]);
+  check int "old still lives" 1 (errors [piece "Old" None; piece "Next" old]);
+  check int "ambiguous" 1 (errors [piece "Next" old; piece "Another" old])
+;;
+
 let test_equipment_icon_reference_is_followed_by_reachability () =
   let image_ref =
     { Data.Common_t.owner = "ownr";
@@ -4189,6 +4203,7 @@ let dataset_tests =
     ; test_case "Unreached reference cycle" `Quick test_unreached_reference_cycle
     ; test_case "Validation rejects an unreached entity" `Quick test_validation_rejects_an_unreached_entity
     ; test_case "Control status references" `Quick test_control_status_references
+    ; test_case "Equipment replacement ids" `Quick test_equipment_replacements
     ; test_case "Equipment icon edge is followed by reachability" `Quick test_equipment_icon_reference_is_followed_by_reachability
 
   ]
