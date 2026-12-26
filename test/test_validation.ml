@@ -2025,7 +2025,22 @@ module ReviveHitValidationTests = struct
         area = None; held = Some "frost/held"; called = None }
     in
     check bool "an effect on the held" true (validate_skill { (skill `Position) with vfx = Some held });
+    let does child : skill =
+      let base = Test_fixtures.minimal_skill in
+      { base with vfx = Some held; execution_root = { base.execution_root with child } }
+    in
+    check bool "held by a blow" false (validate_skill (does (hit circle)));
     check bool "held by nothing" false (validate_skill { Test_fixtures.minimal_skill with vfx = Some held });
+    (* A projectile's own file says what status it brings (Slimy Drag, fey-rs#1094) *)
+    let launch : Data.Skill_t.skill_action_projectile_node =
+      { skill_action_node_type = `Projectile; presentation_roles = None; name = "Shot";
+        projectile = { Test_fixtures.minimal_entity_reference with entity_type = `Projectile; key = "Shot"; id = "ownr:Projectile:Shot:1" };
+        spawn_position =
+          { position_type = `Character; position = Test_fixtures.minimal_vector3; offset = Test_fixtures.minimal_vector3 };
+        direction = Test_fixtures.minimal_vector3;
+        ring = None; scatter = None }
+    in
+    check bool "held by what a shot puts on it" true (validate_skill (does (`Projectile launch)));
     let puts_a_status : skill =
       let base = Test_fixtures.minimal_skill in
       let status_effect : Data.Effect_t.status_effect =

@@ -658,6 +658,7 @@ let has_node wanted (skill : Skill_t.skill) =
 
 let throws_trap = has_node (function `Trap _ -> true | _ -> false)
 let puts_a_status = has_node (function `Status _ -> true | _ -> false)
+let launches_a_projectile = has_node (function `Projectile _ -> true | _ -> false)
 let calls_a_body = has_node (function `Summon _ -> true | _ -> false)
 
 (* A trap is thrown at a point of the ground *)
@@ -670,10 +671,11 @@ let aimed_sound_has_a_place (skill : Skill_t.skill) =
   | _ -> true
 ;;
 
-(* What shows on a body for as long as a status of the skill is on it needs a trap or a status *)
+(* What shows on a body for as long as a status of the skill is on it needs a trap or a status, its own or one that
+   what it launches brings (the projectile's own file says which) *)
 let held_effect_has_a_hold (skill : Skill_t.skill) =
   match skill.vfx with
-  | Some { held = Some _; _ } -> throws_trap skill || puts_a_status skill
+  | Some { held = Some _; _ } -> throws_trap skill || puts_a_status skill || launches_a_projectile skill
   | _ -> true
 ;;
 
