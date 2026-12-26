@@ -1214,6 +1214,13 @@ module PresentationValidationTests = struct
           children = [ preview; nested ];
           loop = 1; pick = None }
     in
+    let sound at_aim : Data.Skill_t.skill_action_node_internal =
+      `Sound { skill_action_node_type = `Sound; name = "land"; at_aim;
+               sound = make_entity_reference ~entity_type:`Sound () }
+    in
+    check bool "a sound at the aimed place" true (validate_skill (skill `Position (sound (Some true))));
+    check bool "a skill on the caster aims at no place" false (validate_skill (skill `Self (sound (Some true))));
+    check bool "a sound at the caster" true (validate_skill (skill `Self (sound None)));
     check bool "one preview" true (validate_skill (skill `Position nested));
     check bool "nested duplicate" false (validate_skill (skill `Position group));
     check bool "duplicate on one node" false (validate_skill (skill `Position (bubble [ `Preview; `Preview ])));
