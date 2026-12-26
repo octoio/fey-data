@@ -93,9 +93,8 @@ let extract_entity_reference_from_skill_entity
     | `Cleanse _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
     | `Move _ -> []
-    | `Interrupt { on_interrupt; blocked_by; _ } ->
-      Option.to_list blocked_by
-      @ Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
+    | `Interrupt { on_interrupt; _ } ->
+      Option.fold ~none:[] ~some:(fun (e : Data.Effect_t.status_effect) -> [ e.status ]) on_interrupt
   in
   [ icon_reference ]
   @ Option.to_list releases_status
@@ -384,6 +383,9 @@ let extract_entity_reference_from_entity_definition
          (fun (f : Data.Balance_t.prefix_family) ->
            extract_entity_reference_from_triggers (Some (f.weapon_triggers @ f.step_triggers)))
          entity.prefix.families
+    @ List.concat_map
+        (fun (p : Data.Balance_t.passive) -> extract_entity_reference_from_triggers (Some p.triggers))
+        entity.passives
   | `WeaponClass _
   | `RoomPrefab _
   | `Anchor _

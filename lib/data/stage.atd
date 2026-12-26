@@ -27,6 +27,22 @@ type vault = {
   fill_intensity: float; fill_height: float; fill_reach: float;
   rock_self_lit: float; stone: (float * float * float)
 }
+(* The gloom of a dark place (fey-rs #416, H205 of #565): the longer the played hero stays out of a lit post's light,
+   the less it sees. Its level grows by one every [gain_seconds] outside every lit post's light, to [levels], and falls by
+   one every [clear_seconds] inside one. The hero sees [sight_far] metres at level 0 and [sight_near] at the deepest,
+   over a soft edge of twice [sight_soft]; beyond it the screen darkens to [shade_max] at the deepest; a point
+   darkened at least [hide_shade] is hidden (no plate, label or map dot). *)
+type gloom = {
+  levels: float <ocaml valid="Validation.float_min 1.">;
+  gain_seconds: float <ocaml valid="Validation.float_positive">;
+  clear_seconds: float <ocaml valid="Validation.float_positive">;
+  sight_far: float <ocaml valid="Validation.float_positive">;
+  sight_near: float <ocaml valid="Validation.float_positive">;
+  sight_soft: float <ocaml valid="Validation.float_nonnegative">;
+  shade_max: float <ocaml valid="Validation.float_between 0. 1.">;
+  hide_shade: float <ocaml valid="Validation.float_between 0. 1.">;
+} <ocaml valid="Validation.validate_gloom">
+
 type stage_light = {
   (* The daylight reference for comparing palette exposure across scenes. *)
   ?tone_reference: bool option;
@@ -34,7 +50,9 @@ type stage_light = {
   moon_colour: (float * float * float); ambient_colour: (float * float * float);
   sky: (float * float * float); fog: (float * float); sun: (float * float);
   dark: bool; lantern: bool; outside: bool; indoor: bool;
-  ?vault: vault option
+  ?vault: vault option;
+  (* The gloom of this place while it is dark; none: no gloom *)
+  ?gloom: gloom option
 }
 type water_look = {
   deep_a: (float * float * float); deep_b: (float * float * float);

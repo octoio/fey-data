@@ -126,6 +126,9 @@ type status_effect_mechanic_control = {
     mode: status_control_mode;
     ?possess_hostile: bool option;
     ?swap_guard: swap_guard option;
+    (* Dominate and SwapWithSource on a body a player steers: the seconds the takeover winds up, the victim warned,
+       before it lands; Shuffle has none *)
+    ?windup_secs: float option;
 }
 
 (* What a CrowdControl status takes away from the afflicted while it lasts. A slow is not one of these: it is a StatChange on MovementSpeedModifier (a percentage). *)
@@ -229,7 +232,7 @@ type status = {
        lasts (a hero in a belly). Absent = none (fey-rs#859) *)
     ?way_out: string option <ocaml valid="Validation.plain_message_if_some">;
     (* effects that fire on something happening to the afflicted character while it has the status (see trigger.atd) *)
-    ?triggers: trigger list option <ocaml valid="Validation.validate_textless_triggers">;
+    ?triggers: trigger list option <ocaml valid="Validation.validate_status_triggers">;
     (* the areas the afflicted character leaves on the ground *)
     ?patches: patch list option;
     (* When the bearer dies, whoever called it (its summoner) casts this skill at once, whole and for
