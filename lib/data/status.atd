@@ -21,6 +21,8 @@ type status_effect_mechanic_type =
     | Open
     | Dormant
     | ReadyCrit
+    | ElementPower
+    | Charge
     | DoubleHit
     | Invulnerable
     ]
@@ -42,9 +44,25 @@ type status_effect_mechanic_internal =
     | Open of status_effect_mechanic_open
     | Dormant of status_effect_mechanic_dormant
     | ReadyCrit of status_effect_mechanic_ready_crit
+    | ElementPower of status_effect_mechanic_element_power
+    | Charge of status_effect_mechanic_charge
     | DoubleHit of status_effect_mechanic_double_hit
     | Invulnerable of status_effect_mechanic_invulnerable
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
+(* The next matching cast takes every stack on release. Damage uses the
+   sum of their strengths. Jumps give the basic attack one target per stack. Full waits for its own trigger at the cap. *)
+type charge_use = [ BasicAttack | Skill | Jumps | Full ]
+
+(* One timed stack per different element, strengthening traps and summoned bodies. *)
+type status_effect_mechanic_element_power = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+type status_effect_mechanic_charge = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+    spend_on: charge_use;
+}
 
 (* Spent on the next landed blow. Its magnitude is the share dealt a second time. *)
 type status_effect_mechanic_double_hit = {

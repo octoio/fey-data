@@ -37,7 +37,27 @@ type weapon_sheathe_location =
     | Back
     ]
 
+type affliction <ocaml from="Trigger"> = abstract
+
+(* Added to the wielder's roll against a target with this status or affliction, from any source. *)
+type critical_against = {
+    chance: float;
+    text: string;
+    ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
+    ?affliction: affliction option;
+} <ocaml valid="Validation.validate_critical_against">
+
+(* Each whole step in the wielder's current purse adds damage to its basic attack. *)
+type purse_bonus = {
+    gold: int;
+    damage: float;
+    steps: int;
+    text: string;
+} <ocaml valid="Validation.validate_purse_bonus">
+
 type weapon = {
+    ?purse: purse_bonus option;
+    ?critical_against: critical_against option;
     metadata: metadata;
     category: weapon_category;
     (* which equip slot the weapon occupies; explicit data, not derived from the category *)

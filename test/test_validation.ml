@@ -3103,14 +3103,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; heal_share = None; shorten_cooldowns = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
     ?status ?min_stacks ?first_attack ?once_per_blow ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; own_basic_attack; below_share = None; in_turn = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; min_enemies = None; per_charge = None; own_basic_attack; below_share = None; in_turn = None; random_summon = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3133,7 +3133,24 @@ module TriggerValidationTests = struct
   let test_validate_the_passives_of_the_axes () =
     let ok name = check bool name true and refused name = check bool name false in
     let bleed = make_entity_reference ~entity_type:`Status () in
-    let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed } } in
+    let purse : Data.Weapon_t.purse_bonus =
+      { gold = 10; damage = 0.04; steps = 5; text = "Per ten gold" } in
+    ok "gold steps" (validate_purse_bonus purse);
+    refused "free step" (validate_purse_bonus { purse with gold = 0 });
+    refused "no cap" (validate_purse_bonus { purse with steps = 0 });
+    refused "no damage" (validate_purse_bonus { purse with damage = 0. });
+    refused "no words" (validate_purse_bonus { purse with text = " " });
+    let rule : Data.Weapon_t.critical_against =
+      { chance = 0.3; status = Some bleed; affliction = None; text = "On a bleed" } in
+    check bool "by status" true (validate_critical_against rule);
+    check bool "by effect" true (validate_critical_against { rule with status = None; affliction = Some `Slow });
+    check bool "two conditions" false (validate_critical_against { rule with affliction = Some `Root });
+    check bool "no condition" false (validate_critical_against { rule with status = None });
+    check bool "chance" false (validate_critical_against { rule with chance = 1.1 });
+    let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed; factor = None } } in
+    let scaled factor = validate_trigger_effect { collapse with collapse = Some {status = bleed; factor = Some factor} } in
+    check bool "amplified collapse" true (scaled 1.5);
+    check bool "no zero collapse" false (scaled 0.);
     ok "a hit ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Hit));
     refused "a kill ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Kill));
     refused "a death ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `EnemyDeath));
@@ -3154,7 +3171,25 @@ module TriggerValidationTests = struct
       [ `Hit; `Crit; `Kill ];
     refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
     List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit; `StatusApplied ];
+    ok "enemies on the same blow" (validate_trigger { (trigger `Hit) with min_enemies = Some 3 });
+    refused "counting a death" (validate_trigger { (trigger `Kill) with min_enemies = Some 2 });
+    refused "no enemies" (validate_trigger { (trigger `Crit) with min_enemies = Some 0 });
+    refused "no jumps on a selected hit" (validate_trigger { (trigger `Hit) with per_charge = Some true });
     refused "no blow on a kill" (validate_trigger (trigger ~once_per_blow:true `Kill));
+    let short = { hit_only with hit = None; shorten_cooldowns = Some 4. } in
+    check bool "running skills" true (validate_trigger_effect short);
+    refused "positive reduction" (validate_trigger_effect { short with shorten_cooldowns = Some 0. });
+    refused "one action" (validate_trigger_effect { short with hit = Some hit_effect });
+    let heal = { hit_effect with hit_type = `Heal; can_crit = false; scalers = [] } in
+    let share = { hit_only with hit = Some heal; heal_share = Some 1. } in
+    check bool "copy heal" true (validate_trigger_effect share);
+    refused "cannot crit twice" (validate_trigger_effect { share with hit = Some { heal with can_crit = true } });
+    refused "no share of damage" (validate_trigger_effect { hit_only with heal_share = Some 0.3 });
+    refused "positive fraction" (validate_trigger_effect { share with heal_share = Some 0. });
+    let effects = [ share ] in
+    check bool "critical heal" true (validate_trigger (trigger ~effects ~terminal:true `Crit));
+    refused "no further Heal" (validate_trigger (trigger ~effects `Heal));
+    refused "only a heal" (validate_trigger (trigger ~effects ~terminal:true `Hit));
     let again = { hit_only with hit = None; repeat_trap = Some 1. } in
     ok "a second spring" (validate_trigger (trigger ~effects:[ again ] `TrapSprung));
     refused "only a trap can spring again" (validate_trigger (trigger ~effects:[ again ] `Hit));
@@ -3396,6 +3431,8 @@ module TriggerValidationTests = struct
     check bool "missing share" false (validate_trigger (trigger `AllyBelow));
     check bool "zero share" false (validate_trigger { below with below_share = Some 0. });
     check bool "wrong event" false (validate_trigger { below with on = `Hit });
+    check bool "only summons may be drawn" false
+      (validate_trigger { below with random_summon = Some true; effects = [hit_only; hit_only] });
     check bool "empty rotation" false (validate_trigger { below with in_turn = Some true });
     check bool "two gifts" true (validate_trigger { below with in_turn = Some true; effects = [hit_only; hit_only] });
     check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
