@@ -3133,7 +3133,17 @@ module TriggerValidationTests = struct
   let test_validate_the_passives_of_the_axes () =
     let ok name = check bool name true and refused name = check bool name false in
     let bleed = make_entity_reference ~entity_type:`Status () in
-    let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed } } in
+    let rule : Data.Weapon_t.critical_against =
+      { chance = 0.3; status = Some bleed; affliction = None; text = "On a bleed" } in
+    check bool "by status" true (validate_critical_against rule);
+    check bool "by effect" true (validate_critical_against { rule with status = None; affliction = Some `Slow });
+    check bool "two conditions" false (validate_critical_against { rule with affliction = Some `Root });
+    check bool "no condition" false (validate_critical_against { rule with status = None });
+    check bool "chance" false (validate_critical_against { rule with chance = 1.1 });
+    let collapse = { hit_only with hit = None; collapse = Some { Data.Trigger_t.status = bleed; factor = None } } in
+    let scaled factor = validate_trigger_effect { collapse with collapse = Some {status = bleed; factor = Some factor} } in
+    check bool "amplified collapse" true (scaled 1.5);
+    check bool "no zero collapse" false (scaled 0.);
     ok "a hit ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Hit));
     refused "a kill ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `Kill));
     refused "a death ends the stacks" (validate_trigger (trigger ~effects:[ collapse ] `EnemyDeath));

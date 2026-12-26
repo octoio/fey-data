@@ -396,7 +396,7 @@ let test_a_collapse_takes_a_wound_with_a_time_of_its_own () =
         effects =
           [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None;
               imbued = None; whole = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None;
-              collapse = Some { status = Gamedata.Dataset.entity_reference_of_entity_definition wound } } ] }
+              collapse = Some { factor = Some 1.5; status = Gamedata.Dataset.entity_reference_of_entity_definition wound } } ] }
     in
     let owner =
       match status "Claw" "Claw" `AttackPower with

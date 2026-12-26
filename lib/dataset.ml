@@ -284,6 +284,8 @@ let extract_entity_reference_from_entity_definition
   | `Weapon { entity; _ } ->
     [ entity.model_anchor_set.model_reference; entity.icon_reference ]
     @ extract_from_option_entity_reference entity.basic_attack
+    @ Option.fold ~none:[] ~some:(fun (r : Data.Weapon_t.critical_against) ->
+        extract_from_option_entity_reference r.status) entity.critical_against
     @ extract_entity_reference_from_triggers entity.triggers
   | `Skill { entity; _ } ->
     extract_entity_reference_from_skill_entity entity

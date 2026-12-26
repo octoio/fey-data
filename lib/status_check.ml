@@ -371,9 +371,12 @@ let rec collapsed (json : Yojson.Safe.t) =
   | `Assoc fields ->
     let here =
       match List.assoc_opt "collapse" fields with
-      | Some (`Assoc [ ("status", `Assoc reference) ]) ->
-        (match List.assoc_opt "id" reference with
-         | Some (`String id) -> [ id ]
+      | Some (`Assoc collapse) ->
+        (match List.assoc_opt "status" collapse with
+         | Some (`Assoc reference) ->
+           (match List.assoc_opt "id" reference with
+            | Some (`String id) -> [ id ]
+            | _ -> [])
          | _ -> [])
       | _ -> []
     in

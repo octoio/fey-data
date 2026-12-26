@@ -926,6 +926,9 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.gold
        ])
   = 1
+  && Option.fold ~none:true
+       ~some:(fun (c : Trigger_t.trigger_collapse) -> Option.fold ~none:true ~some:float_positive c.factor)
+       effect.collapse
   && Option.fold ~none:true ~some:float_positive effect.repeat_trap
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
   && (match effect.stacks, effect.status with
@@ -1685,6 +1688,11 @@ let validate_weapon_passives (w : Weapon_t.weapon) =
     keys <> []
     && List.length keys = List.length (List.sort_uniq compare keys)
     && Option.value w.triggers ~default:[] = []
+;;
+
+let validate_critical_against (rule : Weapon_t.critical_against) =
+  rule.chance > 0. && rule.chance <= 1. && String.trim rule.text <> ""
+  && (Option.is_some rule.status <> Option.is_some rule.affliction)
 ;;
 
 let validate_weapon w =

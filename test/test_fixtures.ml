@@ -143,6 +143,7 @@ let minimal_weapon =
     quality = `Common;
     sheathe_location = `Hips;
     icon_reference = minimal_entity_reference;
+    critical_against = None;
     base_stat_affixes = [];
     random_stat_affix_count = minimal_int_range;
     random_stat_affixes = [];

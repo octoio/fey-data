@@ -103,6 +103,8 @@ type trigger_imbue = {
    dealt in one hit of the owner's: a true amount like the ticks, never more nor less than was left. With no stack there
    nothing happens. *)
 type trigger_collapse = {
+  (* Multiply the remaining ticks of each stack by this factor. Default 1. *)
+  ?factor: float option;
   (* ticks damage, owns its duration and does not fade, so what is left of a stack is known (Status_check) *)
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
 }
