@@ -3099,14 +3099,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; repeat_trap = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?first_attack ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_attack ?once_per_blow ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; own_basic_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; own_basic_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3149,6 +3149,16 @@ module TriggerValidationTests = struct
       (fun on -> ok "a weapon blow" (validate_trigger (trigger ~own_basic_attack:true on)))
       [ `Hit; `Crit; `Kill ];
     refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
+    List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit ];
+    refused "no blow on a kill" (validate_trigger (trigger ~once_per_blow:true `Kill));
+    let again = { hit_only with hit = None; repeat_trap = Some 1. } in
+    ok "a second spring" (validate_trigger (trigger ~effects:[ again ] `TrapSprung));
+    refused "only a trap can spring again" (validate_trigger (trigger ~effects:[ again ] `Hit));
+    refused "a second spring has a delay" (validate_trigger_effect { again with repeat_trap = Some 0. });
+    ok "a spring hits everyone caught" (validate_trigger { (trigger `TrapSprung) with centre = Some `Caught });
+    refused "a caught enemy only takes damage"
+      (validate_trigger { (trigger ~effects:[again] `TrapSprung) with centre = Some `Caught });
+    refused "a hit has no catch" (validate_trigger { (trigger `Hit) with centre = Some `Caught });
     ok "a first attack" (validate_trigger (trigger ~first_attack:true `Hit));
     refused "a first attack on a crit" (validate_trigger (trigger ~first_attack:true `Crit))
   ;;

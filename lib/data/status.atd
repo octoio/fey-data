@@ -20,6 +20,7 @@ type status_effect_mechanic_type =
     | Swallow
     | Open
     | Dormant
+    | ReadyCrit
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -38,7 +39,13 @@ type status_effect_mechanic_internal =
     | Swallow of status_effect_mechanic_swallow
     | Open of status_effect_mechanic_open
     | Dormant of status_effect_mechanic_dormant
+    | ReadyCrit of status_effect_mechanic_ready_crit
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
+(* Each application makes one landed hit critical. Its magnitude multiplies the critical damage. *)
+type status_effect_mechanic_ready_crit = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
    oldest application first, and a drained shield ends (EndReason Consumed) *)

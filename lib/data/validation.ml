@@ -870,7 +870,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -909,6 +909,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.status
        ; Option.is_some effect.skill
        ; Option.is_some effect.summon
+       ; Option.is_some effect.repeat_trap
        ; Option.is_some effect.echo
        ; Option.is_some effect.spread
        ; Option.is_some effect.imbue
@@ -916,6 +917,7 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.gold
        ])
   = 1
+  && Option.fold ~none:true ~some:float_positive effect.repeat_trap
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
   && (match effect.stacks, effect.status with
       | None, _ -> true
@@ -961,6 +963,7 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     e.card_combo = None
     && e.exclude_other = None
     && e.summon = None
+    && e.repeat_trap = None
     && e.echo = None
     && e.spread = None
     && e.imbue = None
@@ -1037,6 +1040,19 @@ let spread_and_imbue_have_their_event (trigger : Trigger_t.trigger) =
     trigger.effects
 ;;
 
+let trap_effects (t : Trigger_t.trigger) =
+  let sprung = t.on = `TrapSprung in
+  List.for_all
+    (fun (e : Trigger_t.trigger_effect) ->
+      (Option.is_none e.repeat_trap || sprung)
+      && (t.centre <> Some `Caught
+          || (sprung && e.exclude_other = None
+              && match e.hit with
+                 | Some { target_mechanic = `Selected _; target = `Enemy; hit_type = `Damage; _ } -> true
+                 | _ -> false)))
+    t.effects
+;;
+
 (* A collapse ends stacks on somebody the owner just struck or afflicted *)
 let collapse_answers_a_blow (trigger : Trigger_t.trigger) =
   List.for_all (fun (e : Trigger_t.trigger_effect) -> Option.is_none e.collapse) trigger.effects
@@ -1086,6 +1102,8 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && trigger.effects <> []
   && status_filter_has_its_event trigger
   && inflicts_ask_of_a_status trigger
+  && trap_effects trigger
+  && (Option.is_none trigger.once_per_blow || List.mem trigger.on [ `Hit; `Crit ])
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
   && collapse_answers_a_blow trigger

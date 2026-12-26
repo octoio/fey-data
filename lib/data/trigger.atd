@@ -23,6 +23,7 @@ type trigger_on =
   | CastStart      (* the owner started a cast; other = its target (the owner when untargeted) *)
   | CastFinish     (* the owner finished a cast; other = the owner *)
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
+  | TrapSprung     (* the owner’s trap went off; other = whoever set it off *)
   ]
 
 (* How "other" must relate to the owner for the trigger to be considered *)
@@ -44,6 +45,7 @@ type affliction =
    a Rectangle); Death keeps its own rule (the corpse) *)
 type trigger_centre =
   [ Other  (* the other party of the event: the default when the field is absent *)
+  | Caught (* each enemy reached by the trap, once *)
   | Owner  (* the one who holds the trigger: an area "around you" *)
   ]
 
@@ -126,6 +128,8 @@ type trigger_effect = {
   (* only on a terminal CastFinish trigger; a cast with nothing to repeat (a pure movement, a channel, a control, a call)
      neither fires nor counts *)
   ?echo: trigger_echo option;
+  (* Run this trap’s effects again at the same place, after this many seconds. *)
+  ?repeat_trap: float option;
   (* only on a Hit trigger *)
   ?spread: trigger_spread option;
   (* only on a CastFinish trigger *)
@@ -189,6 +193,8 @@ type trigger = {
   (* On Hit, Crit or Kill: only the direct hit of the main-hand weapon's own basic attack.
      A skill, a status tick and a triggered hit do not count. *)
   ?own_basic_attack: bool option;
+  (* Only the first landed hit (or critical hit) of this blow rolls. *)
+  ?once_per_blow: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)
   ?max_range: float option;
