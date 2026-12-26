@@ -1523,8 +1523,6 @@ let armour_piece_error_messages (rules : Data.Balance_t.armour_rules) key (piece
   purpose_errors @ job_errors @ trigger_errors
 ;;
 
-(* The armour check over a dataset: the rules of the Global balance entity, then every piece against them. No Balance
-   entity: nothing to check against. *)
 (* An old id in a save must resolve to one piece, with no live definition of its own. *)
 let replacement_error_messages definitions =
   let ids = List.map (fun d -> (Dataset.entity_reference_of_entity_definition d).id) definitions in
@@ -1541,6 +1539,8 @@ let replacement_error_messages definitions =
     definitions
 ;;
 
+(* The armour check over a dataset: the rules of the Global balance entity, then every piece against them. No Balance
+   entity: nothing to check against. *)
 let armour_error_messages definitions =
   match
     List.find_map
