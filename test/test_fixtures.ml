@@ -679,7 +679,7 @@ let minimal_status =
     icon_harmful = None;
     ai_value = None;
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
-    stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; magnitudes = None; decay = None };
+    stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; renews = None; magnitudes = None; decay = None };
     break_burst = None;
     way_out = None;
     triggers = None;
@@ -693,6 +693,7 @@ let minimal_status =
     kind = None;
     cannot_be_cleansed = None;
     fixed_strength = None;
+    passive_strength = None;
     duration = None; death_casts = None }
 ;;
 
