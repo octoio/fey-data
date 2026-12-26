@@ -845,6 +845,11 @@ let curse_shells_named (e : Curse_t.curse_effect) =
 (* A rank that leaves bombs says what its bomb is, and a rank that leaves none says no bomb (fey-rs H208 of #565) *)
 let curse_bomb_named (e : Curse_t.curse_effect) = Option.value e.volatile ~default:0. > 0. = Option.is_some e.bomb
 
+(* A curse whose ranks leave bombs says how they look, and one whose ranks leave none says no look (fey-rs H232 of #565) *)
+let validate_curse_bomb_look (c : Curse_t.curse) =
+  List.exists (fun (e : Curse_t.curse_effect) -> Option.is_some e.bomb) c.ranks = Option.is_some c.bomb_look
+;;
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
@@ -897,6 +902,15 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.mechanic with
+      | `ElementPower _ -> s.stack.full_stack = Some `ReplaceOldest && s.stack.accumulate <> Some true
+      | `Charge { spend_on = `Full; _ } -> Option.value ~default:[] s.triggers <> [] && s.stack.accumulate <> Some true
+      | `Charge _ -> Option.value ~default:[] s.triggers = []
+      | _ -> true)
+  && (match s.target_health_share, s.mechanic with
+      | None, _ -> true
+      | Some n, (`Shield _ | `HitOverTime { hit = `Heal; _ }) -> n > 0. && n <= 1.
+      | _ -> false)
   && (match s.passive_strength, s.mechanic, s.duration with
       | None, _, _ -> true
       | Some _, `HitOverTime { hit = `Damage; tick_rate = 1.; _ }, Some _ -> true
@@ -906,8 +920,8 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _
-      | `DamageDealt _ -> false)
+      | `ElementPower _ | `Charge _ | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _
+      | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ | `DamageDealt _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -938,6 +952,17 @@ let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 
 let validate_monster_growth (x : float option) = Option.fold ~none:true ~some:(float_between 0. 3.) x
 
 (* A trigger effect does exactly one thing *)
+let shared_heal (e : Trigger_t.trigger_effect) =
+  match e.heal_share with
+  | None -> true
+  | Some share ->
+    share > 0. && share <= 1. && e.stacks = None && e.per_stack = None
+    && (match e.hit, e.status with
+        | Some h, None -> h.hit_type = `Heal && h.scalers = [] && h.trigger_share = None && not h.can_crit
+        | None, Some s -> s.dispel <> Some true && s.scalers = [] && s.durations = [] && s.pulsed <> Some true
+        | _ -> false)
+;;
+
 let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
   List.length
     (List.filter
@@ -951,9 +976,15 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ; Option.is_some effect.spread
        ; Option.is_some effect.imbue
        ; Option.is_some effect.collapse
+       ; Option.is_some effect.shorten_cooldowns
        ; Option.is_some effect.gold
        ])
   = 1
+  && Option.fold ~none:true
+       ~some:(fun (c : Trigger_t.trigger_collapse) -> Option.fold ~none:true ~some:float_positive c.factor)
+       effect.collapse
+  && shared_heal effect
+  && Option.fold ~none:true ~some:float_positive effect.shorten_cooldowns
   && Option.fold ~none:true ~some:float_positive effect.repeat_trap
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
   && (match effect.stacks, effect.status with
@@ -1008,6 +1039,8 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.collapse = None
     && e.per_stack = None
     && e.gold = None
+    && e.shorten_cooldowns = None
+    && e.heal_share = None
     && e.most_hurt = None
     && e.stacks = None
     &&
@@ -1083,9 +1116,10 @@ let trap_effects (t : Trigger_t.trigger) =
     (fun (e : Trigger_t.trigger_effect) ->
       (Option.is_none e.repeat_trap || sprung)
       && (t.centre <> Some `Caught
-          || (sprung && e.exclude_other = None
-              && match e.hit with
-                 | Some { target_mechanic = `Selected _; target = `Enemy; hit_type = `Damage; _ } -> true
+          || (e.exclude_other = None
+              && match t.on, e.hit, e.status with
+                 | `TrapSprung, Some { target_mechanic = `Selected _; target = `Enemy; hit_type = `Damage; _ }, _ -> true
+                 | (`Hit | `Crit), _, Some { target_mechanic = `Selected _; target = `Enemy; _ } -> t.once_per_blow = Some true
                  | _ -> false)))
     t.effects
 ;;
@@ -1122,11 +1156,23 @@ let inflicts_ask_of_a_status (trigger : Trigger_t.trigger) =
 (* Probability and cooldown in range, a key, at least one effect, max_chain and repeats at least 0, no repeats above 0
    on a terminal trigger; the status filter only makes sense for StatusApplied, Hit and Crit, and min_stacks only with a
    status filter; first_attack only on Hit; skip_ticks only on the events a tick raises, skip_bosses on a Hit and the
-   death of another, skip_summons and hurt_by_owner only on such a death; a Death trigger aims at no Selected; an echo
+   death of another, skip_summons also on AllyBelow and hurt_by_owner only on EnemyDeath; a Death trigger aims at no Selected; an echo
    answers a finished cast, and so does an imbue; a spread answers a hit, and a collapse a blow; a hit for each stack
    never answers a death *)
 let validate_trigger (trigger : Trigger_t.trigger) =
   Re.execp trigger_key_regex trigger.key
+  && (match trigger.on, trigger.below_share with
+      | `AllyBelow, Some n -> n > 0. && n <= 1.
+      | `AllyBelow, None | _, Some _ -> false
+      | _, None -> true)
+  && (trigger.in_turn <> Some true || List.length trigger.effects >= 2)
+  && (trigger.random_summon <> Some true ||
+      (trigger.in_turn <> Some true &&
+       match trigger.effects with
+       | { summon = Some first; _ } :: (_ :: _ as rest) ->
+         List.for_all (fun (e : Trigger_t.trigger_effect) ->
+           match e.summon with Some s -> s.max_alive = first.max_alive | None -> false) rest
+       | _ -> false))
   && float_between 0. 1. trigger.chance
   && float_min 0. trigger.cooldown
   && Option.fold ~none:true ~some:(float_min 0.) trigger.min_amount
@@ -1140,14 +1186,24 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && status_filter_has_its_event trigger
   && inflicts_ask_of_a_status trigger
   && trap_effects trigger
+  && Option.fold ~none:true ~some:(fun n -> n >= 1 && List.mem trigger.on [ `Hit; `Crit ]) trigger.min_enemies
+  && (trigger.per_charge <> Some true
+      || (trigger.on = `Hit && trigger.own_basic_attack = Some true && trigger.once_per_blow = Some true
+          && List.for_all (fun (e : Trigger_t.trigger_effect) ->
+               e.exclude_other = Some true
+               && match e.hit with
+                  | Some { target_mechanic = `Circle _; target = `Enemy; hit_type = `Damage; _ } -> true
+                  | _ -> false) trigger.effects))
   && (Option.is_none trigger.once_per_blow || List.mem trigger.on [ `Hit; `Crit; `StatusApplied ])
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
   && collapse_answers_a_blow trigger
+  && (List.for_all (fun (e : Trigger_t.trigger_effect) -> e.heal_share = None) trigger.effects
+      || (List.mem trigger.on [ `Heal; `Crit ] && trigger.terminal = Some true))
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
   && (Option.is_none trigger.skip_bosses || List.mem trigger.on [ `Hit; `Kill; `EnemyDeath ])
-  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath ])
+  && (Option.is_none trigger.skip_summons || List.mem trigger.on [ `Kill; `EnemyDeath; `AllyBelow ])
   && (Option.is_none trigger.hurt_by_owner || trigger.on = `EnemyDeath)
   && death_aims_at_no_selected trigger
   && echo_answers_a_finished_cast trigger
@@ -1750,6 +1806,16 @@ let validate_weapon_passives (w : Weapon_t.weapon) =
     keys <> []
     && List.length keys = List.length (List.sort_uniq compare keys)
     && Option.value w.triggers ~default:[] = []
+;;
+
+let validate_purse_bonus (rule : Weapon_t.purse_bonus) =
+  rule.gold > 0 && rule.steps > 0 && Float.is_finite rule.damage && rule.damage > 0.
+  && String.trim rule.text <> ""
+;;
+
+let validate_critical_against (rule : Weapon_t.critical_against) =
+  rule.chance > 0. && rule.chance <= 1. && String.trim rule.text <> ""
+  && (Option.is_some rule.status <> Option.is_some rule.affliction)
 ;;
 
 let validate_weapon w =

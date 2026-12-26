@@ -10,12 +10,16 @@ type pack_traits = {
   traits: entity_reference list;
 } <ocaml valid="Validation.validate_pack_traits">
 
-(* A Volatile bomb (fey-rs H208 of #565): a warning circle of [radius] that bursts [fuse_seconds] after the monster fell,
-   named [title] in the combat log and on its warning, drawn with the effect recipes [mark_fx] (the warning) and
-   [burst_fx] (the burst). *)
+(* A Volatile bomb (fey-rs H208 of #565): a warning circle of [radius] that bursts [fuse_seconds] after the monster fell.
+   Its name and look are the curse's [bomb_look], one for every rank (fey-rs H232). *)
 type volatile_bomb = {
   radius: float <ocaml valid="Validation.float_min 0.5">;
   fuse_seconds: float <ocaml valid="Validation.float_between 0.1 10.">;
+}
+
+(* How a curse's bombs look, whatever the rank (fey-rs H232 of #565): named [title] in the combat log and on its
+   warning, drawn with the effect recipes [mark_fx] (the warning) and [burst_fx] (the burst). *)
+type bomb_look = {
   title: string <ocaml valid="Validation.string_min_length 1">;
   mark_fx: string <ocaml valid="Validation.string_min_length 1">;
   burst_fx: string <ocaml valid="Validation.string_min_length 1">;
@@ -46,7 +50,7 @@ type curse_effect = {
      every party member (companions and summons too) still inside, for the monster's basic-attack damage times this.
      0 = none; curses add theirs (fey-rs#664). *)
   ?volatile: float option <ocaml valid="Validation.float_min_if_some 0.">;
-  (* The bomb a rank with [volatile] leaves, and only such a rank: its size, fuse, name and look (fey-rs H208). *)
+  (* The bomb a rank with [volatile] leaves, and only such a rank: its size and fuse (fey-rs H208). *)
   ?bomb: volatile_bomb option;
 }
 
@@ -57,4 +61,6 @@ type curse = {
   metadata: metadata <ocaml valid="Validation.curse_metadata">;
   order: int <ocaml valid="Validation.int_min 0">;
   ranks: curse_effect list <ocaml valid="Validation.validate_curse_ranks">;
-}
+  (* The look of the bombs its ranks leave: named when a rank leaves one, and only then (fey-rs H232). *)
+  ?bomb_look: bomb_look option;
+} <ocaml valid="Validation.validate_curse_bomb_look">
