@@ -812,6 +812,11 @@ let curse_shells_named (e : Curse_t.curse_effect) =
 (* A rank that leaves bombs says what its bomb is, and a rank that leaves none says no bomb (fey-rs H208 of #565) *)
 let curse_bomb_named (e : Curse_t.curse_effect) = Option.value e.volatile ~default:0. > 0. = Option.is_some e.bomb
 
+(* A curse whose ranks leave bombs says how they look, and one whose ranks leave none says no look (fey-rs H232 of #565) *)
+let validate_curse_bomb_look (c : Curse_t.curse) =
+  List.exists (fun (e : Curse_t.curse_effect) -> Option.is_some e.bomb) c.ranks = Option.is_some c.bomb_look
+;;
+
 (* A curse has 1 to 4 ranks, each of which changes at least one knob (fey-rs #591) *)
 let validate_curse_ranks (ranks : Curse_t.curse_effect list) =
   let n = List.length ranks in
