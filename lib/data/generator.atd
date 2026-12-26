@@ -65,6 +65,7 @@ type anchor_slot =
   (* a Crypt with several Boss rooms only: the middle of the last room before each of them, in the order of the Boss
      rooms' BossSpawn ordinals (fey-rs #859); it takes the place of that room's own pack *)
   | NestGuard
+  | Quarter
   ]
 
 (* The theme turns it into units *)

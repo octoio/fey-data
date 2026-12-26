@@ -810,6 +810,8 @@ let validate_self_effects (effects : Effect_t.status_effect list) =
 
 let validate_self_effects_if_some = Option.fold ~none:true ~some:validate_self_effects
 
+let validate_crossing_wave (w : Character_t.crossing_wave) = w.warning +. w.travel < w.every
+
 let validate_closing_in (c : Character_t.closing_in) = c.until < c.from
 
 (* A ring's hole is smaller than the ring *)
@@ -914,6 +916,7 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (Option.is_none s.escape_alone || Option.is_some s.break_burst)
   && (match s.passive_strength, s.mechanic, s.duration with
       | None, _, _ -> true
       | Some _, `HitOverTime { hit = `Damage; tick_rate = 1.; _ }, Some _ -> true
@@ -1319,6 +1322,14 @@ let validate_character_body (c : Character_t.character) =
       c.at_casters
   in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
+  let hunt_ok =
+    match c.lamp_hunt with
+    | None -> true
+    | Some h ->
+      plain && Option.is_none c.rota && h.center.id <> h.posts.id
+      && h.wave.gap < h.radius *. 2.
+      && List.for_all (fun skill -> List.mem skill c.skills) [ h.dive; h.breach; h.swallow; h.beam ]
+  in
   let division_ok =
     match c.division with
     | None -> true
@@ -1329,7 +1340,7 @@ let validate_character_body (c : Character_t.character) =
            parts
   in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && own_room_ok && at_casters_ok && rota_ok && division_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && at_casters_ok && rota_ok && hunt_ok && division_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

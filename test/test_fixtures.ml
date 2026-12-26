@@ -680,6 +680,7 @@ let minimal_status =
     ai_value = None;
     mechanic = `StatChange { Data.Status_t.mechanic_type = `StatChange; stat = `Vit };
     stack = { Data.Status_t.size = 1; scaling_strategy = `Additive; full_stack = None; accumulate = None; renews = None; magnitudes = None; decay = None };
+    escape_alone = None;
     break_burst = None;
     way_out = None;
     triggers = None;
@@ -816,7 +817,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None; rota = None; division = None; rooted = None; own_room_only = None; at_casters = None }
+    kill_xp_share = None; rota = None; lamp_hunt = None; division = None; rooted = None; own_room_only = None; at_casters = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =

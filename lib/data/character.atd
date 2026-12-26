@@ -158,6 +158,38 @@ type step_body = [ Light | Heavy | Slime | Skeleton ]
 
 type body_rig = [ Fixed | Hero ]
 
+(* A fight over lamps. A dive locks one lit post until the meal ends. In the last phase
+   the whole floor is crossed by fronts at [every] seconds, with an opening [gap] metres wide. *)
+type crossing_wave = {
+  below: float <ocaml valid="Validation.float_open_share">;
+  every: float <ocaml valid="Validation.float_min 1.">;
+  warning: float <ocaml valid="Validation.float_positive">;
+  travel: float <ocaml valid="Validation.float_positive">;
+  gap: float <ocaml valid="Validation.float_positive">;
+  push: float <ocaml valid="Validation.float_positive">;
+  effects: trigger_effect list <ocaml valid="Validation.validate_ground_pulse">;
+} <ocaml valid="Validation.validate_crossing_wave">
+
+type lamp_hunt = {
+  center: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
+  posts: entity_reference <ocaml valid="Validation.entity_reference_of_type `Anchor">;
+  radius: float <ocaml valid="Validation.float_positive">;
+  dive: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  breach: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  swallow: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  exposed: float <ocaml valid="Validation.float_share">;
+  on_break: status_effect list <ocaml valid="Validation.validate_self_effects">;
+  damage_per_lamp: float <ocaml valid="Validation.float_share">;
+  beam: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  beam_at: int <ocaml valid="Validation.int_min 1">;
+  guard: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  ambush: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
+  guard_reach: float <ocaml valid="Validation.float_positive">;
+  guard_limit: int <ocaml valid="Validation.int_min 1">;
+  relight: float <ocaml valid="Validation.float_positive">;
+  wave: crossing_wave;
+}
+
 type character =
   { metadata: metadata;
     character_type <json name="type">: character_type;
@@ -228,6 +260,7 @@ type character =
     ?director_cost: float option <ocaml valid="Validation.float_min_if_some 1.">;
     (* Enrage timer, see [enrage] *)
     ?enrage: enrage option;
+    ?lamp_hunt: lamp_hunt option;
     (* What it casts in a fight, phase by phase, see [rota_step]. Absent = its [skills] as its brain picks them *)
     ?rota: rota_phase list option <ocaml valid="Validation.validate_rota">;
     (* It falls apart once in a fight, see [division]. Needs a [rota]. Absent = never *)

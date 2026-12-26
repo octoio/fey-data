@@ -3507,6 +3507,18 @@ module TriggerValidationTests = struct
     refused "a shelter without an end" { shelter with every = None; seconds = None }
   ;;
 
+  let test_validate_crossing_wave () =
+    let effects = [ { hit_only with hit = None; status = Some burn } ] in
+    let wave : Data.Character_t.crossing_wave =
+      { below = 0.3; every = 12.; warning = 2.; travel = 3.; gap = 5.; push = 4.; effects }
+    in
+    let valid w = Data.Character_v.validate_crossing_wave [] w = None in
+    check bool "a marked crossing" true (valid wave);
+    check bool "overlapping fronts" false (valid { wave with every = 4. });
+    check bool "a closed gap" false (valid { wave with gap = 0. });
+    check bool "no warning" false (valid { wave with warning = 0. })
+  ;;
+
   let test_validate_closing_in () =
     let effects = [ { hit_only with hit = None; status = Some burn } ] in
     let floor : Data.Character_t.closing_in = { from = 18.; until = 4.; over = 60.; every = 1.; effects; vfx = "fire/zone" } in
@@ -3708,6 +3720,7 @@ let trigger_validation_tests =
     ("a drain is a share of an application", `Quick, TriggerValidationTests.test_a_drain_is_a_share_of_an_application);
     ("a pulsed application is timed", `Quick, TriggerValidationTests.test_a_pulsed_application_is_timed);
     ("validate_patch", `Quick, TriggerValidationTests.test_validate_patch);
+    ("validate_crossing_wave", `Quick, TriggerValidationTests.test_validate_crossing_wave);
     ("validate_closing_in", `Quick, TriggerValidationTests.test_validate_closing_in);
     ("validate_trigger", `Quick, TriggerValidationTests.test_validate_trigger);
     ("trigger texts", `Quick, TriggerValidationTests.test_trigger_texts);

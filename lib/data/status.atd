@@ -235,6 +235,11 @@ type passive_strength = {
   power: float <ocaml valid="Validation.float_positive">;
 }
 
+type escape_alone = {
+  after: float <ocaml valid="Validation.float_positive">;
+  radius: float <ocaml valid="Validation.float_positive">;
+}
+
 type status = {
     (* Show the enrage badge while this status is active. Absent = false. *)
     ?enrage_badge: bool option;
@@ -244,6 +249,7 @@ type status = {
     stack: status_stack;
     (* Every application of the status ends early once its SOURCE has taken this fraction of its maximum health in
        damage since the application (a grab that the others break with a burst of damage) *)
+    ?escape_alone: escape_alone option;
     ?break_burst: float option <ocaml valid="Validation.validate_break_burst">;
     (* One short line that tells the player who has the status how to end it, shown at the character while the status
        lasts (a hero in a belly). Absent = none (fey-rs#859) *)

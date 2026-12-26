@@ -367,6 +367,7 @@ let slot_order : anchor_slot -> int = function
   | `Sacrifice -> 21
   | `PatrolLoop -> 22
   | `NestGuard -> 23
+  | `Quarter -> 24
 ;;
 
 type slot_demand =
@@ -455,6 +456,7 @@ let default_role_of_slot : anchor_slot -> room_role option = function
   | `WaterSpawn
   | `Cocoon
   | `Marker
+  | `Quarter
   | `EntranceLamp
   | `Brazier
   | `Healing
