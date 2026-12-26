@@ -303,7 +303,7 @@ let rec cleanse_nodes (node : Skill_t.skill_action_node_internal) =
   | `Requirement n -> cleanse_nodes n.child
   | `Trap n -> cleanse_nodes n.child
   | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _
-  | `Interrupt _ -> []
+  | `Interrupt _ | `Pull _ -> []
 ;;
 
 (* A loop contributes its authored nodes once, independent of its repeat count. *)
@@ -314,7 +314,7 @@ let rec hit_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map hit_nodes n.children
   | `Requirement n -> hit_nodes n.child
   | `Trap n -> hit_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Projectile _ | `Move _ | `Interrupt _ | `Cleanse _ | `Pull _ -> []
 ;;
 
 let has_hit p node = List.exists p (hit_nodes node)
@@ -420,7 +420,7 @@ let rec projectile_nodes (node : Skill_t.skill_action_node_internal) =
   | `Parallel n -> List.concat_map projectile_nodes n.children
   | `Requirement n -> projectile_nodes n.child
   | `Trap n -> projectile_nodes n.child
-  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ -> []
+  | `Delay _ | `Animation _ | `Sound _ | `AttackVoice _ | `Hit _ | `Status _ | `Bubble _ | `Summon _ | `CallDrain _ | `Move _ | `Interrupt _ | `Cleanse _ | `Pull _ -> []
 ;;
 
 (* The projectile references of the Projectile nodes that launch a ring of shots *)
@@ -638,7 +638,7 @@ let validate_trap_node (n : Skill_t.skill_action_trap_node) =
     | `Interrupt n -> at_a_place n.target_mechanic
     | `Cleanse n -> at_a_place n.target_mechanic
     | `Delay _ | `Sound _ | `Bubble _ -> true
-    | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ | `AttackVoice _ -> false
+    | `Animation _ | `Requirement _ | `Projectile _ | `Move _ | `Summon _ | `CallDrain _ | `Trap _ | `Pull _ | `AttackVoice _ -> false
   in
   allowed n.child
 ;;
@@ -659,6 +659,22 @@ let has_node wanted (skill : Skill_t.skill) =
 let throws_trap = has_node (function `Trap _ -> true | _ -> false)
 let puts_a_status = has_node (function `Status _ -> true | _ -> false)
 let calls_a_body = has_node (function `Summon _ -> true | _ -> false)
+
+(* A pull is at most one, and nothing decides at the cast whether or when it comes: a client reads it from the skill *)
+let pull_is_foreseen (skill : Skill_t.skill) =
+  let rec pulls plain (node : Skill_t.skill_action_node_internal) =
+    match node with
+    | `Pull _ -> [ plain ]
+    | `Sequence n -> List.concat_map (pulls (plain && n.loop = 1)) n.children
+    | `Parallel n -> List.concat_map (pulls (plain && n.loop = 1 && n.pick = None)) n.children
+    | `Requirement n -> pulls false n.child
+    | `Trap n -> pulls false n.child
+    | _ -> []
+  in
+  match pulls (Option.is_none skill.charge) skill.execution_root.child with
+  | [] | [ true ] -> true
+  | _ -> false
+;;
 
 (* A trap is thrown at a point of the ground *)
 let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
@@ -696,6 +712,7 @@ let validate_skill (skill : Skill_t.skill) =
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
   && aimed_sound_has_a_place skill
+  && pull_is_foreseen skill
   && held_effect_has_a_hold skill
   && called_effect_has_a_body skill
   && (skill.channel = None
@@ -914,6 +931,7 @@ let validate_cooldown_per_level (x : float option) =
 ;;
 
 (* A health share: above 0, at most 1 *)
+let share_below_one_if_some = Option.fold ~none:true ~some:float_share_below_one
 let share_if_some (x : float option) = Option.fold ~none:true ~some:(fun x -> x > 0. && x <= 1.) x
 
 let validate_max_level (x : int option) = Option.fold ~none:true ~some:(int_min 1) x
@@ -1187,7 +1205,8 @@ let validate_rota = function
 
 (* The body flags of a character: ambient life is Folk or Neutral and no structure or nest; an animal (skittish)
    is Folk and no structure, nest or lurker, and has no skills of its own (its brain never casts); a hit-and-run
-   fighter is no structure, nest, lurker or animal; what is cast at casters is a skill of a rooted character *)
+   fighter is no structure, nest, lurker or animal; what is cast at casters is a skill of a rooted character; what divides
+   has a rota, and each part takes skills the character has *)
 let validate_character_body (c : Character_t.character) =
   let flag = Option.value ~default:false in
   let side_ok faction = Option.fold ~none:true ~some:faction c.faction in
@@ -1219,8 +1238,17 @@ let validate_character_body (c : Character_t.character) =
       c.at_casters
   in
   let rota_ok = Option.is_none c.rota || (plain && Option.is_none c.skittish) in
+  let division_ok =
+    match c.division with
+    | None -> true
+    | Some { parts; _ } ->
+      Option.is_some c.rota
+      && List.for_all
+           (fun (p : Character_t.division_part) -> List.for_all (fun skill -> List.mem skill c.skills) p.skills)
+           parts
+  in
   let rig_ok = c.body_rig <> Some `Hero || Option.is_none c.model_family in
-  rooted_ok && own_room_ok && at_casters_ok && rota_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
+  rooted_ok && own_room_ok && at_casters_ok && rota_ok && division_ok && rig_ok && ambient_ok && skittish_ok && hit_and_run_ok
 ;;
 
 (* An order to assault replaces the "go for the adventurers" flag: both together say two things *)

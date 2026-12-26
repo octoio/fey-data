@@ -799,6 +799,16 @@ let test_ambient_and_skittish_need_the_right_kind_of_character () =
   check bool "a first phase with a threshold" false (validate_rota (Some [ phase (Some 0.5) ]));
   check bool "a later phase without one" false (validate_rota (Some [ phase None; phase None ]));
   check bool "thresholds that rise" false (validate_rota (Some [ phase None; phase (Some 0.2); phase (Some 0.5) ]));
+  let skill = Test_fixtures.minimal_entity_reference in
+  let part skills : Data.Character_t.division_part = { character = { skill with entity_type = `Character }; skills } in
+  let division skills =
+    Some { Data.Character_t.below = 0.5; seconds = 15.; parts = [ part skills; part skills ]; last_pause = 0.5 }
+  in
+  let rota = Some [ phase None ] in
+  check bool "a boss that divides" true (ok { base with rota; skills = [ skill ]; division = division [ skill ] });
+  check bool "a part that takes a skill it has not" false
+    (ok { base with rota; skills = []; division = division [ skill ] });
+  check bool "one without a rota" false (ok { base with skills = [ skill ]; division = division [ skill ] });
   check bool "a hit-and-run monster" true (ok { base with hit_and_run; faction = Some `Wilds });
   check bool "a hit-and-run structure is invalid" false (ok { base with hit_and_run; structure = Some true });
   check bool "a hit-and-run lurker is invalid" false (ok { base with hit_and_run; lurks = Some true });
@@ -1679,18 +1689,44 @@ module ChannelValidationTests = struct
   ;;
 end
 
-let test_breaks_on_hit () =
-  List.iter
-    (fun breaks_on_hit ->
-      let skill = { Test_fixtures.minimal_skill with breaks_on_hit } in
-      let decoded = Data.Skill_j.skill_of_string (Data.Skill_j.string_of_skill skill) in
-      check (option bool) "round trips" breaks_on_hit decoded.breaks_on_hit;
-      check bool "valid cast" true (validate_skill decoded))
-    [ None; Some false; Some true ]
+(* fey-rs #1064: a cast breaks at a share of the caster's Health lost; 0 = at any loss *)
+let test_breaks_at () =
+  let read share =
+    let json = Data.Skill_j.string_of_skill { Test_fixtures.minimal_skill with breaks_at = share } in
+    Data.Skill_v.validate_skill [] (Data.Skill_j.skill_of_string json) = None
+  in
+  List.iter (fun share -> check bool "a share below one" true (read share)) [ None; Some 0.; Some 0.06 ];
+  List.iter (fun share -> check bool "no share" false (read share)) [ Some 1.; Some (-0.1) ]
+;;
+
+(* fey-rs #1064: when a skill pulls is known from the skill alone, and it pulls once *)
+let test_a_pull_is_foreseen () =
+  let open Data.Skill_t in
+  let pull : skill_action_node_internal =
+    `Pull { skill_action_node_type = `Pull; name = "pull"; radius = 9.; speed = 0.45; duration = 2. }
+  in
+  let sequence ?(loop = 1) children : skill_action_node_internal =
+    `Sequence { skill_action_node_type = `Sequence; name = "steps"; children; loop }
+  in
+  let parallel pick children : skill_action_node_internal =
+    `Parallel { skill_action_node_type = `Parallel; name = "group"; children; loop = 1; pick }
+  in
+  let valid child =
+    let base = Test_fixtures.minimal_skill in
+    validate_skill { base with execution_root = { base.execution_root with child } }
+  in
+  check bool "a pull" true (valid pull);
+  check bool "in a group of a sequence" true (valid (sequence [ parallel None [ pull ] ]));
+  check bool "two of them" false (valid (sequence [ pull; pull ]));
+  check bool "in a loop" false (valid (sequence ~loop:2 [ pull ]));
+  check bool "drawn" false (valid (parallel (Some `Random) [ pull ]));
+  check bool "under a requirement" false
+    (valid (`Requirement { Test_fixtures.minimal_skill.execution_root with child = pull }))
 ;;
 
 let channel_validation_tests =
-  [ "optional interruption on health loss", `Quick, test_breaks_on_hit;
+  [ "a cast that breaks at a loss of Health", `Quick, test_breaks_at;
+    "a pull is foreseen", `Quick, test_a_pull_is_foreseen;
     "channel bounds", `Quick, ChannelValidationTests.test_bounds;
     "channel skill", `Quick, ChannelValidationTests.test_skill
   ]

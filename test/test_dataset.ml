@@ -3310,6 +3310,27 @@ let test_a_closing_ring_draws_in_over_its_channel () =
   | _ -> fail "expected a beam and a skill"
 ;;
 
+(* fey-rs #1064: the kill of a part of a division pays nothing, and it does not divide itself *)
+let test_a_part_pays_nothing () =
+  let owner, key = "ownr", "Heart" in
+  let id = "ownr:Character:Heart:1" in
+  let reference : Data.Common_t.entity_reference =
+    { minimal_entity_reference with owner; entity_type = `Character; key; id }
+  in
+  let part : Data.Character_t.division_part = { character = reference; skills = [] } in
+  let division = Some { Data.Character_t.below = 0.5; seconds = 15.; parts = [ part; part ]; last_pause = 0.5 } in
+  let errors heart =
+    List.length
+      (Validate.division_error_messages
+         [ `Character
+             { Data.Entity_t.owner; entity_type = `Character; key = "Boss"; version = 1; id = "ownr:Character:Boss:1";
+               entity = { minimal_character with division } };
+           `Character { owner; entity_type = `Character; key; version = 1; id; entity = heart } ])
+  in
+  check int "a part that pays nothing" 0 (errors { minimal_character with kill_xp_share = Some 0. });
+  check int "parts that pay" 2 (errors minimal_character)
+;;
+
 (* fey-rs #896: a rota names only skills the character knows *)
 let test_a_rota_casts_what_the_character_knows () =
   match minimal_character_entity_definition with
@@ -4215,6 +4236,7 @@ let dataset_tests =
     test_case "A scatter launches lobs that reach" `Quick test_scatter_projectile;
     test_case "A channel pulses through one beam of its range" `Quick test_channel_pulses_through_one_beam_of_its_range;
     test_case "A closing ring draws in over its channel" `Quick test_a_closing_ring_draws_in_over_its_channel;
+    test_case "A part of a division pays nothing" `Quick test_a_part_pays_nothing;
     test_case "A rota casts what the character knows" `Quick test_a_rota_casts_what_the_character_knows;
     test_case "A skill description fits the card" `Quick test_a_skill_description_fits_the_card;
     test_case "A status description fits the effect line" `Quick test_a_status_description_fits_the_effect_line;

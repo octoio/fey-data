@@ -199,7 +199,7 @@ let minimal_skill =
     cancels_cast = None;
     channel = None;
     interruptible = None;
-    breaks_on_hit = None;
+    breaks_at = None;
     releases_status = None;
     needs_status = None;
     needs_health_below = None;
@@ -815,7 +815,7 @@ let minimal_character =
     model_key = None;
     visual_layers = None;
     carried_prop = None;
-    kill_xp_share = None; rota = None; rooted = None; own_room_only = None; at_casters = None }
+    kill_xp_share = None; rota = None; division = None; rooted = None; own_room_only = None; at_casters = None }
 ;;
 
 let minimal_character_entity_definition : Data.Entity_t.entity_definition_internal =
@@ -1085,7 +1085,7 @@ let skill_with_projectile =
     cancels_cast = None;
     channel = None;
     interruptible = None;
-    breaks_on_hit = None;
+    breaks_at = None;
     releases_status = None;
     needs_status = None;
     needs_health_below = None;

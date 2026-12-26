@@ -90,7 +90,7 @@ let extract_entity_reference_from_skill_entity
       summon_entity
       :: List.map (fun (e : Data.Effect_t.status_effect) -> e.status) (Option.value ~default:[] under)
     | `Bubble _ | `CallDrain _ -> []
-    | `Cleanse _ -> []
+    | `Cleanse _ | `Pull _ -> []
     | `Projectile { projectile; _ } -> [ projectile ]
     | `Move _ -> []
     | `Interrupt { on_interrupt; _ } ->
@@ -336,6 +336,9 @@ let extract_entity_reference_from_entity_definition
     @ (match entity.nest with
        | None -> []
        | Some { burst; _ } -> [ burst ])
+    @ (match entity.division with
+       | None -> []
+       | Some { parts; _ } -> List.map (fun (p : Data.Character_t.division_part) -> p.character) parts)
   | `Projectile { entity; _ } -> extract_entity_reference_from_projectile_entity entity
   | `Quest { entity; _ } -> extract_entity_reference_from_quest_entity entity
   | `Stage { entity; _ } ->

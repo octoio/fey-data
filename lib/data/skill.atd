@@ -71,6 +71,7 @@ type skill_action_node_type =
   | Interrupt
   | Cleanse
   | Trap
+  | Pull
   ]
 
 type skill_action_sequence_node = {
@@ -323,6 +324,20 @@ type skill_action_trap_node = {
   child: skill_action_node_internal;
 } <ocaml valid="Validation.validate_trap_node">
 
+(* A steady pull towards the caster (docs/systems/movement.md "A steady pull" in fey-rs): for [duration] seconds every
+   enemy whose middle is within [radius] units of the caster's drifts towards it at [speed] (a movement speed: 1 is a
+   hero's walk), on top of its own walk, until the bodies touch. It walks, casts and dashes meanwhile as ever. A rooted
+   body, one in a dash and one that never leaves its place are not moved. The node lasts [duration]; the pull is over at
+   once when the cast is. At most one in a skill, never under a requirement, a pick, a trap or a loop: when it pulls
+   is read from the skill alone *)
+type skill_action_pull_node = {
+  skill_action_node_type <json name="type">: skill_action_node_type;
+  name: string;
+  radius: float <ocaml valid="Validation.float_positive">;
+  speed: float <ocaml valid="Validation.float_positive">;
+  duration: float <ocaml valid="Validation.float_positive">;
+}
+
 type skill_action_node_internal = 
   [ Sequence of skill_action_sequence_node
   | Parallel of skill_action_parallel_node
@@ -341,6 +356,7 @@ type skill_action_node_internal =
   | Interrupt of skill_action_interrupt_node
   | Cleanse of skill_action_cleanse_node
   | Trap of skill_action_trap_node
+  | Pull of skill_action_pull_node
   ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
 
 (* Skill progression: a skill earns [xp_per_use] XP for its caster each time a cast of it completes;
@@ -462,8 +478,9 @@ type skill = {
   (* false: no interrupt (a stun, a silence, an Interrupt node, a burst that breaks a status) cancels a cast of this
      skill, and the HUD does not offer "interrupt!" on it (a boss that is immune); absent = true *)
   ?interruptible: bool option;
-  (* A hit that costs the caster Health during the cast cancels it. Absent = false. *)
-  ?breaks_on_hit: bool option;
+  (* Losing Health during the cast cancels it, once what was lost is more than this share of the caster's maximum
+     Health: 0 = any loss does. The cast bar of a share above 0 shows how much is left. Absent = no loss does *)
+  ?breaks_at: float option <ocaml valid="Validation.share_below_one_if_some">;
   (* This exact Dominate status enables the idle skill's shortcut to release all control groups on the driven body. Absent = no shortcut. *)
   ?releases_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* the caster must carry this status to cast the skill (a lunge that only follows a dive) *)

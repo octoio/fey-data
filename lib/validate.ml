@@ -2115,6 +2115,35 @@ let rota_error_messages definitions =
     definitions
 ;;
 
+(* A part of a division (fey-rs #1064) is a piece of another's fight: its kill pays nothing, and it does not divide or
+   sit still for a nest *)
+let division_error_messages definitions =
+  let entity_of (reference : Data.Common_t.entity_reference) =
+    List.find_map
+      (function
+        | `Character ({ id; entity; _ } : Data.Entity_t.character_entity_definition) when id = reference.id -> Some entity
+        | _ -> None)
+      definitions
+  in
+  List.concat_map
+    (function
+      | `Character ({ key; entity = { division = Some { parts; _ }; _ }; _ } : Data.Entity_t.character_entity_definition) ->
+        List.concat_map
+          (fun ({ character; _ } : Data.Character_t.division_part) ->
+            match entity_of character with
+            | None -> []
+            | Some part ->
+              let problem bad text =
+                if bad then [ Printf.sprintf "Character %s: its part %s %s" key character.key text ] else []
+              in
+              problem (part.kill_xp_share <> Some 0.) "pays for its kill (kill_xp_share must be 0)"
+              @ problem (Option.is_some part.division) "divides itself"
+              @ problem (Option.is_some part.nest) "is a nest")
+          parts
+      | _ -> [])
+    definitions
+;;
+
 (* What never attacks names no auto attack, everything else names one: a structure (the barn doors), an animal
    (skittish) and a character an Escort names (it gets the traveller brain, which never casts, fey-rs #479) have
    none, a monster or a hero without one is a data error (fey-rs #444) *)
@@ -2778,6 +2807,7 @@ let validate_entity_definitions dataset =
   let character_sheet_errors = character_sheet_error_messages (take_definitions dataset) in
   let auto_attack_errors = auto_attack_error_messages (take_definitions dataset) in
   let rota_errors = rota_error_messages (take_definitions dataset) in
+  let division_errors = division_error_messages (take_definitions dataset) in
   let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let personal_pool_errors = personal_pool_error_messages (take_definitions dataset) in
@@ -2834,6 +2864,7 @@ let validate_entity_definitions dataset =
        @ attack_voice_errors
        @ auto_attack_errors
        @ rota_errors
+       @ division_errors
        @ kit_wear_errors
        @ free_skill_errors
        @ personal_pool_errors

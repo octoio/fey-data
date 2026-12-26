@@ -81,6 +81,26 @@ type rota_phase = {
   cycle: rota_step list <ocaml valid="Validation.list_min_length 1">;
 }
 
+(* One part of a character that divides ([division]): the body that stands in for it, and which of the whole's
+   [skills] are gone for good once that body is killed. *)
+type division_part = {
+  character: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
+  skills: entity_reference list <ocaml valid="Validation.entity_reference_list_of_type 1 `Skill">;
+}
+
+(* A character that falls apart once in a fight (fey-rs docs/systems/encounters.md "Division"): when its Health first
+   falls below [below] it leaves the field and its [parts] stand round its place, the Health it has shared equally among
+   them. What they lose it loses. After [seconds] the living ones flow together: it
+   stands in their middle with the Health they have. With all of them killed it is dead. A blow never takes it further
+   down than [below] before that. While one part's worth of it is left, the pauses of its rota are [last_pause] times
+   as long. *)
+type division = {
+  below: float <ocaml valid="Validation.float_open_share">;
+  seconds: float <ocaml valid="Validation.float_min 1.">;
+  parts: division_part list <ocaml valid="Validation.list_min_length 2">;
+  last_pause: float <ocaml valid="Validation.float_share">;
+}
+
 (* The level cap of a character. [max_level] caps the character level: XP stops accruing there. Every level a player
    gains gives the balance's [progression.health_per_level] Health and [progression.points_per_level] points to spend on
    Vit, Str, Int or Dex (fey-rs progression). *)
@@ -210,6 +230,8 @@ type character =
     ?enrage: enrage option;
     (* What it casts in a fight, phase by phase, see [rota_step]. Absent = its [skills] as its brain picks them *)
     ?rota: rota_phase list option <ocaml valid="Validation.validate_rota">;
+    (* It falls apart once in a fight, see [division]. Needs a [rota]. Absent = never *)
+    ?division: division option;
     (* true: the monster goes for whoever in reach carries a healing skill instead of the threat holder
        (a taunt still wins) *)
     ?hunts_healers: bool option;
