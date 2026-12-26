@@ -1523,6 +1523,22 @@ let armour_piece_error_messages (rules : Data.Balance_t.armour_rules) key (piece
   purpose_errors @ job_errors @ trigger_errors
 ;;
 
+(* An old id in a save must resolve to one piece, with no live definition of its own. *)
+let replacement_error_messages definitions =
+  let ids = List.map (fun d -> (Dataset.entity_reference_of_entity_definition d).id) definitions in
+  let claimed = Hashtbl.create 8 in
+  List.filter_map
+    (fun (d : Data.Entity_t.entity_definition_internal) ->
+      match d with
+      | `Equipment { key; entity = { replaces = Some old; _ }; _ } ->
+        if List.mem old ids then Some (Printf.sprintf "Equipment %s replaces live id %s" key old)
+        else (match Hashtbl.find_opt claimed old with
+          | Some first -> Some (Printf.sprintf "Equipment %s and %s both replace %s" first key old)
+          | None -> Hashtbl.add claimed old key; None)
+      | _ -> None)
+    definitions
+;;
+
 (* The armour check over a dataset: the rules of the Global balance entity, then every piece against them. No Balance
    entity: nothing to check against. *)
 let armour_error_messages definitions =
@@ -2781,7 +2797,10 @@ let validate_entity_definitions dataset =
   let kit_wear_errors = kit_wear_error_messages (take_definitions dataset) in
   let free_skill_errors = free_skill_error_messages (take_definitions dataset) in
   let personal_pool_errors = personal_pool_error_messages (take_definitions dataset) in
-  let armour_errors = armour_error_messages (take_definitions dataset) in
+  let armour_errors =
+    armour_error_messages (take_definitions dataset)
+    @ replacement_error_messages (take_definitions dataset)
+  in
   let combo_errors = card_combo_error_messages (take_definitions dataset) in
   let cleanse_errors = cleanse_error_messages (take_definitions dataset) in
   let attack_voice_errors = attack_voice_error_messages (take_definitions dataset) in

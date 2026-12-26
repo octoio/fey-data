@@ -22,6 +22,10 @@ type status_effect_mechanic_type =
     | Dormant
     | DamageDealt
     | ReadyCrit
+    | ElementPower
+    | Charge
+    | DoubleHit
+    | Invulnerable
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -42,7 +46,35 @@ type status_effect_mechanic_internal =
     | Dormant of status_effect_mechanic_dormant
     | DamageDealt of status_effect_mechanic_damage_dealt
     | ReadyCrit of status_effect_mechanic_ready_crit
+    | ElementPower of status_effect_mechanic_element_power
+    | Charge of status_effect_mechanic_charge
+    | DoubleHit of status_effect_mechanic_double_hit
+    | Invulnerable of status_effect_mechanic_invulnerable
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
+(* The next matching cast takes every stack on release. Damage uses the
+   sum of their strengths. Jumps give the basic attack one target per stack. Full waits for its own trigger at the cap. *)
+type charge_use = [ BasicAttack | Skill | Jumps | Full ]
+
+(* One timed stack per different element, strengthening traps and summoned bodies. *)
+type status_effect_mechanic_element_power = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+type status_effect_mechanic_charge = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+    spend_on: charge_use;
+}
+
+(* Spent on the next landed blow. Its magnitude is the share dealt a second time. *)
+type status_effect_mechanic_double_hit = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+(* Absorbs damage for its entire duration without spending any shields. *)
+type status_effect_mechanic_invulnerable = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
 
 (* Each application makes one landed blow critical against every target. Its magnitude multiplies the critical damage. *)
 type status_effect_mechanic_ready_crit = {
@@ -278,6 +310,8 @@ type status = {
   (* When true, the status's strength and duration are the status's own. The applying skill's power and level
      do not scale them. Absent means false. *)
   ?fixed_strength: bool option;
+  (* Heal tick or shield magnitude as a share of the recipient's maximum Health at application. *)
+  ?target_health_share: float option;
   (* Item triggers use base + power times (Attack Power + Ability Power). Skills and prefixes keep their scalers. *)
   ?passive_strength: passive_strength option;
   (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,

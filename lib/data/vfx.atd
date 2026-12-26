@@ -69,12 +69,14 @@ type projectile_vfx = {
    - [Rim]: the edge of the shield it holds is lit, and the shield stays up before the body.
    - [Ember]: the weapons it holds glow from the working end down, over their own texture.
    - [Stone]: grey rock with cracks climbs over its skin and clothes, and breaks off at the end.
-   - [Spikes]: steel spikes stand on the face of the shield it holds, and the shield stays up. *)
+   - [Spikes]: steel spikes stand on the face of the shield it holds, and the shield stays up.
+   - [Wax]: its skin and clothes close at once under facets of white wax, which crack off at the end. *)
 type look_pattern =
   [ Rim
   | Ember
   | Stone
   | Spikes
+  | Wax
   ]
 
 (* What a status does to the look of the body itself: the same creature, changed (an Elite's buff, a shield that
