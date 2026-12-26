@@ -1,4 +1,5 @@
 type entity_reference <ocaml from="Common"> = abstract
+type damage_kind <ocaml from="Effect"> = abstract
 
 type audio_clip = {
     path: string <ocaml valid="Validation.validate_file \"audio/\" \".mp3\"">;
@@ -7,6 +8,12 @@ type audio_clip = {
 }
 
 type sound_family = [ Hit | Vocal | Event ]
+
+(* What a sound adds when the skill that plays it is of this damage kind *)
+type kind_sound = {
+    kind: damage_kind;
+    sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
+}
 
 type sound = {
     (* Mix family of a pack voice. Absent = Event. *)
@@ -19,5 +26,8 @@ type sound = {
        variants `sfx/vocal-wolf/1`...); absent = silent, as a hit sound that leaves the blow to
        the sound of a hit by its size *)
     ?pack_sample: string option;
+    (* Layers heard with this sound, by the damage kind of the skill whose node plays it: a meteor lands with one
+       blow, and one of Fire with flames on top. At most one per kind; absent = the sound alone *)
+    ?kind_sounds: kind_sound list option <ocaml valid="Validation.distinct_kind_sounds">;
 }
 

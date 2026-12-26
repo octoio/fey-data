@@ -302,7 +302,11 @@ let extract_entity_reference_from_entity_definition
     [ entity.icon_reference ]
     @ extract_entity_reference_from_triggers entity.triggers
   | `SkillBook { entity; _ } -> [ entity.icon_reference ]
-  | `Sound { entity; _ } -> entity.audio_references
+  | `Sound { entity; _ } ->
+    entity.audio_references
+    @ List.map
+        (fun (layer : Data.Audio_t.kind_sound) -> layer.sound)
+        (Option.value ~default:[] entity.kind_sounds)
   | `DropTable { entity; _ } -> extract_entity_reference_from_drop_table_entity entity
   | `Character { entity; _ } ->
     [ entity.drop_table ]
