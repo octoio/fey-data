@@ -861,6 +861,10 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.passive_strength, s.mechanic, s.duration with
+      | None, _, _ -> true
+      | Some _, `HitOverTime { hit = `Damage; tick_rate = 1.; _ }, Some _ -> true
+      | _ -> false)
   && without_card_combos s.triggers
   && (s.fixed_strength <> Some true
       ||
@@ -913,6 +917,10 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ])
   = 1
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
+  && (match effect.stacks, effect.status with
+      | None, _ -> true
+      | Some n, Some s -> n >= 1 && s.dispel <> Some true
+      | _ -> false)
   && (Option.is_none effect.most_hurt || Option.is_some effect.hit)
   && (Option.is_none effect.per_stack || Option.is_some effect.hit)
   && (Option.is_none effect.whole || Option.is_some effect.skill)
@@ -961,6 +969,7 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.per_stack = None
     && e.gold = None
     && e.most_hurt = None
+    && e.stacks = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target

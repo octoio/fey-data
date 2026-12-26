@@ -211,6 +211,12 @@ type patch = {
     vfx: string <ocaml valid="Validation.vfx_key">;
 } <ocaml valid="Validation.validate_patch">
 
+(* The damage of a passive's stack each second, before family and level factors. *)
+type passive_strength = {
+  base: float <ocaml valid="Validation.float_positive">;
+  power: float <ocaml valid="Validation.float_positive">;
+}
+
 type status = {
     (* Show the enrage badge while this status is active. Absent = false. *)
     ?enrage_badge: bool option;
@@ -245,6 +251,8 @@ type status = {
   (* When true, the status's strength and duration are the status's own. The applying skill's power and level
      do not scale them. Absent means false. *)
   ?fixed_strength: bool option;
+  (* Item triggers use base + power times (Attack Power + Ability Power). Skills and prefixes keep their scalers. *)
+  ?passive_strength: passive_strength option;
   (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,
      owner rule #559): an application of a status that has it carries no Chrono duration of its own (Status_check
      rejects one) and only sets its strength. Absent: each application carries its own Chrono duration (a control

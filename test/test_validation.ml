@@ -3099,7 +3099,7 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
@@ -3164,6 +3164,7 @@ module TriggerValidationTests = struct
     ok "a piece of gold" (validate_trigger_effect (gold 1));
     refused "no gold" (validate_trigger_effect (gold 0));
     refused "a hit and gold" (validate_trigger_effect { (gold 1) with hit = hit_only.hit });
+    refused "a stack count on a hit" (validate_trigger_effect { hit_only with stacks = Some 2 });
     ok "the most hurt" (validate_trigger_effect { hit_only with most_hurt = Some true });
     refused "gold for the most hurt" (validate_trigger_effect { (gold 1) with most_hurt = Some true });
     let stack = Data.Status_j.status_stack_of_string {|{"size":5,"scaling_strategy":"Additive","renews":true}|} in
