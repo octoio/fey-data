@@ -382,6 +382,79 @@ let imbue_error_messages (files : (string * entity_definition_internal) list) =
     files
 ;;
 
+(* The status ids that a collapse names in [json] (trigger.atd, trigger_collapse) *)
+let rec collapsed (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+    let here =
+      match List.assoc_opt "collapse" fields with
+      | Some (`Assoc [ ("status", `Assoc reference) ]) ->
+        (match List.assoc_opt "id" reference with
+         | Some (`String id) -> [ id ]
+         | _ -> [])
+      | _ -> []
+    in
+    here @ List.concat_map (fun (_, value) -> collapsed value) fields
+  | `List items -> List.concat_map collapsed items
+  | _ -> []
+;;
+
+(* What a collapse deals is what the stacks had left, so the status ticks damage for a time of its own. *)
+let collapse_error_messages (files : (string * entity_definition_internal) list) =
+  let known = statuses (List.map snd files) in
+  let problem file id =
+    match List.find_opt (fun (known, _, _) -> known = id) known with
+    | None -> None
+    | Some (_, key, (s : Data.Status_t.status)) ->
+      let error reason = Some (Printf.sprintf "%s collapses %s, %s" file key reason) in
+      (match s.mechanic with
+       | `HitOverTime { hit = `Damage; _ } ->
+         if Option.is_none s.duration
+         then error "which owns no duration: what is left of it is not known"
+         else if s.stack.decay = Some true
+         then error "which fades: what is left of it is not known"
+         else None
+       | _ -> error "which ticks no damage")
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal definition)
+      |> collapsed
+      |> List.filter_map (problem file))
+    files
+;;
+
+(* Only item triggers use the strength of the status. A prefix, skill or monster can
+   apply the same wound at a strength of its own. *)
+let passive_strength_error_messages files =
+  let known = statuses (List.map snd files) in
+  let item_triggers (definition : entity_definition_internal) =
+    match definition with
+    | `Weapon w -> Option.value ~default:[] w.entity.triggers
+    | `Equipment e -> Option.value ~default:[] e.entity.triggers
+    | `Balance b -> List.concat_map (fun (p : Data.Balance_t.passive) -> p.triggers) b.entity.passives
+    | _ -> []
+  in
+  let problem file (effect : Data.Trigger_t.trigger_effect) =
+    match effect.status with
+    | None -> None
+    | Some s ->
+      let id = s.status.id in
+      (match List.find_opt (fun (other, _, _) -> id = other) known with
+       | Some (_, key, status) when Option.is_some status.passive_strength && s.scalers <> [] ->
+         Some (Printf.sprintf "%s gives %s a strength of its own: remove the item’s scalers" file key)
+       | Some (_, key, status) when Option.value ~default:1 effect.stacks > status.stack.size
+                                    && status.stack.accumulate <> Some true ->
+         Some (Printf.sprintf "%s applies too many stacks of %s" file key)
+       | _ -> None)
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      item_triggers definition
+      |> List.concat_map (fun (t : Data.Trigger_t.trigger) -> List.filter_map (problem file) t.effects))
+    files
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -389,8 +462,10 @@ let error_messages files =
   @ blind_walk_error_messages definitions applied
   @ direction_error_messages definitions applied
   @ owned_duration_error_messages files
+  @ passive_strength_error_messages files
   @ drain_error_messages files
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions
   @ imbue_error_messages files
+  @ collapse_error_messages files
 ;;
