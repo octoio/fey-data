@@ -407,6 +407,37 @@ let collapse_error_messages (files : (string * entity_definition_internal) list)
     files
 ;;
 
+(* Only item triggers use the strength of the status. A prefix, skill or monster can
+   apply the same wound at a strength of its own. *)
+let passive_strength_error_messages files =
+  let known = statuses (List.map snd files) in
+  let item_triggers (definition : entity_definition_internal) =
+    match definition with
+    | `Weapon w -> Option.value ~default:[] w.entity.triggers
+    | `Equipment e -> Option.value ~default:[] e.entity.triggers
+    | `Balance b -> List.concat_map (fun (p : Data.Balance_t.passive) -> p.triggers) b.entity.passives
+    | _ -> []
+  in
+  let problem file (effect : Data.Trigger_t.trigger_effect) =
+    match effect.status with
+    | None -> None
+    | Some s ->
+      let id = s.status.id in
+      (match List.find_opt (fun (other, _, _) -> id = other) known with
+       | Some (_, key, status) when Option.is_some status.passive_strength && s.scalers <> [] ->
+         Some (Printf.sprintf "%s gives %s a strength of its own: remove the item’s scalers" file key)
+       | Some (_, key, status) when Option.value ~default:1 effect.stacks > status.stack.size
+                                    && status.stack.accumulate <> Some true ->
+         Some (Printf.sprintf "%s applies too many stacks of %s" file key)
+       | _ -> None)
+  in
+  List.concat_map
+    (fun (file, definition) ->
+      item_triggers definition
+      |> List.concat_map (fun (t : Data.Trigger_t.trigger) -> List.filter_map (problem file) t.effects))
+    files
+;;
+
 let error_messages files =
   let definitions = List.map snd files in
   let applied = all_applications definitions in
@@ -414,6 +445,7 @@ let error_messages files =
   @ blind_walk_error_messages definitions applied
   @ direction_error_messages definitions applied
   @ owned_duration_error_messages files
+  @ passive_strength_error_messages files
   @ drain_error_messages files
   @ control_duration_error_messages definitions
   @ release_status_error_messages definitions

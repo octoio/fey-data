@@ -557,7 +557,7 @@ let valid_presentation (skill : Skill_t.skill) =
   in
   let line (m : Effect_t.effect_target_mechanic_internal) =
     match m with
-    | `Rectangle r -> r.width > 0. && r.height > 0. && r.from_target <> Some true
+    | `Rectangle r -> r.width > 0. && r.height > 0.
     | _ -> false
   in
   let preview m =
@@ -861,6 +861,10 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.passive_strength, s.mechanic, s.duration with
+      | None, _, _ -> true
+      | Some _, `HitOverTime { hit = `Damage; tick_rate = 1.; _ }, Some _ -> true
+      | _ -> false)
   && without_card_combos s.triggers
   && (s.fixed_strength <> Some true
       ||
@@ -913,6 +917,10 @@ let validate_trigger_effect (effect : Trigger_t.trigger_effect) =
        ])
   = 1
   && Option.fold ~none:true ~some:(int_min 1) effect.gold
+  && (match effect.stacks, effect.status with
+      | None, _ -> true
+      | Some n, Some s -> n >= 1 && s.dispel <> Some true
+      | _ -> false)
   && (Option.is_none effect.most_hurt || Option.is_some effect.hit)
   && (Option.is_none effect.per_stack || Option.is_some effect.hit)
   && (Option.is_none effect.whole || Option.is_some effect.skill)
@@ -961,6 +969,7 @@ let validate_ground_pulse (effects : Trigger_t.trigger_effect list) =
     && e.per_stack = None
     && e.gold = None
     && e.most_hurt = None
+    && e.stacks = None
     &&
     match e.hit, e.status, e.skill with
     | Some h, None, None -> outside_a_trigger h && at_the_enemy h.target_mechanic h.target
@@ -1078,6 +1087,7 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && status_filter_has_its_event trigger
   && inflicts_ask_of_a_status trigger
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
+  && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
   && collapse_answers_a_blow trigger
   && per_stack_counts_the_living trigger
   && Option.fold ~none:true ~some:(int_min 2) trigger.every
@@ -1645,7 +1655,14 @@ let validate_weapon_passives (w : Weapon_t.weapon) =
     && Option.value w.triggers ~default:[] = []
 ;;
 
-let validate_weapon w = validate_weapon_off_hands w && validate_weapon_passives w
+let validate_weapon w =
+  let explicit (t : Trigger_t.trigger) =
+    not (List.mem t.on [ `Hit; `Crit; `Kill ]) || Option.is_some t.own_basic_attack
+  in
+  validate_weapon_off_hands w
+  && validate_weapon_passives w
+  && List.for_all explicit (Option.value ~default:[] w.triggers)
+;;
 
 
 (* `crypt.hollow_nest`: lower case words joined by dots and underscores *)

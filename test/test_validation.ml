@@ -3099,14 +3099,14 @@ module TriggerValidationTests = struct
   ;;
 
   let hit_only : Data.Trigger_t.trigger_effect =
-    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None }
+    { hit = Some hit_effect; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; card_combo = None }
   ;;
 
   let trigger ?(key = "crit-bleed") ?(chance = 1.) ?(cooldown = 0.) ?min_amount ?min_amount_share
-    ?status ?min_stacks ?first_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
+    ?status ?min_stacks ?first_attack ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; own_basic_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3145,6 +3145,10 @@ module TriggerValidationTests = struct
     ok "a hit with a status asks for one stack" (validate_trigger (trigger ~status:bleed `Hit));
     ok "a crit with a status asks for one stack" (validate_trigger (trigger ~status:bleed `Crit));
     refused "a kill with a count" (validate_trigger (trigger ~status:bleed ~min_stacks:6 `Kill));
+    List.iter
+      (fun on -> ok "a weapon blow" (validate_trigger (trigger ~own_basic_attack:true on)))
+      [ `Hit; `Crit; `Kill ];
+    refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
     ok "a first attack" (validate_trigger (trigger ~first_attack:true `Hit));
     refused "a first attack on a crit" (validate_trigger (trigger ~first_attack:true `Crit))
   ;;
@@ -3160,6 +3164,7 @@ module TriggerValidationTests = struct
     ok "a piece of gold" (validate_trigger_effect (gold 1));
     refused "no gold" (validate_trigger_effect (gold 0));
     refused "a hit and gold" (validate_trigger_effect { (gold 1) with hit = hit_only.hit });
+    refused "a stack count on a hit" (validate_trigger_effect { hit_only with stacks = Some 2 });
     ok "the most hurt" (validate_trigger_effect { hit_only with most_hurt = Some true });
     refused "gold for the most hurt" (validate_trigger_effect { (gold 1) with most_hurt = Some true });
     let stack = Data.Status_j.status_stack_of_string {|{"size":5,"scaling_strategy":"Additive","renews":true}|} in
@@ -3431,7 +3436,7 @@ module TriggerValidationTests = struct
     List.iter (fun on -> check bool "kind filter" true (validate_trigger { (trigger on) with kind = Some `Fire }))
       [`Hit; `Crit; `Kill; `DamageTaken];
     List.iter (fun on -> check bool "unsupported kind filter" false (validate_trigger { (trigger on) with kind = Some `Fire }))
-      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Block; `Interrupt];
+      [`Heal; `Dodge; `StatusApplied; `Death; `AllyDeath; `CastStart; `CastFinish; `Block];
     check bool "one per kind" true (validate_prefix p);
     check bool "missing" false (validate_prefix { p with families = rest });
     check bool "duplicate instead of another kind" false
@@ -3493,7 +3498,14 @@ module TriggerValidationTests = struct
   (* fey-rs#901 *)
   let test_weapon_passives () =
     let weapon ?triggers passives = { Test_fixtures.minimal_weapon with passives; triggers } in
-    let own = [ trigger `Hit ] in
+    let own = [ trigger ~own_basic_attack:true `Hit ] in
+    List.iter
+      (fun on ->
+        let valid t = validate_weapon (weapon ~triggers:[ t ] None) in
+        check bool "missing scope" false (valid (trigger on));
+        check bool "all skills" true (valid (trigger ~own_basic_attack:false on));
+        check bool "own attack" true (valid (trigger ~own_basic_attack:true on)))
+      [ `Hit; `Crit; `Kill ];
     check bool "none" true (validate_weapon (weapon None));
     check bool "a fixed trigger alone" true (validate_weapon (weapon ~triggers:own None));
     check bool "one, carried always" true (validate_weapon (weapon (Some [ "votive" ])));

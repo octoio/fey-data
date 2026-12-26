@@ -147,9 +147,7 @@ let pinned definition expected =
 
 (* Each carrier of a status application is pinned: a schema change that renames one must break here, not
    leave the rule blind *)
-let test_every_carrier_of_an_application_is_found () =
-  let swift = "ownr:Status:Swift:1" in
-  pinned (applying "S" "Swift" 0.5) [ swift, 1 ];
+let applying_trigger application =
   let trigger =
     { Data.Trigger_t.key = "t"; text = None;
       on = `Hit;
@@ -158,12 +156,48 @@ let test_every_carrier_of_an_application_is_found () =
       cooldown = 0.;
       min_amount = None; min_amount_share = None;
       status = None;
-      min_stacks = None; first_attack = None; inflicts = None; max_range = None;
+      min_stacks = None; first_attack = None; own_basic_attack = None; inflicts = None; max_range = None;
       kind = None; max_chain = None; skip_ticks = None; every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None;
       label_skill = None; terminal = None;
-      effects = [ { Data.Trigger_t.hit = None; status = Some (effect "Swift" (-0.5)); skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; card_combo = None } ]
+      effects = [ { Data.Trigger_t.hit = None; status = Some application; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None; card_combo = None } ]
     }
   in
+  trigger
+;;
+
+let test_passive_strength () =
+  let wound =
+    match status "Wound" "Wound" `AttackPower with
+    | `Status ({ entity; _ } as d) ->
+      let mechanic = `HitOverTime { Data.Status_t.mechanic_type = `HitOverTime; hit = `Damage; tick_rate = 1. } in
+      let passive_strength = Some { Data.Status_t.base = 1.; power = 0.02 } in
+      `Status { d with entity = { entity with mechanic; duration = Some 3.; passive_strength } }
+    | other -> other
+  in
+  let errors ?stacks application =
+    let trigger = applying_trigger application in
+    let effects = List.map (fun (e : Data.Trigger_t.trigger_effect) -> { e with stacks }) trigger.effects in
+    let trigger = { trigger with effects } in
+    let weapon =
+      match minimal_weapon_entity_definition with
+      | `Weapon ({ entity; _ } as d) -> `Weapon { d with entity = { entity with triggers = Some [ trigger ] } }
+      | other -> other
+    in
+    let skill = skill_with "S" ~triggers:[ trigger ] minimal_skill.execution_root.child in
+    List.length (Gamedata.Status_check.passive_strength_error_messages (files [ weapon; skill; wound ]))
+  in
+  let application = effect "Wound" 1. in
+  check int "only the weapon overrides a standard wound" 1 (errors application);
+  check int "the weapon uses its standard strength" 0 (errors { application with scalers = [] });
+  check int "too many at once" 1
+    (errors ~stacks:(minimal_status.stack.size + 1) { application with scalers = [] });
+  check int "another status has its own strength" 0 (errors (effect "Other" 1.))
+;;
+
+let test_every_carrier_of_an_application_is_found () =
+  let swift = "ownr:Status:Swift:1" in
+  pinned (applying "S" "Swift" 0.5) [ swift, 1 ];
+  let trigger = applying_trigger (effect "Swift" (-0.5)) in
   pinned (skill_with "T" ~triggers:[ trigger ] minimal_skill.execution_root.child) [ swift, -1 ];
   let projectile : Data.Entity_t.entity_definition_internal =
     `Projectile
@@ -279,7 +313,7 @@ let test_only_a_damage_tick_can_be_drained () =
         [ { hit = None;
             status = Some { (effect "Wound" 1.) with drain = Some 1. };
             skill = None;
-            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None;
+            exclude_other = None; summon = None; echo = None; spread = None; imbue = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None;
             card_combo = None
           }
         ];
@@ -318,10 +352,10 @@ let test_a_mark_is_one_element_that_stays () =
   let imbues marks =
     let trigger : Data.Trigger_t.trigger =
       { key = "leaves-it"; text = None; on = `CastFinish; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
-        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; own_basic_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
         every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; max_range = None; label_skill = None; terminal = Some true;
         effects =
-          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None;
+          [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbued = None; whole = None; collapse = None; per_stack = None; gold = None; most_hurt = None; stacks = None;
               imbue = Some { marks = List.map Gamedata.Dataset.entity_reference_of_entity_definition marks };
               card_combo = None } ] }
     in
@@ -357,11 +391,11 @@ let test_a_collapse_takes_a_wound_with_a_time_of_its_own () =
     in
     let trigger : Data.Trigger_t.trigger =
       { key = "tears"; text = None; on = `Hit; kind = None; relation = None; centre = None; chance = 1.; cooldown = 0.;
-        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
+        min_amount = None; min_amount_share = None; status = None; min_stacks = None; first_attack = None; own_basic_attack = None; inflicts = None; max_chain = None; skip_ticks = None;
         every = None; skip_bosses = None; skip_summons = None; hurt_by_owner = None; by_applier = None; repeats = None; max_range = None; label_skill = None; terminal = None;
         effects =
           [ { hit = None; status = None; skill = None; exclude_other = None; summon = None; echo = None; spread = None; imbue = None;
-              imbued = None; whole = None; per_stack = None; gold = None; most_hurt = None; card_combo = None;
+              imbued = None; whole = None; per_stack = None; gold = None; most_hurt = None; stacks = None; card_combo = None;
               collapse = Some { status = Gamedata.Dataset.entity_reference_of_entity_definition wound } } ] }
     in
     let owner =
@@ -454,6 +488,7 @@ let () =
           test_case "A doubled duration is rejected" `Quick test_a_doubled_duration_is_rejected;
           test_case "Only a damage tick can be drained" `Quick test_only_a_damage_tick_can_be_drained;
           test_case "A mark is one element that stays" `Quick test_a_mark_is_one_element_that_stays;
+          test_case "A passive uses the wound’s strength" `Quick test_passive_strength;
           test_case "A collapse takes a wound with a time of its own" `Quick test_a_collapse_takes_a_wound_with_a_time_of_its_own;
           test_case "A control status owns no duration" `Quick test_a_control_status_owns_no_duration
         ] )

@@ -691,6 +691,7 @@ let minimal_status =
     kind = None;
     cannot_be_cleansed = None;
     fixed_strength = None;
+    passive_strength = None;
     duration = None; death_casts = None }
 ;;
 
