@@ -788,6 +788,24 @@ let test_a_stage_ambience_naming_no_sound_is_refused () =
     | _ -> fail "expected a stage fixture")
 ;;
 
+let test_a_kind_sound_naming_no_sound_is_refused () =
+  check_missing_sound_refused "the unknown layer of a sound fails reference validation" (fun sound ->
+    match minimal_sound_entity_definition with
+    | `Sound s ->
+      ( "data/json/minimal.sound.json",
+        `Sound { s with entity = { s.entity with kind_sounds = Some [ { kind = `Fire; sound } ] } } )
+    | _ -> fail "expected a sound fixture")
+;;
+
+let test_a_sound_has_one_layer_for_each_kind () =
+  let layer kind = { Data.Audio_t.kind; sound = minimal_entity_reference } in
+  let ok kinds = Data.Validation.distinct_kind_sounds (Option.map (List.map layer) kinds) in
+  check bool "no layers" true (ok None);
+  check bool "one for each of two kinds" true (ok (Some [ `Fire; `Frost ]));
+  check bool "two for one kind" false (ok (Some [ `Fire; `Fire ]));
+  check bool "a list of none" false (ok (Some []))
+;;
+
 let test_a_status_apply_sound_naming_no_sound_is_refused () =
   check_missing_sound_refused "the unknown status apply sound fails reference validation" (fun sound ->
     match minimal_status_entity_definition with
@@ -3997,6 +4015,9 @@ let dataset_tests =
       test_extract_entity_reference_from_skill_with_interrupt_status;
     test_case "A stage ambience naming no sound is refused" `Quick
       test_a_stage_ambience_naming_no_sound_is_refused;
+    test_case "A layer of a sound naming no sound is refused" `Quick
+      test_a_kind_sound_naming_no_sound_is_refused;
+    test_case "A sound has one layer for each damage kind" `Quick test_a_sound_has_one_layer_for_each_kind;
     test_case "A status apply sound naming no sound is refused" `Quick
       test_a_status_apply_sound_naming_no_sound_is_refused;
     test_case "A status hold or end sound naming no sound is refused" `Quick
