@@ -25,6 +25,7 @@ type trigger_on =
   | Block          (* raised on the target of a blocked hit; other = the attacker; amount = the damage the block took off *)
   | SummonerCastFinish  (* whoever called the owner finished a cast that was no basic attack; other = that one. Only on
                            a skill of a character something calls (Called_check) *)
+  | AllyBelow      (* a living teammate crosses below [below_share] of maximum Health; other = the teammate *)
   | TrapSprung     (* the owner’s trap went off; other = whoever set it off *)
   ]
 
@@ -47,7 +48,7 @@ type affliction =
    a Rectangle); Death keeps its own rule (the corpse) *)
 type trigger_centre =
   [ Other  (* the other party of the event: the default when the field is absent *)
-  | Caught (* each enemy reached by the trap, once *)
+  | Caught (* every enemy reached by this trap or blow, once *)
   | Owner  (* the one who holds the trigger: an area "around you" *)
   ]
 
@@ -111,14 +112,20 @@ type trigger_imbue = {
    dealt in one hit of the owner's: a true amount like the ticks, never more nor less than was left. With no stack there
    nothing happens. *)
 type trigger_collapse = {
+  (* Multiply the remaining ticks of each stack by this factor. Default 1. *)
+  ?factor: float option;
   (* ticks damage, owns its duration and does not fade, so what is left of a stack is known (Status_check) *)
   status: entity_reference <ocaml valid="Validation.entity_reference_of_type `Status">;
 }
 
-(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse, gold. Targets come from the effect's own
+(* One effect of a firing trigger: exactly one of hit, status, skill, summon, echo, spread, imbue, collapse, gold, shorten_cooldowns. Targets come from the effect's own
    target mechanic with the caster = the owner and the selected target = "other" (use Self for the owner,
    Selected for the other party). *)
 type trigger_effect = {
+  (* Copy this fraction of the triggering heal, once as a hit or split over a healing status. *)
+  ?heal_share: float option;
+  (* Seconds taken off the owner's running skill cooldowns, including ultimates. *)
+  ?shorten_cooldowns: float option;
   (* Show this cast on its skill card in place of the trigger marker. *)
   ?card_combo: bool option;
   (* damage, heal or mana, resolved like a skill's Hit node (crit, mitigation, modifiers), drawing from the Trigger stream *)
@@ -187,6 +194,12 @@ type trigger = {
   (* the event amount must be at least this share of the owner's maximum Health, in (0, 1]: a "heavy blow" that stays
      heavy at every level *)
   ?min_amount_share: float option;
+  (* Required only for AllyBelow. The ally must cross from at or above this share to below it. *)
+  ?below_share: float option;
+  (* Give one effect per successful firing, cycling in list order. *)
+  ?in_turn: bool option;
+  (* Pick one of the summons on a successful roll. The list shares one living limit. *)
+  ?random_summon: bool option;
   (* StatusApplied: the status that was applied. Hit and Crit: a status "other" carries once the blow has landed,
      what the blow itself put on it included *)
   ?status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
@@ -204,6 +217,10 @@ type trigger = {
   ?own_basic_attack: bool option;
   (* Only one roll per blow on Hit, Crit or StatusApplied. A spring and its statuses share a blow. *)
   ?once_per_blow: bool option;
+  (* Distinct enemies the same blow hit, including noncritical hits. *)
+  ?min_enemies: int option;
+  (* Circle around the first hit, one other enemy per jump charge on the bolt. *)
+  ?per_charge: bool option;
   (* only when "other" stands within this many metres of the owner, edge to edge (the centre distance minus both
      body radii), as a skill's cast distance is measured; at least 0 *)
   ?max_range: float option;
@@ -213,7 +230,7 @@ type trigger = {
   ?every: int option;
   (* true: not for a boss as "other" (Hit, Kill, EnemyDeath) *)
   ?skip_bosses: bool option;
-  (* true: not for a summon as "other" (Kill, EnemyDeath) *)
+  (* true: not for a summon as "other" (Kill, EnemyDeath, AllyBelow) *)
   ?skip_summons: bool option;
   (* true: only when the owner hurt "other" before it died, by a hit or a tick (EnemyDeath) *)
   ?hurt_by_owner: bool option;

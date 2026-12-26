@@ -382,15 +382,49 @@ let imbue_error_messages (files : (string * entity_definition_internal) list) =
     files
 ;;
 
+(* Only a healing status with its own duration has a known number of ticks to divide a heal among. *)
+let shared_heal_errors files =
+  let known = statuses (List.map snd files) in
+  let check file id =
+    match List.find_opt (fun (known, _, _) -> known = id) known with
+    | None -> []
+    | Some (_, key, (s : Data.Status_t.status)) ->
+      (match s.mechanic, s.duration with
+       | `HitOverTime { hit = `Heal; tick_rate; _ }, Some duration
+         when tick_rate > 0. && duration >= tick_rate && s.target_health_share = None
+              && s.stack.decay <> Some true && s.stack.scaling_strategy = `Additive -> []
+       | _ -> [ Printf.sprintf "%s: heal_share needs additive healing ticks with a duration on %s" file key ])
+  in
+  let rec visit file = function
+    | `Assoc fields ->
+      let here =
+        match List.assoc_opt "heal_share" fields, List.assoc_opt "status" fields with
+        | Some _, Some application ->
+          (match Yojson.Safe.Util.(application |> member "status" |> member "id") with
+           | `String id -> check file id
+           | _ -> [])
+        | _ -> []
+      in
+      here @ List.concat_map (fun (_, json) -> visit file json) fields
+    | `List items -> List.concat_map (visit file) items
+    | _ -> []
+  in
+  List.concat_map (fun (file, def) ->
+    visit file (Yojson.Safe.from_string (Data.Entity_j.string_of_entity_definition_internal def))) files
+;;
+
 (* The status ids that a collapse names in [json] (trigger.atd, trigger_collapse) *)
 let rec collapsed (json : Yojson.Safe.t) =
   match json with
   | `Assoc fields ->
     let here =
       match List.assoc_opt "collapse" fields with
-      | Some (`Assoc [ ("status", `Assoc reference) ]) ->
-        (match List.assoc_opt "id" reference with
-         | Some (`String id) -> [ id ]
+      | Some (`Assoc collapse) ->
+        (match List.assoc_opt "status" collapse with
+         | Some (`Assoc reference) ->
+           (match List.assoc_opt "id" reference with
+            | Some (`String id) -> [ id ]
+            | _ -> [])
          | _ -> [])
       | _ -> []
     in
@@ -468,4 +502,5 @@ let error_messages files =
   @ release_status_error_messages definitions
   @ imbue_error_messages files
   @ collapse_error_messages files
+  @ shared_heal_errors files
 ;;
