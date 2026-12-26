@@ -706,6 +706,7 @@ let called_effect_has_a_body (skill : Skill_t.skill) =
    the corpse the revive hit stands up *)
 let validate_skill (skill : Skill_t.skill) =
   valid_presentation skill
+  && (Option.is_none skill.breaks_on_equal || Option.is_some skill.breaks_at)
   && Option.fold ~none:true ~some:valid_triggered_release skill.vfx
   && valid_attack_timing skill
   && Option.fold ~none:true ~some:charge_stages_ordered skill.charge
@@ -1386,7 +1387,7 @@ let validate_character_body (c : Character_t.character) =
     | Some h ->
       plain && Option.is_none c.rota && h.center.id <> h.posts.id
       && h.wave.gap < h.radius *. 2.
-      && List.for_all (fun skill -> List.mem skill c.skills) [ h.dive; h.breach; h.swallow; h.beam ]
+      && List.for_all (fun skill -> List.mem skill c.skills) [ h.dive; h.breach; h.swallow; h.beam; h.hold ]
   in
   let division_ok =
     match c.division with

@@ -1695,6 +1695,12 @@ let test_breaks_at () =
     let json = Data.Skill_j.string_of_skill { Test_fixtures.minimal_skill with breaks_at = share } in
     Data.Skill_v.validate_skill [] (Data.Skill_j.skill_of_string json) = None
   in
+  let inclusive breaks_at =
+    let s = { Test_fixtures.minimal_skill with breaks_at; breaks_on_equal = Some true } in
+    Data.Skill_v.validate_skill [] s = None
+  in
+  check bool "inclusive needs a threshold" false (inclusive None);
+  check bool "inclusive threshold" true (inclusive (Some 0.06));
   List.iter (fun share -> check bool "a share below one" true (read share)) [ None; Some 0.; Some 0.06 ];
   List.iter (fun share -> check bool "no share" false (read share)) [ Some 1.; Some (-0.1) ]
 ;;

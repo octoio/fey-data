@@ -185,7 +185,7 @@ type lamp_hunt = {
   guard: entity_reference <ocaml valid="Validation.entity_reference_of_type `Character">;
   ambush: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
   guard_reach: float <ocaml valid="Validation.float_positive">;
-  guard_limit: int <ocaml valid="Validation.int_min 1">;
+  hold: entity_reference <ocaml valid="Validation.entity_reference_of_type `Skill">;
   relight: float <ocaml valid="Validation.float_positive">;
   wave: crossing_wave;
 }

@@ -481,6 +481,8 @@ type skill = {
   (* Losing Health during the cast cancels it, once what was lost is more than this share of the caster's maximum
      Health: 0 = any loss does. The cast bar of a share above 0 shows how much is left. Absent = no loss does *)
   ?breaks_at: float option <ocaml valid="Validation.share_below_one_if_some">;
+  (* Also break on exactly this much loss, within Health subtraction roundoff. *)
+  ?breaks_on_equal: bool option;
   (* This exact Dominate status enables the idle skill's shortcut to release all control groups on the driven body. Absent = no shortcut. *)
   ?releases_status: entity_reference option <ocaml valid="Validation.entity_reference_of_type_if_some `Status">;
   (* the caster must carry this status to cast the skill (a lunge that only follows a dive) *)
