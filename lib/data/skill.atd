@@ -122,6 +122,9 @@ type skill_action_sound_node = {
     skill_action_node_type <json name="type">: skill_action_node_type;
     name: string;
     sound: entity_reference <ocaml valid="Validation.entity_reference_of_type `Sound">;
+    (* true: the sound belongs to the place the cast is aimed at and is heard there (where a meteor lands), the ground
+       point or the body aimed at; only in a skill that aims at one. Absent = false: heard at the caster (fey-rs#1078) *)
+    ?at_aim: bool option;
 }
 
 (* The caster's attack voice, its character's `attack_sound` (fey-rs#121): a creature's lunge, bite or roar is heard

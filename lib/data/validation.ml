@@ -663,6 +663,13 @@ let calls_a_body = has_node (function `Summon _ -> true | _ -> false)
 (* A trap is thrown at a point of the ground *)
 let trap_is_aimed (skill : Skill_t.skill) = (not (throws_trap skill)) || skill.target_type = `Position
 
+(* A sound heard at the aimed place needs a skill that is aimed at one *)
+let aimed_sound_has_a_place (skill : Skill_t.skill) =
+  match skill.target_type with
+  | `None | `Self -> not (has_node (function `Sound { at_aim = Some true; _ } -> true | _ -> false) skill)
+  | _ -> true
+;;
+
 (* What shows on a body for as long as a status of the skill is on it needs a trap or a status *)
 let held_effect_has_a_hold (skill : Skill_t.skill) =
   match skill.vfx with
@@ -688,6 +695,7 @@ let validate_skill (skill : Skill_t.skill) =
   && Option.fold ~none:true ~some:(vfx_element_fits ~kind:skill.kind) skill.vfx
   && has_revive_hit (`Requirement skill.execution_root) = (skill.target_type = `DeadAlly)
   && trap_is_aimed skill
+  && aimed_sound_has_a_place skill
   && held_effect_has_a_hold skill
   && called_effect_has_a_body skill
   && (skill.channel = None
