@@ -1777,7 +1777,7 @@ let test_a_skill_naming_a_creature_voice_is_refused () =
          entity = { minimal_skill with Data.Skill_t.execution_root = root } }
      : Data.Entity_t.entity_definition_internal)
   in
-  let by_key = `Sound { Data.Skill_t.skill_action_node_type = `Sound; name = "Vocal"; sound = voice } in
+  let by_key = `Sound { Data.Skill_t.skill_action_node_type = `Sound; name = "Vocal"; sound = voice; at_aim = None } in
   let own =
     `AttackVoice
       ({ skill_action_node_type = `AttackVoice; name = "Vocal" } : Data.Skill_t.skill_action_attack_voice_node)
