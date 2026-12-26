@@ -597,7 +597,8 @@ let minimal_curse =
           volatile = None;
           bomb = None
         }
-      ]
+      ];
+    bomb_look = None
   }
 ;;
 

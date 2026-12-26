@@ -1989,13 +1989,10 @@ let pack_trait_validation_tests =
 ;;
 
 module CurseValidationTests = struct
-  let bomb : Data.Curse_t.volatile_bomb =
-    { radius = 2.5;
-      fuse_seconds = 1.5;
-      title = "Volatile burst";
-      mark_fx = "world/volatile-mark";
-      burst_fx = "world/volatile-burst"
-    }
+  let bomb : Data.Curse_t.volatile_bomb = { radius = 2.5; fuse_seconds = 1.5 }
+
+  let look : Data.Curse_t.bomb_look =
+    { title = "Volatile burst"; mark_fx = "world/volatile-mark"; burst_fx = "world/volatile-burst" }
   ;;
 
   let effect ?rate ?extra_adds ?affixes ?gold_multiplier ?pack_traits ?healing_multiplier ?price_multiplier ?shells ?shell_status ?volatile ?bomb ()
@@ -2016,7 +2013,8 @@ module CurseValidationTests = struct
   ;;
 
   let curse ?(order = 0) ranks : Data.Curse_t.curse =
-    { metadata = Test_fixtures.minimal_metadata; order; ranks }
+    let bombs = List.exists (fun (e : Data.Curse_t.curse_effect) -> Option.is_some e.bomb) ranks in
+    { metadata = Test_fixtures.minimal_metadata; order; ranks; bomb_look = (if bombs then Some look else None) }
   ;;
 
   let valid c = Data.Curse_v.validate_curse [] c = None
@@ -2067,12 +2065,18 @@ module CurseValidationTests = struct
     check bool "a shell status of another type" false
       (valid (curse [ effect ~shells:1 ~shell_status:(make_entity_reference ~entity_type:`Image ~key:"x" ()) () ]));
     check bool "volatile with its bomb" true (valid (curse [ effect ~volatile:1. ~bomb () ]));
-    (* fey-rs H208 of #565: the bomb's size, fuse, name and look are the rank's *)
+    (* fey-rs H208 of #565: the bomb's size and fuse are the rank's *)
     check bool "volatile without its bomb" false (valid (curse [ effect ~volatile:1. () ]));
     check bool "a bomb without volatile" false (valid (curse [ effect ~rate:1.25 ~bomb () ]));
     check bool "a bomb too small" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with radius = 0.1 } () ]));
     check bool "a bomb with no fuse" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with fuse_seconds = 0. } () ]));
-    check bool "a bomb with no name" false (valid (curse [ effect ~volatile:1. ~bomb:{ bomb with title = "" } () ]));
+    (* fey-rs H232 of #565: the bombs' name and look are the curse's, one for every rank *)
+    let bombs = curse [ effect ~volatile:1. ~bomb (); effect ~volatile:1.5 ~bomb () ] in
+    check bool "two ranks share one look" true (valid bombs);
+    check bool "bombs without their look" false (valid { bombs with bomb_look = None });
+    check bool "a look without bombs" false
+      (valid { (curse [ effect ~rate:1.25 () ]) with bomb_look = Some look });
+    check bool "a look with no name" false (valid { bombs with bomb_look = Some { look with title = "" } });
     check bool "an affix" true (valid (curse [ effect ~affixes:[ affix ] () ]));
     check bool "pack traits" true (valid (curse [ effect ~pack_traits:{ share = 0.25; traits = [ trait ] } () ]))
   ;;

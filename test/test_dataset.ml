@@ -451,7 +451,7 @@ let test_extract_entity_reference_of_rule_facts () =
   let curse : Data.Entity_t.entity_definition_internal =
     `Curse
       { Data.Entity_t.owner = "ownr"; entity_type = `Curse; key = "Shell"; version = 1; id = "ownr:Curse:Shell:1";
-        entity = { metadata = minimal_metadata; order = 0; ranks = [ rank (Some (ref_ `Status "Shell")) ] } }
+        entity = { metadata = minimal_metadata; order = 0; ranks = [ rank (Some (ref_ `Status "Shell")) ]; bomb_look = None } }
   in
   check (list string) "a curse rank names its shell status" [ "MinimalShell" ]
     (keys (Dataset.extract_entity_reference_from_entity_definition curse))
