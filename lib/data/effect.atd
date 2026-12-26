@@ -33,13 +33,16 @@ type effect_target_mechanic_selected = {
 
 (* [inner]: only what stands at least that far from the centre (a ring; below [radius]).
    [floor], here and on a Rectangle: the harm comes out of the floor. It keeps to the room its caster stands in (a stage
-   without rooms: no bound) and reaches nobody who stands on a shelter (a patch with [shelter], status.atd). *)
+   without rooms: no bound) and reaches nobody who stands on a shelter (a patch with [shelter], status.atd).
+   [most_hurt]: the one who misses the largest share of its Health comes first, not the nearest. Whoever is whole is left
+   out, and so is the caster (a heal it gives to others). *)
 type effect_target_mechanic_circle = {
   mechanic_type <json name="type">: effect_target_mechanic_type;
   hit_count: int <ocaml valid="Validation.int_min 1">;
   radius: float;
   ?inner: float option <ocaml valid="Validation.float_min_if_some 0.1">;
   ?floor: bool option;
+  ?most_hurt: bool option;
 } <ocaml valid="Validation.validate_circle">
 
 (* A strip [width] wide and [height] long. It starts at the CASTER and runs towards the selected target or the aim
