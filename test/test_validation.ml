@@ -1098,7 +1098,7 @@ module InterruptNodeValidationTests = struct
          (node
             (Some
                (status_on
-                  (`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None })
+                  (`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None; siblings_only = None })
                   ()))));
     check bool "a dispel" false
       (validate_interrupt_node (node (Some (status_on selected ~dispel:true ()))))
@@ -1239,7 +1239,7 @@ module PresentationValidationTests = struct
       `Status
         { skill_action_node_type = `Status; name = "vines"; presentation_roles = Some [ `Preview ]; zone = None; along = None;
           status_effect =
-            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None; most_hurt = None }; target = `Enemy;
+            { target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None; most_hurt = None; siblings_only = None }; target = `Enemy;
               durations = []; scalers = []; dispel = None; drain = None; pulsed = None;
               status = { owner = "Octoio"; entity_type = `Status; key = "Root"; version = 1; id = "Octoio:Status:Root:1" }
             }
@@ -1258,7 +1258,7 @@ module PresentationValidationTests = struct
                    status = make_entity_reference ~entity_type:`Status (); dispel = None; drain = None; pulsed = None }
              }))
     in
-    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10; inner = None; floor = None; most_hurt = None } in
+    let circle = `Circle { Data.Effect_t.mechanic_type = `Circle; radius = 3.; hit_count = 10; inner = None; floor = None; most_hurt = None; siblings_only = None } in
     check bool "a status on the marked ground" true (zone `Position circle);
     check bool "a status on the selected ally draws no ground" false
       (zone `Ally (`Selected { Data.Effect_t.mechanic_type = `Selected }));
@@ -1278,7 +1278,7 @@ module PresentationValidationTests = struct
     let circle radius : skill_action_node_internal =
       `Cleanse
         { skill_action_node_type = `Cleanse; name = "field"; target = `Ally;
-          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None; most_hurt = None }
+          target_mechanic = `Circle { mechanic_type = `Circle; radius; hit_count = 1; inner = None; floor = None; most_hurt = None; siblings_only = None }
         }
     in
     let valid children =
@@ -1842,7 +1842,7 @@ module ReviveHitValidationTests = struct
       false
       (validate_hit_effect
          (effect
-            ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None })
+            ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None; siblings_only = None })
             [ scaler 50. ]));
     check
       bool
@@ -2002,7 +2002,7 @@ module ReviveHitValidationTests = struct
   ;;
 
   let circle : Data.Effect_t.effect_target_mechanic_internal =
-    `Circle { mechanic_type = `Circle; hit_count = 9; radius = 4.; inner = None; floor = None; most_hurt = None }
+    `Circle { mechanic_type = `Circle; hit_count = 9; radius = 4.; inner = None; floor = None; most_hurt = None; siblings_only = None }
   ;;
 
   let test_gather () =
@@ -2212,7 +2212,7 @@ module EnrageValidationTests = struct
       false
       (validate_self_effects
          [ effect
-             ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None })
+             ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None; siblings_only = None })
              ()
          ])
   ;;
@@ -2298,7 +2298,7 @@ module PackTraitValidationTests = struct
   let test_effect_not_on_self () =
     let circle =
       EnrageValidationTests.effect
-        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None })
+        ~mechanic:(`Circle { mechanic_type = `Circle; hit_count = 1; radius = 1.; inner = None; floor = None; most_hurt = None; siblings_only = None })
         ()
     in
     check bool "a renewed effect on Self" true (valid (trait ~renew:{ every = 8.; effects = [ self_effect ] } ()));
@@ -2660,7 +2660,7 @@ module ConeAndBurstValidationTests = struct
   ;;
 
   let test_ring () =
-    let circle inner = validate_circle { mechanic_type = `Circle; hit_count = 1; radius = 5.; inner; floor = None; most_hurt = None } in
+    let circle inner = validate_circle { mechanic_type = `Circle; hit_count = 1; radius = 5.; inner; floor = None; most_hurt = None; siblings_only = None } in
     check bool "a whole circle" true (circle None);
     check bool "a ring" true (circle (Some 3.));
     check bool "a hole as wide as the circle" false (circle (Some 5.))
@@ -3491,7 +3491,7 @@ module TriggerValidationTests = struct
       { patch with
         effects =
           [ { pulse with
-              status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4.; inner = None; floor = None; most_hurt = None } }
+              status = Some { burn with target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 1; radius = 4.; inner = None; floor = None; most_hurt = None; siblings_only = None } }
             } ]
       };
     refused "an echo"
@@ -3586,7 +3586,7 @@ module TriggerValidationTests = struct
         hit =
           Some
             { hit_effect with
-              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2.; inner = None; floor = None; most_hurt = None }
+              target_mechanic = `Circle { mechanic_type = `Circle; hit_count = 3; radius = 2.; inner = None; floor = None; most_hurt = None; siblings_only = None }
             }
       }
     in
