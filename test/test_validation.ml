@@ -2373,7 +2373,7 @@ module CurseValidationTests = struct
             }
         }
     in
-    let hit_shield = `HitShield { Data.Status_t.mechanic_type = `HitShield } in
+    let hit_shield : Data.Status_t.status_effect_mechanic_internal = `HitShield { Data.Status_t.mechanic_type = `HitShield } in
     let messages definitions = String.concat "\n" (errors definitions) in
     check (list string) "another HitShield status is a shell" []
       (errors [ shelled "Hard" ~order:0 2 "StoneShell"; status "StoneShell" 2 hit_shield ]);
@@ -3106,7 +3106,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?first_attack ?once_per_blow ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; own_basic_attack; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; own_basic_attack; below_share = None; in_turn = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3386,6 +3386,13 @@ module TriggerValidationTests = struct
       true
       (validate_trigger (trigger ~repeats:2 ~max_chain:0 `Kill));
     check bool "no effects" false (validate_trigger (trigger ~effects:[] `Hit));
+    let below = { (trigger `AllyBelow) with below_share = Some 0.2 } in
+    check bool "cross a share" true (validate_trigger below);
+    check bool "missing share" false (validate_trigger (trigger `AllyBelow));
+    check bool "zero share" false (validate_trigger { below with below_share = Some 0. });
+    check bool "wrong event" false (validate_trigger { below with on = `Hit });
+    check bool "empty rotation" false (validate_trigger { below with in_turn = Some true });
+    check bool "two gifts" true (validate_trigger { below with in_turn = Some true; effects = [hit_only; hit_only] });
     check bool "a reach" true (validate_trigger (trigger ~max_range:1.2 `Dodge));
     check bool "a reach of zero" true (validate_trigger (trigger ~max_range:0. `Dodge));
     check bool "a negative reach" false (validate_trigger (trigger ~max_range:(-1.) `Dodge));

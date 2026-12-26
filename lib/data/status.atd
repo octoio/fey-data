@@ -21,6 +21,8 @@ type status_effect_mechanic_type =
     | Open
     | Dormant
     | ReadyCrit
+    | DoubleHit
+    | Invulnerable
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -40,7 +42,19 @@ type status_effect_mechanic_internal =
     | Open of status_effect_mechanic_open
     | Dormant of status_effect_mechanic_dormant
     | ReadyCrit of status_effect_mechanic_ready_crit
+    | DoubleHit of status_effect_mechanic_double_hit
+    | Invulnerable of status_effect_mechanic_invulnerable
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
+(* Spent on the next landed blow. Its magnitude is the share dealt a second time. *)
+type status_effect_mechanic_double_hit = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
+
+(* Absorbs damage for its entire duration without spending any shields. *)
+type status_effect_mechanic_invulnerable = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
 
 (* Each application makes one landed blow critical against every target. Its magnitude multiplies the critical damage. *)
 type status_effect_mechanic_ready_crit = {
@@ -258,6 +272,8 @@ type status = {
   (* When true, the status's strength and duration are the status's own. The applying skill's power and level
      do not scale them. Absent means false. *)
   ?fixed_strength: bool option;
+  (* Heal tick or shield magnitude as a share of the recipient's maximum Health at application. *)
+  ?target_health_share: float option;
   (* Item triggers use base + power times (Attack Power + Ability Power). Skills and prefixes keep their scalers. *)
   ?passive_strength: passive_strength option;
   (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,

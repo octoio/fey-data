@@ -32,6 +32,8 @@ type purpose =
 
 type equipment = {
     metadata: metadata;
+    (* Former entity id in saved equipment, resolved only when restoring the item. *)
+    ?replaces: string option;
     category: equipment_category;
     quality: quality_type;
     icon_reference : entity_reference <ocaml valid="Validation.entity_reference_of_type `Image">;

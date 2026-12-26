@@ -223,6 +223,7 @@ let minimal_stat_affix = { Data.Affix_t.stat = `Vit; value = minimal_float_range
 (* Minimal valid equipment *)
 let minimal_equipment =
   { Data.Equipment_t.metadata = minimal_metadata;
+    replaces = None;
     category = `Head;
     quality = `Common;
     icon_reference = minimal_entity_reference;
@@ -690,7 +691,7 @@ let minimal_status =
     keeps_through_death = None;
     kind = None;
     cannot_be_cleansed = None;
-    fixed_strength = None;
+    target_health_share = None; fixed_strength = None;
     passive_strength = None;
     duration = None; death_casts = None }
 ;;
