@@ -21,6 +21,7 @@ type status_effect_mechanic_type =
     | Open
     | Dormant
     | DamageDealt
+    | ReadyCrit
     ]
 
 type status_effect_mechanic_stat_change = {
@@ -40,7 +41,13 @@ type status_effect_mechanic_internal =
     | Open of status_effect_mechanic_open
     | Dormant of status_effect_mechanic_dormant
     | DamageDealt of status_effect_mechanic_damage_dealt
+    | ReadyCrit of status_effect_mechanic_ready_crit
     ] <json adapter.ocaml="Atdgen_runtime.Json_adapter.Type_field">
+
+(* Each application makes one landed blow critical against every target. Its magnitude multiplies the critical damage. *)
+type status_effect_mechanic_ready_crit = {
+    mechanic_type <json name="type">: status_effect_mechanic_type;
+}
 
 (* A damage-absorbing pool: the status effect's scaler is the pool size; damage is soaked before health,
    oldest application first, and a drained shield ends (EndReason Consumed) *)
@@ -164,6 +171,10 @@ type status_stack = {
        duration of the whole stack, the new application's included: the stacks go together once the last application's
        duration runs out. Absent or false: the stack is capped at [size]. *)
     ?accumulate: bool option;
+    (* true: a new application resets the duration of the whole stack, below [size] as well as at it: the stacks go
+       together once the last application's duration runs out. Not with [accumulate] (it does so already) or [decay].
+       Absent or false: below [size] every application runs out on its own. *)
+    ?renews: bool option;
     (* The magnitude of each stack, by position: the n-th application to a stack holding n others carries [magnitudes]
        nth (the last entry for any further one) instead of the magnitude it was applied with (a wade whose first stack
        costs more than each further one). Absent: every application carries its own magnitude. *)
@@ -174,7 +185,7 @@ type status_stack = {
        the very tick the timer runs out restarts it first: a stack applied once per duration never fades. Absent or
        false: every application expires on its own. *)
     ?decay: bool option;
-}
+} <ocaml valid="Validation.validate_status_stack">
 
 type ai_owner = [ Player | Unowned ]
 
@@ -217,6 +228,12 @@ type patch = {
     (* the area effect shown on the ground (see vfx.atd) *)
     vfx: string <ocaml valid="Validation.vfx_key">;
 } <ocaml valid="Validation.validate_patch">
+
+(* The damage of a passive's stack each second, before family and level factors. *)
+type passive_strength = {
+  base: float <ocaml valid="Validation.float_positive">;
+  power: float <ocaml valid="Validation.float_positive">;
+}
 
 type status = {
     (* Show the enrage badge while this status is active. Absent = false. *)
@@ -261,6 +278,8 @@ type status = {
   (* When true, the status's strength and duration are the status's own. The applying skill's power and level
      do not scale them. Absent means false. *)
   ?fixed_strength: bool option;
+  (* Item triggers use base + power times (Attack Power + Ability Power). Skills and prefixes keep their scalers. *)
+  ?passive_strength: passive_strength option;
   (* Seconds every application of the status lasts, whatever applies it (a bleed lasts as long as any other bleed,
      owner rule #559): an application of a status that has it carries no Chrono duration of its own (Status_check
      rejects one) and only sets its strength. Absent: each application carries its own Chrono duration (a control
