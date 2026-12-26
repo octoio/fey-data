@@ -3110,7 +3110,7 @@ module TriggerValidationTests = struct
     ?status ?min_stacks ?first_attack ?once_per_blow ?own_basic_attack ?inflicts ?max_chain ?skip_ticks ?every ?skip_bosses ?skip_summons ?hurt_by_owner ?by_applier ?terminal ?repeats ?max_range ?(effects = [ hit_only ]) on
     : Data.Trigger_t.trigger
     =
-    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; own_basic_attack; below_share = None; in_turn = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
+    { key; text = None; on; kind = None; relation = None; centre = None; chance; cooldown; min_amount; min_amount_share; status; min_stacks; first_attack; once_per_blow; min_enemies = None; per_charge = None; own_basic_attack; below_share = None; in_turn = None; inflicts; max_chain; skip_ticks; every; skip_bosses; skip_summons; hurt_by_owner; by_applier; repeats;
       max_range; label_skill = None; terminal; effects }
   ;;
 
@@ -3164,6 +3164,10 @@ module TriggerValidationTests = struct
       [ `Hit; `Crit; `Kill ];
     refused "a heal is no weapon blow" (validate_trigger (trigger ~own_basic_attack:true `Heal));
     List.iter (fun on -> ok "once a blow" (validate_trigger (trigger ~once_per_blow:true on))) [ `Hit; `Crit; `StatusApplied ];
+    ok "enemies on the same blow" (validate_trigger { (trigger `Hit) with min_enemies = Some 3 });
+    refused "counting a death" (validate_trigger { (trigger `Kill) with min_enemies = Some 2 });
+    refused "no enemies" (validate_trigger { (trigger `Crit) with min_enemies = Some 0 });
+    refused "no jumps on a selected hit" (validate_trigger { (trigger `Hit) with per_charge = Some true });
     refused "no blow on a kill" (validate_trigger (trigger ~once_per_blow:true `Kill));
     let short = { hit_only with hit = None; shorten_cooldowns = Some 4. } in
     check bool "running skills" true (validate_trigger_effect short);

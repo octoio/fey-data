@@ -866,6 +866,10 @@ let without_card_combos (triggers : Trigger_t.trigger list option) =
    with an effect the kind that colours it *)
 let validate_status (s : Status_t.status) =
   validate_keeps_through_death s
+  && (match s.mechanic with
+      | `Charge { spend_on = `Full; _ } -> Option.value ~default:[] s.triggers <> [] && s.stack.accumulate <> Some true
+      | `Charge _ -> Option.value ~default:[] s.triggers = []
+      | _ -> true)
   && (match s.target_health_share, s.mechanic with
       | None, _ -> true
       | Some n, (`Shield _ | `HitOverTime { hit = `Heal; _ }) -> n > 0. && n <= 1.
@@ -879,7 +883,7 @@ let validate_status (s : Status_t.status) =
       ||
       match s.mechanic with
       | `StatChange _ | `Shield _ | `HitOverTime _ -> true
-      | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
+      | `Charge _ | `DoubleHit _ | `Invulnerable _ | `ReadyCrit _ | `Control _ | `CrowdControl _ | `Submerge _ | `HitShield _ | `Swallow _ | `Open _ | `Dormant _ -> false)
   && (match s.mechanic with
       | `Control { swap_guard = Some _; mode; _ } -> mode = `SwapWithSource
       | _ -> true)
@@ -1074,9 +1078,10 @@ let trap_effects (t : Trigger_t.trigger) =
     (fun (e : Trigger_t.trigger_effect) ->
       (Option.is_none e.repeat_trap || sprung)
       && (t.centre <> Some `Caught
-          || (sprung && e.exclude_other = None
-              && match e.hit with
-                 | Some { target_mechanic = `Selected _; target = `Enemy; hit_type = `Damage; _ } -> true
+          || (e.exclude_other = None
+              && match t.on, e.hit, e.status with
+                 | `TrapSprung, Some { target_mechanic = `Selected _; target = `Enemy; hit_type = `Damage; _ }, _ -> true
+                 | (`Hit | `Crit), _, Some { target_mechanic = `Selected _; target = `Enemy; _ } -> t.once_per_blow = Some true
                  | _ -> false)))
     t.effects
 ;;
@@ -1136,6 +1141,14 @@ let validate_trigger (trigger : Trigger_t.trigger) =
   && status_filter_has_its_event trigger
   && inflicts_ask_of_a_status trigger
   && trap_effects trigger
+  && Option.fold ~none:true ~some:(fun n -> n >= 1 && List.mem trigger.on [ `Hit; `Crit ]) trigger.min_enemies
+  && (trigger.per_charge <> Some true
+      || (trigger.on = `Hit && trigger.own_basic_attack = Some true && trigger.once_per_blow = Some true
+          && List.for_all (fun (e : Trigger_t.trigger_effect) ->
+               e.exclude_other = Some true
+               && match e.hit with
+                  | Some { target_mechanic = `Circle _; target = `Enemy; hit_type = `Damage; _ } -> true
+                  | _ -> false) trigger.effects))
   && (Option.is_none trigger.once_per_blow || List.mem trigger.on [ `Hit; `Crit; `StatusApplied ])
   && (Option.is_none trigger.first_attack || trigger.on = `Hit)
   && (Option.is_none trigger.own_basic_attack || List.mem trigger.on [ `Hit; `Crit; `Kill ])
