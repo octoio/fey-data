@@ -935,7 +935,8 @@ let minimal_sound =
     spatial_blend = 0.0;
     volume = 1.0;
     family = None;
-    pack_sample = None
+    pack_sample = None;
+    kind_sounds = None
   }
 ;;
 

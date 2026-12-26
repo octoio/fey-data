@@ -444,6 +444,16 @@ let rec scattered_projectiles (node : Skill_t.skill_action_node_internal) =
   | _ -> []
 ;;
 
+(* A sound adds at most one layer for a damage kind, and a list that adds none is not written *)
+let distinct_kind_sounds (layers : Audio_t.kind_sound list option) =
+  Option.fold
+    ~none:true
+    ~some:(fun layers ->
+      let kinds = List.map (fun (l : Audio_t.kind_sound) -> l.kind) layers in
+      kinds <> [] && List.length (List.sort_uniq compare kinds) = List.length kinds)
+    layers
+;;
+
 (* A skill's vfx element names a look that differs from its kind (one fact, one place): an element equal to the
    kind is refused *)
 let vfx_element_fits ~(kind : Effect_t.damage_kind) (v : Vfx_t.skill_vfx) =
